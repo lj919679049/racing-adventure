@@ -3,18 +3,27 @@ import {WORLDS,asset,clamp,LENGTH,ease,lerp} from './data.js'
 
 const background=`
  uniform sampler2D panoramaA,panoramaB;
- uniform float mixSky,yawSky,pitchSky;
+ uniform float mixSky,yawSky,pitchSky,storm,cold,night,lightning;
+ vec3 weatherSky(vec2 uv){
+   vec3 a=texture2D(panoramaA,uv).rgb;
+   vec3 base=mix(a,texture2D(panoramaB,uv).rgb,mixSky);
+   float haze=dot(base,vec3(.27,.64,.09));
+   vec3 overcast=vec3(.226,.317,.475)*haze+base*vec3(.062,.124,.19);
+   overcast=mix(overcast,base*vec3(.624,.704,.891),night);
+   overcast+=vec3(.033,.049,.086)*(1.-night*.92)+vec3(.45,.68,.85)*lightning;
+   return mix(base,overcast,storm);
+ }
  varying vec3 skyRay;
  vec3 skySample(){
    vec3 d=normalize(skyRay);
    vec2 uv=vec2(.5+(atan(d.x,-d.z)-yawSky)*.341,pitchSky+asin(d.y)*.712);
    uv.x=1.-abs(mod(uv.x,2.)-1.);
-   return mix(texture2D(panoramaA,uv).rgb,texture2D(panoramaB,uv).rgb,mixSky);
+   return weatherSky(uv);
  }`
-export async function skies(){
+export async function skies(root=''){
  const loader=new T.TextureLoader()
- return Promise.all(WORLDS.map(async w=>{
-   const map=await loader.loadAsync(asset(w.bg+'.webp'))
+ return Promise.all([...WORLDS,...WORLDS.map(w=>({bg:w.bg+'-winter'}))].map(async w=>{
+   const map=await loader.loadAsync(root+asset(w.bg+'.webp'))
    map.colorSpace=T.SRGBColorSpace
    map.wrapS=T.MirroredRepeatWrapping
    map.generateMipmaps=false;map.minFilter=T.LinearFilter
@@ -24,7 +33,7 @@ export async function skies(){
 export class Horizon{
  constructor(scene,art){
    this.maps=art;this.scene=scene
-   this.uniforms={panoramaA:{value:art[0]},panoramaB:{value:art[0]},mixSky:{value:0},yawSky:{value:0},pitchSky:{value:.49}}
+   this.uniforms={panoramaA:{value:art[0]},panoramaB:{value:art[0]},mixSky:{value:0},yawSky:{value:0},pitchSky:{value:.49},storm:{value:0},cold:{value:0},night:{value:0},lightning:{value:0}}
    this.sky=new T.Mesh(new T.SphereGeometry(350,38,24),new T.ShaderMaterial({
      uniforms:this.uniforms,side:T.BackSide,depthWrite:false,depthTest:false,
      vertexShader:`
@@ -41,7 +50,11 @@ export class Horizon{
    this.sun.position.set(-41,64,28)
    this.ambient=new T.HemisphereLight(0xeffaff,0x818baa,2.1)
    this.rim=new T.DirectionalLight(0xe9fbff,1.1);this.rim.position.set(15,14,-28)
-   scene.add(this.sky,this.ambient,this.sun,this.rim)
+   scene.add(this.sky,this.ambient,this.sun,this.rim,this.sun.target)
+   const shadows=this.sun.shadow
+   shadows.mapSize.set(1536,1536);shadows.bias=-.00036;shadows.normalBias=.062;shadows.radius=2.34
+   Object.assign(shadows.camera,{near:6,far:176,left:-34,right:34,top:32,bottom:-32});shadows.camera.updateProjectionMatrix()
+   this.sun.castShadow=true
    scene.fog=new T.Fog(0xa9ddf4,62,243)
    this.a=new T.Color();this.b=new T.Color()
  }
@@ -63,30 +76,40 @@ export class Horizon{
    }
    return m
  }
- update(camera,road,s,economy){
-   const sec=road.zone(s+80)
-   const prev=road.zone(s-50)
+ update(camera,road,s,economy,g){
+   const sec=road.zone(s+110)
+   const prev=road.zone(s-110)
+   const {rain,snow}=g.weather
    const a=road.map[prev],b=road.map[sec]
-   const u=this.uniforms,t=a===b?0:ease((s+80-sec*LENGTH)/130)
+   const u=this.uniforms,t=a===b?0:ease((s+110-sec*LENGTH)/220)
    const lookup=name=>this.a.set(WORLDS[a][name]).lerp(this.b.set(WORLDS[b][name]),t)
    const dark=(a===2?1-t:0)+(b===2?t:0)
    const f=road.frame(s+5)
    const tunnel=road.tunnel(s)
    const shade=tunnel?ease(Math.min((s-tunnel.a)*.039,(tunnel.b-s)*.039)):0
    this.sky.position.copy(camera.position)
-   u.panoramaA.value=this.maps[a];u.panoramaB.value=this.maps[b];u.mixSky.value=t
+   const choose=(x,i)=>g.climate.order[i]===2&&this.maps[3+x]?this.maps[3+x]:this.maps[x]
+   u.panoramaA.value=choose(a,prev);u.panoramaB.value=choose(b,sec);u.mixSky.value=t
+   const m=(g.time+g.climate.phase)%9.42
+   const flash=g.reduced?0:(Math.exp(-m*12)*.274+Math.exp(-Math.abs(m-.169)*28)*.23)*rain*(1-shade)
+   u.lightning.value=flash;u.storm.value=rain;u.cold.value=snow;u.night.value=dark
+   const aim=road.point(s+12)
+   this.sun.target.position.copy(aim)
+   this.sun.position.set(aim.x-48,aim.y+57,aim.z+36)
    u.yawSky.value=f.angle*.61-.068
    u.pitchSky.value=.517-f.grade*.41
    this.ambient.color.copy(lookup('ambient')).lerp(this.b.set(0x93c9ff),.45*shade)
    this.ambient.groundColor.set(0x8a8496).lerp(this.b.set(0x9858db),dark)
-   this.ambient.intensity=2.12+.34*dark-.46*shade
+   this.ambient.color.lerp(this.b.set(0xb6ceeb),rain*.67+snow*.291)
+   this.ambient.intensity=1.731+.259*dark-.382*shade-.203*rain+flash
    this.sun.color.copy(lookup('key'))
-   this.sun.intensity=2.13-.41*dark-1.25*shade
+   this.sun.intensity=(2.34-1.07*dark-1.231*shade)*(1-.71*rain-.312*snow)+flash*2.6
    this.rim.color.set(0xc5eaff).lerp(this.b.set(0xff8be7),dark)
-   this.rim.intensity=lerp(.99,2.43,dark)+shade*.6
+   this.rim.intensity=lerp(.82,2.095,dark)+shade*.65+snow*.19+flash*2
    this.scene.fog.color.copy(lookup('air')).lerp(this.b.set(0x356490),shade)
-   this.scene.fog.near=economy?49:67
-   this.scene.fog.far=economy?193:252
-   this.scene.environmentIntensity=1.04-.17*dark
+   this.scene.fog.color.lerp(this.b.set(dark>.56?0x284571:0x7295af),rain*.82).lerp(this.b.set(dark>.56?0x7491bb:0xd3e8fa),snow*.79)
+   this.scene.fog.near=(economy?49:67)-rain*25-snow*31
+   this.scene.fog.far=(economy?193:252)-rain*48-snow*53
+   this.scene.environmentIntensity=.951-.218*dark-.127*rain+.105*snow
  }
 }

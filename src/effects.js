@@ -1,5 +1,8 @@
 import * as T from 'three'
 import {Pool} from './pool.js'
+import {Airflow} from './airflow.js'
+import {Combustion} from './combustion.js'
+import {spear} from './maneuvers.js'
 import {TAU,clamp,ease,lerp,CARS,rng} from './data.js'
 import {radial,PI2} from './mesh.js'
 const PI=Math.PI,cos=Math.cos,sin=Math.sin
@@ -60,6 +63,8 @@ class Strokes{
 }
 export class Effects{
  constructor(scene){
+    this.airflow=new Airflow(scene)
+    this.combustion=new Combustion(scene)
     this.light=new Strokes(scene,true)
     this.ink=new Strokes(scene,false)
     const p=this.pool=new Pool(scene)
@@ -68,7 +73,6 @@ export class Effects{
     p.add('glare','plane',energy({map}),730,true).renderOrder=2
     p.add('soft','plane',energy({map,opacity:.41}),410,true)
     p.add('core','spike',energy({opacity:.96}),690,true)
-    p.add('chip','rock',new T.MeshLambertMaterial(),124,true)
     p.add('flare','spike',new T.MeshBasicMaterial({transparent:true,depthWrite:false,opacity:.72}),580,true)
     p.add('orbit','wire',energy({opacity:.85}),162,true)
     p.add('band','ring',energy({opacity:.57}),90,true)
@@ -85,7 +89,10 @@ export class Effects{
    const f=this.rand
    let count=0,color=warm,duration=.57
    switch(e.kind){
-     case 'splinters':count=22;break
+     case 'wreck':duration=.51;count=33;color=e.style===6?0xff4b24:0xffbb22;break
+     case 'merge':duration=1.26;count=26;color=0xffcf3b;break
+     case 'thrust':duration=.47;count=18;color=0xff273d;break
+     case 'splinters':count=e.heavy?24:14;break
      case 'bump':case 'rail':case 'crash':count=e.kind==='crash'?21:10;break
      case 'energy':count=10;color=0xffef42;break
      case 'pulse':case 'slam':duration=.76;count=53;break
@@ -101,10 +108,10 @@ export class Effects{
    this.list.push({...e,duration})
    if(this.shards.length>344)return
    for(let i=0;i<count;i++){
-      const a=f()*TAU,v=5+f()*18,chip=e.kind==='splinters',power=e.kind==='slam'||e.kind==='pulse'
+      const a=f()*TAU,v=5+f()*18,power=['slam','pulse','wreck','splinters'].includes(e.kind)
       this.shards.push({s:e.s,x:e.x,h:e.h+.37,born:e.time,
-        vx:cos(a)*v,vs:sin(a)*v+(power?48:chip?20:e.id?29:39),vh:f()*(power?30:18)+1,life:.21+f()*.55,
-        color:i%4?color:chip?0x41283a:0xffefab,r:(chip?.29:.045)+f()*(chip?.53:.11),a,chip})
+        vx:cos(a)*v,vs:sin(a)*v+(power?74:e.id?29:39),vh:f()*(power?30:18)+1,life:.21+f()*.55,
+        color:i%4?color:0xffefab,r:.045+f()*.11,a})
    }
  }
  point(s,x,h){
@@ -128,6 +135,20 @@ export class Effects{
     }
     chain.push(to)
     this.laser(chain,color,size)
+    if(amp>.96&&!this.eco){
+      // Fork short secondary discharges off two actual kink points.
+      for(const k of [4,9]){
+         const edge=chain[k],far=chain[k+4].clone()
+         const j=seed+k*13.1+Math.floor(time*19)
+         far.x+=(hash(j)-.5)*amp*7.36
+         far.y+=(hash(j+34)-.13)*amp*4.52
+         far.z+=(hash(j+95)-.51)*amp*4.12
+         const a=edge.clone().lerp(far,.439),b=edge.clone().lerp(far,.642)
+         a.y+=amp*.621;b.x-=amp*.38
+         this.light.line([edge,a,b,far],size*.327,color,.96)
+         this.light.line([edge,a,b,far],size*.143,white,.91)
+      }
+    }
  }
  wake(g){
    const q=g.p,t=g.time,p=this.pool,k=g.powers
@@ -178,12 +199,44 @@ export class Effects{
       if(s<this.lastS-14||h<-.3)continue
       p.at(this.tr.frame(s),x,h)
       const r=q.r*f
-      if(q.chip)p.put('chip',q.color,0,0,0,r,r*.82,r*1.51,a*6,q.a+a*5,q.a+a)
-      else p.put('core',q.color,0,0,0,r,r*.94,r*7,-a*.61,q.vx*.031)
+      p.put('core',q.color,0,0,0,r,r*.94,r*7,-a*.61,q.vx*.031)
    }
  }
  burst(e,t,g){
     const a=t-e.time,u=clamp(a/e.duration),k=1-u,p=this.pool
+    if(e.kind==='thrust'){
+       const q=g.p
+       for(let j=-2;j<=2;j++){
+         const dx=j*1.73,pts=[]
+         for(let i=0;i<14;i++){
+           const z=i/13
+           pts.push(this.point(q.s+1+(z+u*.86)*10.3,q.x+dx*(z+u*.68),q.h+.34+z*z*.694+.34*u))
+         }
+         this.laser(pts,j===0?0xff9447:0xff0331,.19*k+.04,.872*k)
+       }
+    }
+    if(e.kind==='merge'){
+       const q=g.p,pts=[],s=q.s+10+a*54
+       for(let i=-22;i<=22;i++){
+          const z=i/22
+          pts.push(this.point(s-8*Math.abs(z),q.x*.66+z*(8+9*u),.481+z*z*6.57+2.14*Math.sin(z*3.17+u*8.11)))
+       }
+       this.laser(pts,0xffa00a,.738*k+.088,k)
+       this.light.line(pts,1.841*k,0xffc312,.43*k)
+       p.at(this.tr.frame(s),q.x*.66,1.36)
+       p.put('glare',0xffc127,0,0,0,13*k,3.86*k,1)
+    }
+    if(e.kind==='wreck'||e.kind==='splinters'){
+       const s=e.s+Math.min(93,g.p.v)*a*.77,sig=e.style===6?0xff2446:0xffac24
+       p.at(this.tr.frame(s),e.x,e.h+.47+a*2.9)
+       p.put('glare',sig,0,0,0,11.62*k,9.26*k,1)
+       p.put('glare',0xffe7b9,0,0,.14,15*k,1.22*k,1)
+       for(let i=0;i<(e.kind==='wreck'?21:9);i++){
+          const b=i*2.4+e.x,r=(1.3+hash(i+9)*6)*Math.sqrt(u)
+          const x=Math.cos(b)*r,y=Math.sin(b)*r*.78
+          p.put('core',i%3?0xffb530:white,x,y,0,.059*k,r*.765*k,.124*k,0,0,b-PI2)
+       }
+    }
     if(e.kind==='slam'||e.kind==='pulse'){
        const slam=e.kind==='slam',color=slam?this.color:0xff9021
        const s=e.s+a*(slam?62:47)
@@ -198,9 +251,16 @@ export class Effects{
        for(let j=0;j<(slam?44:24);j++){
          const v=j*2.515,dist=(slam?4.7:3.1)+Math.sqrt(u)*(slam?16:12)*hash(j+32)
          const h=(slam?18:8)*(hash(j+7)*.66+.43)*sin(PI*u)
-         p.put('flare',j%4?color:white,dist*cos(v),h*.28,dist*sin(v),1.32*k,h,1.32*k,.48*sin(v),0,-.48*cos(v))
-         p.put('core',white,dist*cos(v),h*.32,dist*sin(v),.45*k,h*.86,.45*k,.48*sin(v),0,-.48*cos(v))
+         if(slam){
+            const height=h*.316
+            p.put('flare',j%4?color:white,dist*cos(v),height*.379,dist*sin(v),.69*k,height,.83*k,.42*sin(v),0,-.42*cos(v))
+            p.put('core',white,dist*cos(v),height*.32,dist*sin(v),.191*k,height*.81,.213*k,.43*sin(v),0,-.43*cos(v))
+         }else{
+            p.put('flare',j%4?color:white,dist*cos(v),h*.28,dist*sin(v),1.32*k,h,1.32*k,.48*sin(v),0,-.48*cos(v))
+            p.put('core',white,dist*cos(v),h*.32,dist*sin(v),.45*k,h*.86,.45*k,.48*sin(v),0,-.48*cos(v))
+         }
        }
+       if(slam)this.fissures(e,a,color)
     }
     if(e.kind==='slice'){
        const s=g.p.s+5+a*74
@@ -218,34 +278,142 @@ export class Effects{
        this.bolt(this.point(q.s,q.x,q.h+1),this.point(q.s+17+u*32,e.side*9,2),this.color,a,e.s,1.61,.53*k+.11)
     }
     if(e.kind==='pad'||e.kind==='boost'||e.kind==='drift'||e.kind==='special'){
+       if(e.id||g.powers[3].active&&e.kind!=='special')return
        p.at(this.tr.frame(g.p.s),g.p.x,g.p.h+1)
-       p.put('orbit',e.kind==='special'?this.color:ice,0,0,-6+u*11,3+u*11,3+u*11,6*k)
+       const col=e.kind==='special'?this.color:ice
+       for(let i=0;i<5;i++){
+          const path=[]
+          for(let j=0;j<12;j++){
+            const r=j/11,a=(i+.83*r)*TAU/5+u*1.75,radius=1.21+u*6.41
+            path.push(this.point(g.p.s+6-u*11-r*1.1,g.p.x+radius*cos(a),g.p.h+.79+radius*sin(a)))
+          }
+          this.light.line(path,.136*k,col,.791*k)
+       }
+    }
+ }
+ fissures(e,age,color){
+    const charge=ease(age/.316),u=1-ease((age-.23)/.44),limit=charge*62
+    if(u<.021)return
+    const lanes=this.eco?5:9
+    for(let n=0;n<lanes;n++){
+       const z=(n/(lanes-1)-.5)*2
+       const pts=[]
+       for(let j=0;j<=30;j++){
+          const r=j/30,dist=r*61
+          if(dist>limit+1)break
+          const s=e.s+dist
+          const x=lerp(e.x,0,ease(r*4))+z*(1.5+11*ease(r*3.1))+(hash(j+n*78)-.5)*2.26
+          const p=this.point(s,x,.076)
+          p.a=clamp((limit-dist)*.312)*u
+          if(j>0&&j%4===0){
+             const side=this.point(s+1.94,x+(n%2?1:-1)*3.34,.076)
+             this.ink.line([p,side],.231,0x150d22,.827*u,false)
+             this.light.line([p,side],.082,color,u,false)
+          }
+          pts.push(p)
+       }
+       this.ink.line(pts,.831,0x14102d,.831)
+       this.ink.line(pts,.373,color,.872)
+       this.light.line(pts,.096,0xfff6d8,1)
     }
  }
  tornado(g,u,fade){
     const p=this.pool,q=g.p,t=g.time
-    for(let j=0;j<7;j++){
-       const pts=[]
-       for(let n=0;n<=42;n++){
-          const r=n/42,theta=j*2.4+t*7.9-r*12.75
-          const s=q.s+r*28-4.6
-          const radius=(2.47+r*5.72)*(1+.082*sin(r*11-t*17))
-          const x=q.x*(1-r*.7)+radius*cos(theta)
-          const h=q.h+.64+radius*sin(theta)*.91
-          pts.push(this.point(s,x,h))
+    // Travel down the pressure funnel in filaments of different lifetimes.
+    p.at(this.tr.frame(q.s),q.x,q.h+.52)
+    for(let j=0;j<(this.eco?10:22);j++){
+       const pts=[],start=hash(j+18),phase=(start+t*(.651+.26*hash(j)))%1
+       for(let n=0;n<=23;n++){
+          const r=clamp(phase-n/23*(.21+.19*start))
+          const a=j*2.39-r*9.18+u*6.91
+          const R=(2.121+r*6.68)*(.847+.354*hash(j+212))*(1+.06*Math.sin(u*11+r*17))
+          const s=q.s+25-r*29
+          const pt=this.point(s,q.x*(.751+r*.249)+R*cos(a),q.h+.642+R*sin(a)*.82)
+          pt.a=ease((1-r)*4.13)*ease(r*4.71)
+          pts.push(pt)
        }
-       this.laser(pts,[0x0097ff,0x39eeff,0xecffff][j%3],(j%3?.27:.73)*fade,.69)
+       this.light.line(pts,j%4?.063:.139,j%3?0xd8fbff:0x2cb9ff,.982*fade)
+       if(j%4===0)this.ink.line(pts,.37,0x069bdd,.52*fade)
     }
-    p.at(this.tr.frame(q.s),q.x,q.h+.54)
-    for(let j=0;j<55;j++){
-       const r=(j*.193+t*.86)%1
-       const a=j*2.4+t*8.6+r*8.7,R=2.8+r*5
-       p.put('core',j%3?ice:white,cos(a)*R,sin(a)*R,-r*14,.13,.08,1.64,.42*cos(a),.78*sin(a))
+    for(let j=0;j<63;j++){
+       const r=(j*.193+t*1.19)%1
+       const a=j*2.4+t*6.6+r*9.7,R=2.62+r*5
+       p.put('core',j%3?ice:white,cos(a)*R,sin(a)*R,-r*16,.082,.055,1.271,.41*cos(a),.735*sin(a))
     }
-    for(let j=0;j<4;j++){
-       const r=(j*.25-t*1.5)%1+1
-       const a=r%1
-       p.put('orbit',j%2?ice:0x1785ff,0,0,-a*21,4.84+a*12,4.94+a*12,9.3*fade,.16*sin(t*3+j),-.12)
+ }
+ deathDance(g,t,fade){
+    const q=g.p,p=this.pool,d=g.swords
+    if(!d)return
+    const hot=0xfa0336,flame=0xff6236,power=d.spin*fade
+    p.at(this.tr.frame(q.s),q.x,q.h+.126)
+    p.put('glare',hot,0,0,0,9.27*fade,10.64*fade,1,-PI2)
+    for(let k=-2;k<=2;k++){
+       const blade=spear(k,d.reach,d.spread)
+       const a=d.angle+q.yaw-Math.atan2(blade.sx,blade.ss)
+       const l=Math.hypot(blade.sx,blade.ss)
+       const pts=[]
+       for(let j=0;j<=17;j++){
+         const z=j/17,ang=a-z*d.spin*1.731
+         const w=l+.53*z+.06*Math.sin(j*.73)
+         pts.push(this.point(q.s+w*cos(ang),q.x-w*sin(ang),q.h+.456+.981*z*z))
+       }
+       this.ink.line(pts,.433,hot,power*.883)
+       this.light.line(pts,.103,k?flame:white,power)
+       p.put('glare',0xff2942,-l*sin(a),.439,-l*cos(a),1.113,.495)
+       if(d.spin<.78){
+          const x=blade.x*cos(d.angle+q.yaw)-blade.s*sin(d.angle+q.yaw)
+          const z=blade.s*cos(d.angle+q.yaw)+blade.x*sin(d.angle+q.yaw)
+          const line=[this.point(q.s+z,q.x+x,q.h+.529),pts[0]]
+          this.light.line(line,.076,0xffe6b7,fade*(1-d.spin),false)
+       }
+    }
+    if(power<.001)return
+    for(let k=0;k<(this.eco?8:18);k++){
+       const pts=[],depth=hash(43+k)
+       for(let j=0;j<23;j++){
+          const z=j/22
+          const a=k*2.399+t*(7.41+depth*1.874)+z*2.832
+          const r=2.755+depth*2+z*1.328
+          const h=q.h+.096+(depth*3.428+.221)*z+.362*sin(t*11+k+z*4.32)
+          const v=this.point(q.s+r*cos(a)+z*1.573,q.x+r*sin(a),h)
+          v.a=.28+.716*ease(.49+cos(a))
+          pts.push(v)
+       }
+       this.ink.line(pts,k%3?.118:.59,k%4?hot:0x7e0321,.943*power)
+       this.light.line(pts,k%3?.042:.089,k%4?0xff2c33:0xffcb88,power)
+    }
+    for(let j=0;j<(this.eco?31:77);j++){
+       const z=(j*.4761+t*.971)%1,a=j*2.4+t*5.53+z*6.53,r=2.61+z*3.41
+       p.put('flare',j%4?hot:0xffc08c,r*cos(a),.22+z*5.1,-1.21+sin(a)*r,.149*power,.071,.47*power,z*.68,-a,.796)
+    }
+ }
+ slipstream(g,t,fade){
+    const p=this.pool,team=g.formation,q=g.p
+    if(!team)return
+    const sun=0xffbd23
+    for(const wing of [team.left,team.right,{...q,side:0}]){
+       const side=wing.side,energy=fade*(side?team.gain:1)
+       if(energy<.01)continue
+       for(let i=0;i<(this.eco?4:9);i++){
+         const pts=[]
+         for(let j=0;j<=31;j++){
+            const v=j/31,z=-6.891+v*32.36,r=clamp((z-1)/19),a=i*2.399+v*9.3-t*5.21
+            const x=lerp(wing.x,team.middle*.63,ease(r))
+                +cos(a)*(.35+hash(i+66))*(1-v*.39)+side*(1-v)*.473
+            const h=wing.h+.416+sin(a)*(.312+v*.88)+v*.812+1.692*ease(r)
+            const pt=this.point(wing.s+z,x,h)
+            pt.a=.22+.74*Math.sin(v*13.4-t*11.39+i)**2
+            pts.push(pt)
+         }
+         this.ink.line(pts,i%3?.153:.337,side?0xed9121:0xf8c45e,.587*energy)
+         this.light.line(pts,i%3?.069:.144,i%2?sun:white,energy)
+       }
+       p.at(this.tr.frame(wing.s),wing.x,wing.h+.54)
+       for(const s of [-1,1]){
+         p.put('glare',sun,s*.766,0,1.864,2.44*energy,1.52*energy,1)
+         p.put('core',0xffdd6d,s*.731,0,2.909,.33*energy,.22,4.044)
+       }
+       p.put('glare',sun,0,-.282,0,4.12*energy,7.42*energy,1,-PI2)
     }
  }
  slicer(g,u,fade){
@@ -272,7 +440,7 @@ export class Effects{
          const w=2.4+r*4
          pts.push(this.point(s,z*(this.tr.at(s).w-1.23)-z*w*(1+cos(a))*.85,3.74+sin(a)*w))
       }
-      this.laser(pts,j%2?0xff4b06:0xffbf04,fade*(j%2?.72:.31),.91)
+      this.laser(pts,j%2?0xff4b06:0xffbf04,fade*(j%2?.39:.198),.79)
    }
    for(let j=0;j<81;j++){
       const r=(j*.378+t*1.7)%1
@@ -280,9 +448,9 @@ export class Effects{
       const f=this.tr.frame(s)
       const h=(.51+hash(j*1.34))*(2.14+sin(t*21+j)*1.58)
       p.at(f,z*(f.w-.65-(j%4)*.51),.35)
-      p.put('flare',j%3?0xff4800:0xff9400,0,h*.51,0,.86,h*1.8*fade,.72,.41,0,z*.56)
-      p.put('core',0xffdf27,0,h*.28,0,.52,h*fade,.45,.41,0,z*.56)
-      if(j%4===0)p.put('glare',0xff6204,0,h*.73,0,6.1*fade,h*3,1)
+      const v=(r+t*.971+j*.229)%1
+      p.put('core',j%2?0xffdf72:0xff5804,-z*v*3.1,h+3.6*v,v*2.674,.071,fade*(.224+.49*v),.083,.841,0,z*.369)
+      if(j%5===0)p.put('glare',0xff5904,0,h*.21,0,5.81*fade,h*1.91,1)
    }
  }
  electric(g,u,fade){
@@ -315,7 +483,13 @@ export class Effects{
           const s=q.s+t*24+6+sin(t*12-u*6)*1.42
           const end=this.point(s,q.x*(1-t)+w,h)
           if(i!==n){
-            const start=j?prev[i]:base
+            if(!this.eco&&j%2===1){
+                this.pool.at(this.tr.frame(s),q.x*(1-t)+w,h)
+                const glow=fade*(.216+.251*Math.cos(u*4.73+t*8)**2)
+                this.pool.put('glare',0xff4e97,0,0,0,2.41*glow,2.41*glow,1)
+                this.pool.put('core',0xffcbeb,0,0,0,.42*glow,.984*glow,.42*glow,0,0,a)
+             }
+             const start=j?prev[i]:base
             this.ink.line([start,end],.24*fade,0x96074b,.87,false)
             this.light.line([start,end],.105*fade,0xff9cdf,.89,false)
           }
@@ -365,24 +539,39 @@ export class Effects{
  }
  update(g,camera,dt,eco){
    const p=this.pool,t=g.time,q=g.p
-   this.lastS=q.s;this.tr=g.road;this.color=g.spec.colors[4]
+   this.lastS=q.s;this.tr=g.road;this.color=g.spec.colors[4];this.eco=eco
+   this.airflow.update(g,eco)
+   this.combustion.update(g,eco)
    p.reset()
    for(const k of [this.ink,this.light]){k.eye=camera.position;k.n=0}
    this.wake(g)
    if(g.powers[3].active){
       const u=t-g.special.at,fade=clamp(Math.min(g.powers[3].active*3.61,.42+u*4.2))
-      this[['tornado','slicer','burner','electric','web','armor'][g.model]](g,u,fade)
+      this[['tornado','slicer','burner','electric','web','armor','deathDance','slipstream'][g.model]](g,u,fade)
    }
    this.list=this.list.filter(e=>t-e.time<e.duration)
    for(const e of this.list)this.burst(e,t,g)
    for(const c of g.cars){
-     if(!c.id||c.s<q.s-12||c.s>q.s+75||c.finish)continue
+     if(!c.id||c.wreck||c.s<q.s-12||c.s>q.s+75||c.finish)continue
      p.at(this.tr.frame(c.s),c.x,c.h+.74)
      if(c.web){
+        if(c.s>q.s-4&&c.s<q.s+38){
+           const anchor=this.point(c.s,c.x,c.h+.78)
+           const hook=this.point(q.s+2,q.x,q.h+.997)
+           const eye=this.point((c.s+q.s)*.5,(c.x+q.x)*.425,2.28)
+           this.light.line([hook,eye,anchor],.107,0xff81cc,.973,false)
+        }
         p.put('cage',magenta,0,0,0,5.37,4,5.7,.51,0)
         p.put('glare',magenta,0,0,0,6,5,1)
      }
+     if(c.ember){
+        for(let k=0;k<11;k++){
+          const r=(t*2.7+k*.247)%1
+          p.put('flare',k%2?0xff5c0b:0xffb82b,hash(k)*1.64-.821,r*1.27,1.45+r*2.35,.39*(1-r),.718,1.16,-.87)
+        }
+     }
      if(c.shock){
+        if(c.s>=q.s-1&&c.s<q.s+48)this.bolt(this.point(q.s,q.x,q.h+.92),this.point(c.s,c.x,c.h+.861),ice,t,c.id,.751,.093)
         this.bolt(this.point(c.s-2,c.x-2,c.h+.35),this.point(c.s+1,c.x+2,c.h+3),ice,t,c.id,.57,.16)
         p.put('glare',ice,0,0,0,4.91,5.2,1)
      }

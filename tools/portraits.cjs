@@ -10,10 +10,10 @@ async function capture(){
   p.on('pageerror',e=>console.log(e.message.slice(0,200)))
   await p.goto('http://127.0.0.1:8955/tools/studio.html')
   await p.waitForFunction(()=>!!window.photo,null,{timeout:9000})
-  for(let i=0;i<6;i++){
+  for(let i=0;i<8;i++){
     const shot=async(...a)=>Buffer.from((await p.evaluate(args=>window.photo(...args),a)).split(',')[1],'base64')
-    const data=await shot(i,-.83,.486,1440,864,1.273)
-    await sharp(data).resize(440).webp({quality:94,effort:4}).toFile(path.join(base,'assets','car-'+i+'.webp'))
+    const data=await shot(i,-.918,.439,2130,1278,1.294)
+    await sharp(data).resize(1320).webp({quality:95,effort:4}).toFile(path.join(base,'assets','car-'+i+'.webp'))
     await sharp(data).resize(750).flatten({background:'#323947'}).jpeg({quality:94}).toFile(path.join(dir,'car-'+i+'.jpg'))
     const rear=await shot(i,Math.PI-.15,.419,960,656,1.12)
     await sharp(rear).resize(580).flatten({background:'#39413f'}).jpeg({quality:91}).toFile(path.join(dir,'back-'+i+'.jpg'))

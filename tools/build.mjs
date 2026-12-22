@@ -29,7 +29,7 @@ const css=read('game.css').replace(/url\("assets\/([^"]+)"\)/g,(_,name)=>{
   if(!assets[name])throw Error('Missing texture or font '+name)
   return 'url("'+assets[name]+'")'
 })
-for(const key of ['barlow.woff2','racing.woff2','garage.webp'])delete assets[key]
+for(const key of ['barlow.woff2','racing.woff2','garage.webp','workbench.webp'])delete assets[key]
 const page=read('index.html')
   .replace(/  <script id="file-launch">.*?<\/script>\n/,'')
   .replace('<link rel="stylesheet" href="game.css">',()=>'<style>'+css+'</style>')

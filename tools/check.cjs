@@ -17,7 +17,7 @@ const pics=async(p,name)=>{
  fs.mkdirSync(screenDir,{recursive:true})
  await p.screenshot({path:path.join(screenDir,name+'.jpg'),quality:93})
 }
-const move=['冲锋龙卷风','音速风刃','烈焰飞墙','电光跑法','真空蜘蛛网','重锤震地']
+const move=['冲锋龙卷风','音速风刃','烈焰飞墙','电光跑法','真空蜘蛛网','重锤震地','死亡之舞','合体气流']
 const envChrome=process.env.CHROME
 const macChrome='/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
 async function setup(browser,phone){
@@ -55,7 +55,9 @@ async function setup(browser,phone){
  await ready()
  const play=(n=1,ms=80)=>p.evaluate(([n,ms])=>window.play(n,ms),[n,ms])
  const center=async selector=>{
-    const box=await p.locator(selector).first().boundingBox()
+    const target=p.locator(selector).first()
+    if(selector.includes('option'))await target.evaluate(b=>b.scrollIntoView({block:'nearest',inline:'center',behavior:'instant'}))
+    const box=await target.boundingBox()
     assert(box,'Invisible '+selector)
     return {x:box.x+box.width*.5,y:box.y+box.height*.5}
  }
@@ -75,7 +77,9 @@ async function setup(browser,phone){
       for(const b of visible){
         if(b.closest('#modal'))continue
         const r=b.getBoundingClientRect()
-        if(r.left<-.5||r.top<-.5||r.right>innerWidth+.5||r.bottom>innerHeight+.5)issues.push('offscreen '+b.dataset.action+' '+b.dataset.id)
+        const strip=b.closest('#roster')?.getBoundingClientRect()
+        if(strip&&(r.x+r.width/2<strip.x||r.x+r.width/2>strip.right))continue
+        if((!strip&&(r.left<-.5||r.right>innerWidth+.5))||r.top<-.5||r.bottom>innerHeight+.5)issues.push('offscreen '+b.dataset.action+' '+b.dataset.id)
         const hit=document.elementFromPoint(r.x+r.width*.5,r.y+r.height*.5)
         if(getComputedStyle(b).pointerEvents!=='none'&&!b.contains(hit))issues.push('overlap '+b.outerHTML.slice(0,60))
       }
@@ -84,10 +88,11 @@ async function setup(browser,phone){
         const x=document.querySelector(a),y=document.querySelector(b)
         if(!x.getClientRects().length||!y.getClientRects().length)continue
         const r=x.getBoundingClientRect(),q=y.getBoundingClientRect()
-        if(Math.min(q.right,r.right)-Math.max(q.left,r.left)>3&&Math.min(q.bottom,r.bottom)-Math.max(q.top,r.top)>3)issues.push(a+' covers '+b)
+        if(Math.min(q.right,r.right)-Math.max(q.left,r.left)>3&&Math.min(q.bottom,r.bottom)-Math.max(q.top,r.top)>3)issues.push(a+' covers '+b+' at '+innerWidth+'x'+innerHeight+' by '+Math.round(r.right-q.left))
       }
       return issues
    })
+   if(issues.length)await pics(p,'overlap-'+p.viewportSize().width)
    assert.deepEqual(issues,[])
  }
  const start=async(sel='#start')=>{
@@ -119,21 +124,40 @@ async function desktop(browser){
  await click('#nav [data-action="sound"]')
  assert.equal(await p.locator('#nav [data-action=sound]').getAttribute('aria-pressed'),'false')
  await key('m')
- for(const i of [1,2,3,4,5,0]){
+ for(const i of [1,2,3,4,5,6,7,0]){
    await click('#roster [data-id="'+i+'"]');await play(9)
    assert.equal(await text('#move'),move[i])
    assert((await text('#detail')).length>13)
    assert.equal(await p.locator('.option[aria-pressed=true]').getAttribute('data-id'),String(i))
    if(details)await pics(p,'garage-'+i)
  }
- await p.mouse.move(770,356);await p.mouse.down();await p.mouse.move(1070,338,{steps:7});await p.mouse.up()
- await play(3)
+ await p.mouse.move(370,356);await p.mouse.down();await p.mouse.move(590,338,{steps:7});await p.mouse.up()
+ await play(7);assert.equal(await text('#move'),move[7])
+ await key('ArrowRight');await play(8);assert.equal(await text('#move'),move[0])
+ assert(!await shown('#start'))
  await click('#nav [data-action=help]');await check()
  assert((await text('#content')).includes('磁力护航'))
  await key('Escape');await click('#nav [data-action=settings]')
  await click('[data-setting=quality]');await click('[data-setting=camera]');await click('[data-setting=camera]');await click('[data-setting=camera]')
+ for(const weather of ['晴天','雨天','雪天','随机轮换']){
+   await click('[data-setting=weather]');assert.equal(await text('[data-setting=weather]'),weather)
+ }
  await check();await pics(p,'settings')
  await key('Escape')
+ await p.mouse.click(404,348);await play(5);assert.equal(await p.locator('#home').getAttribute('data-mode'),'opening')
+ await play(11);await check();await pics(p,'tray')
+ assert.equal(await p.locator('#partNav button').count(),7)
+ for(let i=0;i<7;i++){
+    await click('#partNav [data-id="'+i+'"]')
+    assert.equal(await text('#partId'),String.fromCharCode(65+i))
+    assert((await text('#partDetail')).length>9)
+ }
+ await p.mouse.click(243,289);assert.equal(await text('#partId'),'A')
+ await click('#buildKit');await play(16);await check();await pics(p,'exploded')
+ assert(await shown('#skipBuild'));assert(!await shown('#start'))
+ await play(56);assert(await shown('#start'));await check();await pics(p,'assembled')
+ await p.mouse.move(347,356);await p.mouse.down();await p.mouse.move(496,305,{steps:7});await p.mouse.up()
+ await play(9)
  await click('#route');await check();await pics(p,'courses')
  assert.equal(await p.locator('.routes button').count(),4)
  await click('[data-action=choose][data-id="3"]');assert.equal(await text('#routeTitle'),'霓虹夜城')
@@ -191,8 +215,14 @@ async function desktop(browser){
  await click('#content [data-action=home]')
  assert.equal(await state(),'home')
  if(details){
-    for(const i of [1,2,3,4,5]){
-       await click('.option[data-id="'+i+'"]')
+    for(const i of [1,2,3,4,5,6,7]){
+       await click('#returnKit')
+       await click('.option[data-id="'+i+'"]');await play(7)
+       await click('#openKit');await play(15)
+       await click('#buildKit');await play(6)
+       if(i===1)await click('#skipBuild')
+       else await play(64)
+       assert(await shown('#start'))
        await click('#route');await click('[data-action=choose][data-id="'+(i%3+1)+'"]')
        await start()
        await key('4');await play(7)
@@ -205,8 +235,12 @@ async function desktop(browser){
        await click('#content [data-action=home]')
     }
  }
+ await click('#returnKit')
+ assert.equal(await text('#collected'),'已组装 '+(details?8:1)+' / 8')
  await click('.option[data-id="2"]');await p.reload({waitUntil:'load'});await ready();await play(9)
  assert.equal(await text('#name'),'新三角箭')
+ if(!details)await click('.option[data-id="0"]')
+ assert(await shown('#useKit'));await click('#useKit');await play(8);assert(await shown('#start'))
  await click('#nav [data-action=record]');await check()
  if(full)assert.match(await text('.record-table'),/0[1-2]:[0-5]\d\.\d\d/)
  await finish()
@@ -214,10 +248,22 @@ async function desktop(browser){
 async function mobile(browser){
  const {p,ctx,play,text,state,shown,click,center,start,check,finish}=await setup(browser,true)
  await play(12);await check();await pics(p,'mobile-menu')
- for(let i=0;i<6;i++){
+ if(!safari){
+   const cdp=await ctx.newCDPSession(p),origin=await center('#spin')
+   const touch=(type,x)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:type==='touchEnd'?[]:[{...origin,x,id:1}]})
+   await touch('touchStart',origin.x+62)
+   for(let i=0;i<7;i++)await touch('touchMove',origin.x+42-17*i)
+   await touch('touchEnd');await play(9)
+   assert.equal(await text('#move'),move[1])
+ }
+ for(let i=0;i<8;i++){
     await click('.option[data-id="'+i+'"]');assert.equal(await text('#move'),move[i])
  }
- await play(8)
+ await play(8);await check()
+ await click('#openKit');await play(14);await check();await pics(p,'mobile-tray')
+ await click('#partNav [data-id="4"]');assert.equal(await text('#partId'),'E')
+ await click('#buildKit');await play(16);await check();await pics(p,'mobile-assembly')
+ await play(56);await check();assert(await shown('#start'))
  await click('#route');await pics(p,'mobile-course')
  await click('[data-action=choose][data-id="2"]')
  assert.equal(await text('#routeTitle'),'赤岩峡谷')
@@ -248,6 +294,10 @@ async function mobile(browser){
  await check();await pics(p,'landscape-menu')
  for(const [width,height] of [[320,568],[375,667],[568,320],[667,375],[844,390],[768,1024],[1024,768],[1440,900]]){
     await p.setViewportSize({width,height});await p.evaluate(()=>window.natural());await play(2);await check()
+ }
+ await click('#returnKit');await play(8)
+ for(const [width,height] of [[320,568],[375,667],[568,320],[667,375],[844,390],[768,1024],[1024,768],[1440,900]]){
+    await p.setViewportSize({width,height});await p.evaluate(()=>window.natural());await play(3);await check()
  }
  await finish()
 }

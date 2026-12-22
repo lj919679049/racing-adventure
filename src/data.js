@@ -15,13 +15,17 @@ export function timer(t){
 }
 export const asset=name=>globalThis.__RACE_ASSETS__?.[name]||'assets/'+name
 export const CARS=[
- {name:'旋风冲锋',english:'CYCLONE MAGNUM',skill:'冲锋龙卷风',move:'TORNADO BREAK',type:'旋风型',tag:'腾空突破',description:'腾空螺旋突进，双股风暴卷飞前车，跨过所有缺口。',colors:['#eff6ff','#1049fc','#f00b2b','#fcdd21','#37e5ff'],speed:62.4,grip:33,thrust:32,cd:26,life:4.75,power:96},
- {name:'飓风音速',english:'HURRICANE SONIC',skill:'音速风刃',move:'SONIC SLICER',type:'急弯型',tag:'风刃连击',description:'两翼连续射出六轮交叉风刃，推开对手，强化过弯。',colors:['#f52c27','#fff8ec','#0d3394','#ffcf39','#ff6043'],speed:60.6,grip:41,thrust:35,cd:23,life:4.85,power:90},
- {name:'新三角箭',english:'NEO-TRIDAGGER ZMC',skill:'烈焰飞墙',move:'BLAZING RIDER',type:'贴壁型',tag:'飞墙强袭',description:'贴着外墙高速飞驰，拖出火焰。落地震开附近的赛车。',colors:['#28344b','#fc4319','#ffc328','#ff8945','#ff9c19'],speed:63.6,grip:31,thrust:30,cd:27,life:4.6,power:101},
- {name:'疾速眼镜蛇',english:'SPIN COBRA',skill:'电光跑法',move:'LIGHTNING SHIFT',type:'闪电型',tag:'闪电穿梭',description:'化作电弧左右穿梭，电流连锁减速前车，自动吸取能量。',colors:['#13a8fb','#f3ffff','#0b2861','#dcff27','#2dfff0'],speed:60.2,grip:43,thrust:38,cd:22,life:4.4,power:92},
- {name:'蜘蛛王',english:'BEAK SPIDER',skill:'真空蜘蛛网',move:'PHANTOM WEB',type:'控场型',tag:'蛛网束缚',description:'张开真空蛛网，缠住前方赛车，切开障碍并加速追击。',colors:['#171927','#eb1429','#fafcff','#ef3859','#fa4fa6'],speed:61.6,grip:36,thrust:35,cd:26,life:5.15,power:88},
- {name:'巨无霸',english:'BROCKEN GIGANT',skill:'重锤震地',move:'GIGANT CRUSH',type:'重装型',tag:'重装碾压',description:'升空后重砸赛道，连续三次震飞对手。重装护盾免疫撞击。',colors:['#582eaf','#ffc62e','#221b42','#9eec34','#b47aff'],speed:62.8,grip:32,thrust:29,cd:28,life:5.5,power:89}
+ {name:'旋风冲锋',english:'CYCLONE MAGNUM',skill:'冲锋龙卷风',move:'TORNADO BREAK',type:'旋风型',tag:'腾空突破',description:'钻入螺旋风眼，卷起车群并掀飞路障，凌空越过断桥。',colors:['#eff6ff','#1049fc','#f00b2b','#fcdd21','#37e5ff'],speed:62.4,grip:33,thrust:32,cd:26,life:4.75,power:96},
+ {name:'飓风音速',english:'HURRICANE SONIC',skill:'音速风刃',move:'SONIC SLICER',type:'急弯型',tag:'风刃连击',description:'双翼发射六轮交叉风刃，切断路障，击退两侧赛车。',colors:['#f52c27','#fff8ec','#0d3394','#ffcf39','#ff6043'],speed:60.6,grip:41,thrust:35,cd:23,life:4.85,power:90},
+ {name:'新三角箭',english:'NEO-TRIDAGGER ZMC',skill:'烈焰飞墙',move:'BLAZING RIDER',type:'贴壁型',tag:'飞墙强袭',description:'贴壁疾行，沿护栏引燃车阵。落地时炸碎前方路障。',colors:['#28344b','#fc4319','#ffc328','#ff8945','#ff9c19'],speed:63.6,grip:31,thrust:30,cd:27,life:4.6,power:101},
+ {name:'疾速眼镜蛇',english:'SPIN COBRA',skill:'电光跑法',move:'LIGHTNING SHIFT',type:'闪电型',tag:'闪电穿梭',description:'闪电穿梭，连锁电击让前车失速，过载摧毁机械障碍。',colors:['#13a8fb','#f3ffff','#0b2861','#dcff27','#2dfff0'],speed:60.2,grip:43,thrust:38,cd:22,life:4.4,power:92},
+ {name:'蜘蛛王',english:'BEAK SPIDER',skill:'真空蜘蛛网',move:'PHANTOM WEB',type:'控场型',tag:'蛛网束缚',description:'蛛丝收拢，将前车拖向网心。拉紧的钢丝切开路障。',colors:['#171927','#eb1429','#fafcff','#ef3859','#fa4fa6'],speed:61.6,grip:36,thrust:35,cd:26,life:5.15,power:88},
+ {name:'巨无霸',english:'BROCKEN GIGANT',skill:'重锤震地',move:'GIGANT CRUSH',type:'重装型',tag:'重装碾压',description:'三次重砸震飞对手，近处赛车与路障会被直接压碎。',colors:['#582eaf','#ffc62e','#221b42','#9eec34','#b47aff'],speed:62.8,grip:32,thrust:29,cd:28,life:5.5,power:89},
+ {name:'神剑号',english:'DIOSPADA',skill:'死亡之舞',move:'DANCE OF DEATH',type:'强袭型',tag:'五刃突刺',description:'五刃展开突刺，卷起赤色旋风，绞碎近身赛车和机械障碍。',colors:['#dd1028','#191622','#fff5db','#fff4dc','#ff425b'],speed:63.2,grip:37,thrust:33,cd:29,life:5.15,power:96},
+ {name:'铁狼号',english:'BERGKAISER',skill:'合体气流',move:'SLIPSTREAM UNION',type:'编队型',tag:'狼群合流',description:'召唤双翼僚车，三股金色气流汇合。排开车群，击穿路障。',colors:['#151625','#efaa24','#ffdc72','#ffba1c','#ffcc57'],speed:64,grip:35,thrust:32,cd:27,life:5.6,power:99}
 ]
+export const ORIGINS=['日本','日本','日本','日本','日本','德国','意大利','德国']
+export const BADGES=['CYCLONE','SONIC','ZMC','COBRA','SPIDER','GIGANT','DIOSPADA','BERGKAISER']
 export const SKILLS=[
  {key:'Shift',short:'1',id:'boost',name:'氮气加速',tone:'#50f5ff',cd:7.5,life:1.91,desc:'短时加速，可撞碎路障和撞开对手。'},
  {key:'E',short:'2',id:'pulse',name:'脉冲冲击',tone:'#ff965a',cd:9,life:.68,desc:'放出向外扩散的冲击波，推开附近的对手。'},

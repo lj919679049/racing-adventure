@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {texture,radial} from './mesh.js'
 import {CARS,follow,clamp,ease,asset,TAU} from './data.js'
-import {finishes,racingCar} from './models.js'
+import {finishes,racingCar,deploySwords} from './models.js'
 
 export function environment(renderer){
  const map=texture(1024,512,(g,w,h)=>{
@@ -93,6 +93,7 @@ export class Garage{
    const scale=portrait?Math.min(.421,.872*width/height):Math.min(horizontal?.832:.853,.525*width/height)
    this.point(width,height,portrait?.506:.687,portrait?.269:.432,scale*(1-start*.088),clamp(.488+this.lean,.12,1.24),-.93)
    this.shadow.visible=true
+   deploySwords(this.car,0)
    this.renderer.render(this.scene,this.camera)
  }
  cutscene(w,h,t,k=1){
@@ -104,10 +105,17 @@ export class Garage{
    this.point(w,h,portrait?.533:.719,portrait?.422:.469,size*(1+.094*f),.29+.19*f,-1.05+f*.57)
    this.root.rotation.set(-.074,.01,-.19+.24*f,'ZYX')
    this.root.position.set(.08,0,0)
+   if(this.current===6){
+      const fan=ease((t-.155)/.36)
+      this.root.rotation.set(-.073-.077*f,.11-.31*fan,-.112+.205*f,'ZYX')
+      this.root.position.z=.66*fan
+      deploySwords(this.car,ease((t-.11)/.27),fan,t)
+   }
    for(const mesh of this.car.userData.wheels)mesh.rotation.x=-t*15
    this.renderer.render(this.scene,this.camera)
  }
  photo(w,h,angle=-.815,el=.532,size=1.37){
+   deploySwords(this.car,0)
    this.root.rotation.set(0,0,0)
    this.root.position.set(0,0,0)
    this.shadow.visible=false

@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {texture,geometry} from './mesh.js'
+import {Surface} from './surface.js'
 import {clamp,rng} from './data.js'
 
 const stripLength=132
@@ -132,7 +133,8 @@ export class Ribbon{
  constructor(scene,env){
    this.scene=scene;this.chunks=[]
    const make=(map,lit=false)=>env.shade(new (lit?T.MeshLambertMaterial:T.MeshBasicMaterial)({map,vertexColors:true,side:T.DoubleSide}))
-   this.asphalt=[0,1,2].map(i=>make(asphalt(i),true))
+   this.surface=new Surface()
+   this.asphalt=[0,1,2].map(i=>this.surface.pave(make(asphalt(i),true)))
    this.rail=[0,1,2].map(i=>make(wall(i)))
    this.roof=[0,1,2].map(i=>make(wall(i,true)))
    this.flat=make(null)
@@ -209,7 +211,10 @@ export class Ribbon{
    for(const [src,mat] of [[road,this.asphalt[material]],[wall,this.rail[material]],[trim,this.flat],[tunnel,this.roof[material]]]){
       const g=src.build()
       if(!g)continue
-      group.add(new T.Mesh(g,mat))
+      const chunk=new T.Mesh(g,mat)
+      if(src===road)chunk.receiveShadow=true
+      else chunk.layers.enable(1)
+      group.add(chunk)
    }
    group.visible=false;this.scene.add(group)
    return group

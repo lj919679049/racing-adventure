@@ -7,7 +7,9 @@ const tones=[
  ['#ffec59','#ff5b0c','#370d0a'],
  ['#7dfffc','#0074ff','#071d50'],
  ['#ff99dd','#f40963','#3a092f'],
- ['#ffeb60','#8821ff','#26094e']
+ ['#ffeb60','#8821ff','#26094e'],
+ ['#ffe4ba','#fc143b','#530921'],
+ ['#ffe36b','#de8214','#08174c']
 ]
 function path(c,pts,color){
  c.beginPath()
@@ -130,6 +132,19 @@ export class Director{
     c.save()
     c.shadowBlur=18*ss;c.shadowColor=ink;c.shadowOffsetY=9*ss
     const slide=((1-reveal)*w*.61+closing*w*.29)*intensity
+    if(primary===7){
+      // Two wing cars converge into the gold slipstream before time resumes.
+      for(const side of [-1,1]){
+        const s=portrait?.48:.598
+        const ox=portrait?.511:.722,oy=portrait?.418:.485
+        c.save()
+        c.globalAlpha=.706-.316*ease((t-.52)*3.6)
+        c.translate(w*(ox+side*(.188-.047*ease(t*1.55)))+slide,h*(oy-.062+.129*side))
+        c.scale(s,s);c.translate(-ox*w,-oy*h)
+        c.shadowColor='#ffd969';c.shadowBlur=16
+        c.drawImage(this.view,0,0,w,h);c.restore()
+      }
+    }
     c.drawImage(this.view,slide,0,w,h)
     c.restore()
     const cover=gradient(c,0,0,portrait?0:w*.65,portrait?h*.73:0,...(portrait?[ink+'00',ink+'00',ink+'00',dark+'de']:[ink,ink+'df',dark+'99',ink+'00']))
@@ -166,6 +181,13 @@ export class Director{
           }else if(g.model===4){
              const angle=Math.round(z*14)*TAU/14
              x=(k+1)*.19*r*Math.cos(angle);y=(k+1)*.13*r*Math.sin(angle)
+          }else if(g.model===6){
+             const blade=k*TAU/5+t*.77,reach=(.33+1.65*z)*r
+             x=reach*Math.cos(blade+z*.824)
+             y=.68*reach*Math.sin(blade+z*.824)
+          }else if(g.model===7){
+             x=(z-.47)*w
+             y=dir*r*(.62+Math.sin(k)*.32)*Math.pow(z,1.09)+.033*r*Math.sin(z*14+k+13*t)
           }else{
              x=(z-.5)*w;y=Math.abs(z-.5)*r*2*dir+r*Math.sin(k)
           }

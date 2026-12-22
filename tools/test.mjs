@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict'
+import {Conditions} from '../src/conditions.js'
+import {blades,wingmen} from '../src/maneuvers.js'
 import {GrandPrix} from '../src/race.js'
 import {Circuit} from '../src/track.js'
 import {CARS,SKILLS,ROUTES,LENGTH,STEP,CUT_TIME,SECTOR,COUNT,rng,timer} from '../src/data.js'
@@ -6,14 +8,14 @@ let tests=0
 function test(name,fn){fn();console.log('✓',name);tests++}
 const circuits=ROUTES.map((_,i)=>new Circuit(i))
 const start=(model=0,course=0,options={})=>new GrandPrix({model,course,circuit:circuits[course],...options})
-const freeze=g=>JSON.stringify([g.cars,g.ticks,g.time,g.powers,g.stats,[...g.used],[...g.broken],g.splits])
+const freeze=g=>JSON.stringify([g.cars,g.ticks,g.time,g.powers,g.stats,g.weather,g.damage.items,[...g.used],[...g.broken],g.splits])
 const solo=(model=0)=>{
   const g=start(model);for(const c of g.cars.slice(1))c.s=-55
   Object.assign(g.p,{s:31,x:0,v:58});return g
 }
-test('Six unique car/skill pairs, 24 racers, 4 courses',()=>{
- assert.equal(new Set(CARS.map(c=>c.skill)).size,6)
- assert.equal(new Set(CARS.map(c=>c.name)).size,6)
+test('Eight unique car/skill pairs, 24 racers, 4 courses',()=>{
+ assert.equal(new Set(CARS.map(c=>c.skill)).size,8)
+ assert.equal(new Set(CARS.map(c=>c.name)).size,8)
  assert.equal(ROUTES.length,4);assert.equal(SKILLS.length,3)
  for(const tr of circuits){
     assert.equal(tr.length,tr.map.length*LENGTH)
@@ -45,7 +47,7 @@ test('Fixed-step results identical at 20, 60, 90 and 144 Hz',()=>{
  for(const hz of [20,90,144])assert.equal(run(hz),sample)
 })
 test('True time stop during full and reduced cut-ins, including airborne physics and timers',()=>{
- for(let i=0;i<6;i++)for(const reduced of [true,false]){
+ for(let i=0;i<CARS.length;i++)for(const reduced of [true,false]){
     const g=start(i,0,{reduced})
     g.advance(1.5,{gas:true});g.cast(0);g.jump();g.advance(.25)
     assert(g.p.h>1)
@@ -67,11 +69,11 @@ test('True time stop during full and reduced cut-ins, including airborne physics
  }
 })
 test('Distinct effects target opponents only, with six blades and three impacts',()=>{
- for(let i=0;i<6;i++){
+ for(let i=0;i<CARS.length;i++){
    const g=solo(i),b=g.cars[1]
    b.s=44;b.x=0;b.v=44
    g.cast(3);g.advance(CUT_TIME)
-   g.advance(i===5?.61:i===3?.21:.12)
+   g.advance(i===5?.61:i===3?.21:i===6?.19:.12)
    assert(g.stats.special>=1)
    if(i===0)assert(b.vy>6&&g.p.h>.9)
    if(i===1)assert(b.knock>0)
@@ -79,6 +81,8 @@ test('Distinct effects target opponents only, with six blades and three impacts'
    if(i===3)assert(b.shock>0&&Math.abs(g.p.x)>1)
    if(i===4)assert(b.web>1)
    if(i===5)assert(b.vy>12)
+   if(i===6)assert(b.wreck>1&&g.stats.wrecks>=1)
+   if(i===7)assert(b.knock>0&&g.formation.gain>0)
    assert(!g.p.web&&!g.p.ember&&!g.p.shock)
    g.advance(5.6,{gas:true})
    if(i===1)assert.equal(g.events.filter(e=>e.kind==='slice').length,6)
@@ -145,9 +149,98 @@ test('All full gaps clear from an ordinary approach, partial gaps have recovery'
    }
  }
 })
-test('Final ranks, all checkpoint times, no infinite stalls, 6 × 4 full races',()=>{
+test('Every Grand Prix includes dry, rain and snow once. Tunnel, wet tyre response and manual choices',()=>{
+ const combinations=new Set()
+ for(let seed=0;seed<250;seed++){
+   const a=new Conditions(circuits[0],seed),b=new Conditions(circuits[0],seed)
+   assert.deepEqual(a.order,b.order);assert.equal(new Set(a.order).size,3)
+   combinations.add(a.order.join(''))
+   const weather={}
+   for(let s=0;s<circuits[0].length;s+=31){
+      a.sample(s,weather)
+      assert(weather.grip>.7&&weather.grip<=1&&weather.rain+weather.snow<=1.00001)
+   }
+ }
+ assert.equal(combinations.size,6)
+ const grip=[]
+ for(let i=1;i<=3;i++){
+    const g=start(1,0,{weather:i})
+    assert(g.climate.order.every(x=>x===i-1))
+    assert(g.climate.sample(1650,{}).roof===1)
+    assert.equal(g.climate.sample(1650,{}).type,i-1)
+    g.advance(.148,{gas:true,turn:1});grip.push(g.p.vx)
+ }
+ assert(grip[0]>grip[1]&&grip[1]>grip[2])
+})
+test('Five-blade attack separates wheels, wing, hull and frame. Fragments bounce and cannot hit the player',()=>{
+ const g=solo(6),c=g.cars[1]
+ Object.assign(c,{x:0,s:37.3,v:42})
+ assert(g.cast(3));g.advance(CUT_TIME+.042)
+ assert.equal(c.wreck,0)
+ g.advance(.061)
+ assert(c.wreck>2);assert.equal(g.stats.wrecks,1)
+ const debris=g.damage.items
+ assert.equal(debris.filter(q=>q.kind==='wheel').length,4)
+ for(const part of ['frame','wing','hull'])assert(debris.some(d=>d.kind===part))
+ assert(!g.damage.wreck(c,6));assert(!g.damage.wreck(g.p,6))
+ const where=c.s
+ g.advance(.77,{gas:true})
+ assert.equal(c.s,where)
+ assert(debris.some(q=>q.vs>0&&q.age>.43))
+ assert(debris.some(q=>q.contacts>0));assert.equal(g.p.wreck,0)
+ assert.equal(g.stats.wrecks,1);g.advance(1.82,{gas:true})
+ assert(!c.wreck&&c.invul>0&&c.v>0)
+ g.advance(3,{gas:true})
+ assert(g.damage.items.every(q=>q.owner!==c.id))
+ assert.equal(blades(.033,5).spread,0)
+ assert.equal(blades(.7,3).spread,1)
+ assert.equal(blades(5.15,0).reach,0)
+})
+test('Three-car wind formation converges, stays inside the road and releases real pressure waves',()=>{
+ const g=solo(7)
+ g.cast(3);g.advance(CUT_TIME+.226)
+ const head=wingmen(g,.48,4),united=wingmen(g,2.61,2.4)
+ assert(head.span>united.span)
+ for(let i=0;i<51;i++){
+   g.advance(.1,{turn:i<25?1:-1,gas:true})
+   const f=g.formation
+   assert(f.left.x<f.right.x)
+   for(const q of [f.left,f.right])assert(Math.abs(q.x)<g.road.at(q.s).w-1.41)
+ }
+ assert(g.stats.broken>0)
+ g.advance(.31,{gas:true})
+ assert.equal(g.events.filter(e=>e.kind==='merge').length,3)
+})
+test('Moving barriers, blades, boxes and slams lose both collider and visible bodies, never ramps or cells',()=>{
+ for(const type of ['block','blade','slider','piston']){
+   const g=solo(6)
+   const o=g.road.objects.find(o=>o.type===type)
+   const pos=g.road.moving(o,g.time)
+   g.crush(o.s,8,pos.x,6)
+   if(pos.h<=4.43)assert(g.broken.has(o.id))
+   if(type==='piston')g.crush(o.s,8,pos.x,3)
+   assert(g.broken.has(o.id))
+   const n=g.stats.broken
+   g.crush(o.s,8,pos.x,6)
+   assert.equal(n,g.stats.broken)
+   assert(g.damage.items.length>0)
+   assert([...g.broken].every(i=>['block','slider','blade','piston'].includes(g.road.objects[i].type)))
+   const old=freeze(g);g.cast(3);g.advance(.52);assert.equal(freeze(g),old)
+ }
+})
+test('Debris can knock another rival off line and a full reset clears damage',()=>{
+ const g=start(6)
+ g.advance(1.27,{gas:true});g.cast(3);g.advance(CUT_TIME+1.46,{gas:true})
+ assert(g.stats.wrecks>0);assert(g.stats.ricochets>0)
+ assert(g.damage.items.length<=268)
+ assert(!g.p.wreck)
+ const restart=start(6,0)
+ assert.equal(restart.stats.wrecks,0);assert.equal(restart.damage.items.length,0)
+ assert.equal(restart.broken.size,0)
+})
+test('Final ranks, all checkpoint times, no infinite stalls, 8 × 4 full races',()=>{
  const report=[]
- for(let course=0;course<4;course++)for(let i=0;i<6;i++){
+ for(let course=0;course<4;course++)for(let i=0;i<CARS.length;i++){
     const rand=rng(i*83+course+1)
     const g=start(i,course,{seed:502+i*2+course})
     let frames=0,next=0,turn=0,brake=false
@@ -171,7 +264,7 @@ test('Final ranks, all checkpoint times, no infinite stalls, 6 × 4 full races',
     assert(!g.jump()&&!g.cast(3));assert.equal(copy,freeze(g))
     report.push([g.p.finish,g.p.rank])
  }
- const times=report.slice(0,6).map(n=>n[0])
- console.log('  Grand Prix',timer(Math.min(...times)),'–',timer(Math.max(...times)),'ranks',report.slice(0,6).map(q=>q[1]).join(', '))
+ const times=report.slice(0,CARS.length).map(n=>n[0])
+ console.log('  Grand Prix',timer(Math.min(...times)),'–',timer(Math.max(...times)),'ranks',report.slice(0,CARS.length).map(q=>q[1]).join(', '))
 })
 console.log('PASS',tests,'groups')

@@ -19,16 +19,16 @@ const mac='/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
       const caster=new T.Raycaster(),dir=new T.Vector3()
       const counts={},examples=[]
       let cases=0,hit=0
-      for(let course=0;course<4;course++){
+      for(const weather of [1,3])for(let course=0;course<4;course++){
          const tr=new Circuit(course)
-         const g=new GrandPrix({course,circuit:tr})
+         const g=new GrandPrix({course,circuit:tr,weather})
          g.time=2;g.p.v=68
          world.setup(g)
          const p=world.scenery.pool
          const tmp=new T.Matrix4()
          for(let section=-12;section<tr.length;section+=48){
             const centre=section+24
-            world.scenery.update(centre,2,false)
+            world.scenery.update(centre,2,false,g.weather)
             const ref=tr.frame(centre)
             const nearby=[]
             for(const [name,m] of Object.entries(p.table)){
@@ -62,7 +62,7 @@ const mac='/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
                         if(!caster.intersectObject(item.mesh,false).length)continue
                         counts[item.name]=(counts[item.name]||0)+1
                         hit++
-                        if(examples.length<20)examples.push([course,s,side,mode,height,phone,item.name])
+                        if(examples.length<20)examples.push([weather,course,s,side,mode,height,phone,item.name])
                         break
                       }
                    }

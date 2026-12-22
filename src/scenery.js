@@ -1,31 +1,12 @@
 import * as T from 'three'
-import {Parts,texture,PI2,geometry} from './mesh.js'
+import {Parts,texture,PI2,radial} from './mesh.js'
+import {plants,cliffs} from './landscape.js'
 import {rng,LENGTH,TAU,clamp,WORLDS} from './data.js'
 import {Pool} from './pool.js'
 
 const aqua=0x18feff,pearl=0xf9ffff,gunmetal=0x24304b,shale=0x41475c,red=0xe51937
 const colors=[0x03bce8,0xff741c,0xbc29f8]
 const signal=[0x1dffff,0xffd336,0xf9289b]
-function palm(){
- const b=new Parts()
- for(let k=0;k<9;k++){
-    b.add('hex','solid',k%2?0xbb8256:0x935744,k*k*.019,k*1.46-3,0,.92-k*.057,1.7,.92-k*.05,0,0,-k*.024)
- }
- const f=rng(18)
- for(let k=0;k<14;k++){
-    const a=k*2.4
-    const x=1.36,y=9.21
-    const co=Math.cos(a),si=Math.sin(a)
-    const len=k%2?4.6:6.25
-    for(let j=0;j<5;j++){
-       const r=(j+.29)*len*.2
-       const h=y+.62*j-.181*j*j+(k%2?.34*j:0)
-       const w=Math.sin((j+.42)*.63)*1.54+.23
-       b.add('spike','solid',k%3===0?0x45ad2d:k%2?0x8ac731:0x138450,x+r*si,h,-r*co,w,.41,len*.44,.58-j*.248+(k%2?.25:0),-a,.18*f())
-    }
- }
- return b.build()
-}
 function sail(){
  const b=new Parts()
  b.add('hex','solid',0xf1f4ee,0,.15,0,10,2.23,2.87)
@@ -54,17 +35,6 @@ function wheel(){
    const x=19*Math.cos(a),y=19*Math.sin(a)
    b.add('box','solid',[0xf52342,0xffb41f,0x1b70f6][i%3],x,y-.6,0,1.96,2.44,2.44)
    b.add('box','glow',0xc9faff,x,y-.51,.01,2,1.06,2.54)
- }
- return b.build()
-}
-function butte(){
- const b=new Parts(),f=rng(451)
- for(let k=0;k<4;k++){
-   const s=k?.56+f()*.32:1
-   const a=k*2.2,r=k?7.45:0
-   for(const [y,h,w,color] of [[-23,55,26,0x954329],[4,7,21.5,0xc05531],[8.3,3,21.8,0xf18749],[14.4,11,19.92,0xbf4826],[21,3.4,20.21,0xf38849],[24,4,17.8,0xe16b39]]){
-     b.add('post','solid',color,Math.cos(a)*r,y*s,Math.sin(a)*r,w*(k?.72:1),h*s,w*(k?.7:.91),0,a)
-   }
  }
  return b.build()
 }
@@ -134,19 +104,24 @@ function gateway(){
  return b.build()
 }
 export class Scenery{
- constructor(scene,sky){
+ constructor(scene,sky,aggregate){
    const p=this.pool=new Pool(scene)
    const shaded=m=>sky.shade(m)
    const solid=shaded(new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}))
    const glow=shaded(new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide}))
    const mats={solid,glow}
-   for(const [name,fn] of Object.entries({palm,sail,balloon,wheel,butte,turbine,gateway}))p.bind(name,fn(),mats,50)
+   plants(p,sky,solid)
+   cliffs(p,sky,aggregate)
+   for(const [name,fn] of Object.entries({sail,balloon,wheel,turbine,gateway}))p.bind(name,fn(),mats,50)
    const raw=shaded(new T.MeshLambertMaterial({side:T.DoubleSide}))
    const luminous=shaded(new T.MeshBasicMaterial({side:T.DoubleSide}))
    p.add('pillar','box',raw,980,true)
    p.add('light','box',luminous,1030,true)
    p.add('concrete','post',raw,100,true)
    p.add('rock','rock',raw,260,true)
+   const halo=new T.MeshBasicMaterial({map:radial([[0,1],[.158,.35],[.487,.089],[1,0]]),transparent:true,blending:T.AdditiveBlending,depthWrite:false,opacity:.43})
+   p.add('halo','plane',halo,180,true)
+   p.add('snowbank','rock',raw,236,true)
    const image=map=>shaded(new T.MeshBasicMaterial({map,side:T.DoubleSide}))
    p.add('building','box',image(windows()),135,true)
    p.add('ad','plane',image(citysign()),30)
@@ -222,7 +197,7 @@ export class Scenery{
    // silhouette against the entire nearby road, including the inside of a
    // switchback. Towers and rotors use their own swept horizontal bounds.
    for(const o of this.list){
-     if(!['butte','tower','wheel','turbine','sail','balloon','close'].includes(o.kind))continue
+     if(!['butte','tower','wheel','turbine','sail','balloon','close','palm'].includes(o.kind))continue
      const room=this.clearance(o)
      if(o.kind==='butte')o.w=Math.min(o.w,(room-2.45)/18.55)
      if(o.kind==='tower')o.w=Math.min(o.w,(room-2.6)/.68)
@@ -231,6 +206,7 @@ export class Scenery{
      if(o.kind==='sail')o.w=Math.min(o.w,(room-2.6)/5.3)
      if(o.kind==='balloon')o.w=Math.min(o.w,(room-2.6)/5.9)
      if(o.kind==='close'&&room<10.1)o.w=0
+     if(o.kind==='palm')o.crown=Math.min(o.w,(room-.52)/9.42)
    }
    this.list=this.list.filter(o=>o.w>.16).sort((a,b)=>a.s-b.s)
  }
@@ -252,7 +228,8 @@ export class Scenery{
    q.updateMatrix()
    this.pool.set(light?'light':'pillar',q.matrix,col)
  }
- update(s,t,eco){
+ update(s,t,eco,weather={snow:0,rain:0}){
+   const snow=weather.snow>.45,rain=weather.rain>.4
    const tr=this.track,p=this.pool
    p.reset()
    for(const o of this.list){
@@ -260,6 +237,10 @@ export class Scenery{
       if(d< -68)continue
       if(d>(eco?283:369))break
       const {kind,x,h,w,rot,f,dir,world}=o
+      // Retire small details only when the distance fog covers them.
+      if(d>(eco?210:275)&&kind!=='tower'&&kind!=='butte')continue
+      if((kind==='palm'||kind==='islet'||kind==='rocks')&&(d< -27||d>(eco?178:rain||snow?203:240)))continue
+      if((rain||snow)&&(kind==='balloon'||kind==='sail'))continue
       if(kind==='hardware'){
         p.at(f)
         const u=f.w
@@ -269,6 +250,16 @@ export class Scenery{
           const a=side*(u+.63),accent=world===2&&left?aqua:glow
           p.put('pillar',o.bridge?red:gunmetal,a,.14,0,.82,3.43,.64)
           p.put('light',accent,a,1.92,0,.82,.19,.68)
+          if(!o.tunnel&&snow){
+             const depth=.67+.433*Math.sin(o.s+side)
+             p.put('snowbank',0xd3e7f5,a+side*.317,1.12,0,1.84,.821,10.47)
+             p.put('snowbank',0xe6f2fc,a-side*.606,.21,0,1.763,depth,7.12)
+          }
+          if(!eco&&(rain||world===2||o.tunnel)&&d<147)p.put('halo',accent,a,1.95,.45,1.893,1.076,1)
+          if(!eco&&d<90){
+             p.put('pillar',shale,a,1.651,0,1.01,.132,.84)
+             p.put('light',0xf8d99d,a-.422*side,.77,.267,.193,.26,.372)
+          }
           if(o.sign&&Math.sign(f.bend)===-side){
              const y=2.83
              p.put('pillar',gunmetal,a,y-.52,0,.39,3.25,.67)
@@ -285,6 +276,12 @@ export class Scenery{
              p.put('pillar',gunmetal,a,4.12,0,.28,10.81,.34)
              p.put('pillar',gunmetal,a-side*1.49,9.56,0,3.6,.46,.95,0,0,-side*.12)
              p.put('light',0xf1ffff,a-side*1.98,9.2,0,2.63,.26,.87,0,0,-side*.12)
+             if(!eco){
+                if(world===2||rain||snow)p.put('halo',world===2?0x91cbff:0xfadfbb,a-side*1.99,9.27,.546,6.68,2.209,1,0,0,-side*.12)
+                p.put('pillar',snow?0xdfefff:0x6c7c8f,a-side*1.49,9.81,0,3.7,.08,.996,0,0,-side*.12)
+                p.put('pillar',shale,a,2.72,0,.48,2.216,.48)
+                p.put('light',accent,a,3.89,0,.497,.17,.467)
+             }
              p.put('light',accent,a,6,.19,.23,5.43,.12)
              p.put('light',main,a+side*.92,5,0,1.36,4.42,.16)
              p.put('light',pearl,a+side*.92,5.75,.21,1.24,.46,.12,0,0,side*.36)
@@ -304,26 +301,40 @@ export class Scenery{
       if(kind==='arch'){
         p.at(f)
         for(const a of [-1,1]){
-           p.put('rock',0xbb542e,a*(f.w+8),-1,0,14,54,22,0,.13,a*.09)
-           p.put('rock',0xe67937,a*(f.w+6),14.5,0,14,34,18,0,.12,a*.24)
-           p.put('rock',0xe6853b,a*(f.w*.76),23,0,28,12,14,0,0,-a*.22)
-           p.put('rock',0x91432d,a*(f.w*.68),20.23,0,28,6,13,0,0,-a*.28)
+           p.put('sandstone',0xad452d,a*(f.w+8),-1,0,14,54,22,0,.13,a*.09)
+           p.put('sandstone',0xee8b54,a*(f.w+6),14.5,0,14,34,18,0,.12,a*.24)
+           p.put('sandstone',0xe78b48,a*(f.w*.76),23,0,28,12,14,0,0,-a*.22)
+           p.put('sandstone',0x913f2b,a*(f.w*.68),20.23,0,28,6,13,0,0,-a*.28)
         }
         continue
       }
       p.at(f,x,0,true)
       p.base.position.y-=x*f.bank;p.base.updateMatrix()
-      if(kind==='wheel'){
+      if(kind==='palm'){
+         if(o.crown<=.14)continue
+         if(snow){
+            const r=Math.min(w*.913,o.crown*1.43)
+            p.fir(p.transform(0,h-.311,0,r,w*1.118,r,0,rot))
+         }else p.palm(p.transform(0,h,0,o.crown,w,o.crown,0,rot))
+      }else if(kind==='wheel'){
          for(const a of [-1,1])p.put('pillar',pearl,a*5,h-16,0,.94,34,1,0,rot,a*.31)
          p.wheel(p.transform(0,h,0,w,w,w,0,rot,t*.094))
       }else if(kind==='islet'){
-         p.put('rock',0x348071,0,h,0,w*.92,6.4,w*1.24)
-         p.put('rock',0x53b239,1.12,h+1.46,0,w*.74,5,w*1.11)
-         p.put('rock',0x0d955b,-.25,h+2.66,1.76,w*.55,4.43,w*.68)
+         p.put('rock',0x365660,0,h,0,w*.92,6.4,w*1.24)
+         p.put('rock',snow?0xb5cede:rain?0x254536:0x307243,1.12,h+1.37,0,w*.74,4.46,w*1.11)
+         p.put('rock',snow?0xe0edfa:0x356b4e,-.25,h+2.18,1.76,w*.55,3.73,w*.68)
+         if(!snow&&d<(eco?74:152)){
+            p.bush(p.transform(-1.61,h+3.226,.312,1.46,1.73,1.41,0,w))
+            if(!eco)p.bush(p.transform(.45,h+3.461,-2.216,1.841,1.23,1.651,0,w*4))
+         }
       }else if(kind==='rocks'){
-         p.put('rock',0xc65831,0,h,0,w,w*1.64,12,0,rot)
-         p.put('rock',0xe69147,dir*1.6,h+w*.61,0,w*.91,w*.52,11.5,0,rot)
-         if(w>9.6){
+         p.put('sandstone',0xc56039,0,h,0,w,w*1.62,12,0,rot)
+         p.put('sandstone',0xe5854e,dir*1.6,h+w*.61,0,w*.91,w*.52,11.5,0,rot)
+         if(!eco&&d<148){
+           p.put('sandstone',0xcb603a,-dir*w*.291,h+1.16,2.59,w*.864,w*.843,5.791,.147,rot*.42,.232)
+           p.put('sandstone',0xbf5133,dir*w*.462,h+w*.73,2.2,w*.61,w*.51,3.18,.036,rot+.41,.074)
+         }
+         if(w>9.6&&!snow){
             p.put('concrete',0x788020,0,h+w+1,2,.58,6,.58)
             p.put('pillar',0x609847,dir*.71,h+w+.91,2,1.4,.49,.57)
             p.put('concrete',0x609847,dir*1.42,h+w+1.57,2,.52,1.66,.52)
@@ -334,7 +345,7 @@ export class Scenery{
       }else if(kind==='tower'||kind==='close'){
          const a=kind==='close',c=a?aqua:o.color
          p.put('building',a?0xb5a1fb:0xcae9ff,0,(h-40)*.5,0,w,h+40,w*.84,0,rot)
-         p.put('pillar',gunmetal,0,h+.5,0,w*1.03,1.4,w*.9)
+         p.put('pillar',snow?0xe2f0ff:gunmetal,0,h+.5,0,w*1.03,1.4,w*.9)
          p.put('light',c,0,h,0,w*1.052,.71,w*.93)
          p.put('light',c,-dir*w*.54,h*.5-9,0,.22,h+18,.37)
          p.put('light',red,dir*w*.24,h+5.3,0,.26,.43,.26)

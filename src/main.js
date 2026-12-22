@@ -3,17 +3,21 @@ import {makeRenderer,World} from './world.js'
 import {skies} from './horizon.js'
 import {GrandPrix} from './race.js'
 import {Circuit} from './track.js'
-import {CARS,SKILLS,ROUTES,WORLDS,LENGTH,clamp,pad,asset,timer} from './data.js'
+import {CARS,BADGES,ORIGINS,SKILLS,ROUTES,WORLDS,LENGTH,clamp,pad,asset,timer} from './data.js'
 import {icons,icon} from './icons.js'
 import {Director} from './cinema.js'
 import {Dashboard,el,txt} from './hud.js'
 import {EngineAudio} from './audio.js'
+import {Workshop,COMPONENTS,STAGES} from './workshop.js'
+import {CLIMATES} from './conditions.js'
 
 const key='mini4wd-save-v1'
 const load=()=>{
  let v
  try{v=JSON.parse(localStorage.getItem(key))}catch{}
  const index=(n,a)=>Number.isInteger(n)&&a[n]?n:0
+ const requested=new URLSearchParams(location.search).get('car')?.toUpperCase()
+ const featured=BADGES.indexOf(requested)
  const records={}
  for(let i=0;i<4;i++){
    const q=v?.records?.[i]
@@ -21,7 +25,9 @@ const load=()=>{
    records[i]={car:q.car,time:q.time,rank:q.rank,max:q.max}
  }
  return {
-   model:index(v?.model,CARS),course:index(v?.course,ROUTES),records,
+   model:featured<0?index(v?.model,CARS):featured,course:index(v?.course,ROUTES),records,
+   weather:index(v?.weather,CLIMATES),
+   built:CARS.map((_,i)=>v?.built?.[i]===true),
    sound:v?.sound!==false,music:v?.music!==false,
    reduced:v?.reduced??matchMedia('(prefers-reduced-motion:reduce)').matches,
    quality:index(v?.quality,[1,1,1]),camera:index(v?.camera,[1,1,1]),
@@ -58,11 +64,13 @@ export class Adventure{
     this.view=el('view')
     Object.assign(this,makeRenderer(this.view))
     this.director=new Director(el('burst'),this.view,this.garage)
-    this.touchUI();this.garage.bind(el('spin'))
+    this.shop=new Workshop(this.garage,this.audio)
+    this.shop.bind(el('spin'),(kind,n)=>this.do(kind,n))
+    this.touchUI()
     this.resize()
     this.listen()
     this.pick(this.settings.model,true);this.selectTrack(this.settings.course)
-    this.goto('home')
+    this.goto('home');this.setBench('box')
     this.illustrations()
     this.animate=ms=>this.frame(ms)
     requestAnimationFrame(this.animate)
@@ -79,12 +87,16 @@ export class Adventure{
     this.delay=setTimeout(()=>el('toast').hidden=true,1390)
  }
  tiles(){
+   el('partNav').innerHTML=COMPONENTS.map(([title],i)=>'<button data-action="inspect" data-id="'+i+'" aria-label="'+title+'" title="'+title+'">'+String.fromCharCode(65+i)+'</button>').join('')
    el('roster').innerHTML=CARS.map((m,i)=>'<button class="option" data-action="pick" aria-label="'+m.name+'" data-id="'+i+'"><span class="carId">'+pad(i+1)+'</span><img alt="" draggable="false" src="'+modelPic(i)+'"><b>'+m.name+'</b><span class="selected" data-ico="check"></span></button>').join('')
  }
- pick(id,initial=false){
+ pick(id,initial=false,dir=0){
    const m=CARS[id]
    if(!m)return
+   this.shop.choose(id,dir||Math.sign(id-this.settings.model)||1)
    this.settings.model=id;this.garage.pick(id)
+   txt('country',ORIGINS[id]);el('maker').dataset.region=ORIGINS[id]
+   this.refreshShelf()
    this.root.style.setProperty('--accent',m.colors[4])
    txt('name',m.name);txt('carNo',pad(id+1));txt('english',m.english)
    txt('move',m.skill);txt('cooldown','CD '+m.cd+'s');txt('detail',m.description)
@@ -92,9 +104,67 @@ export class Adventure{
    el('meters').innerHTML=[['极速',(m.speed-54)/9.6],['加速',m.thrust/38.3],['操控',m.grip/43]].map(([label,value])=>'<div class="metric"><small>'+label+'</small><i style="--score:'+Math.round(value*8)*12.5+'%"></i></div>').join('')
    for(const item of el('roster').children)item.setAttribute('aria-pressed',String(Number(item.dataset.id)===id))
    if(!initial){
+     if(location.protocol.startsWith('http')){
+        const url=new URL(location.href)
+        if(url.searchParams.has('car')){
+           url.searchParams.set('car',BADGES[id].toLowerCase())
+           try{history.replaceState(history.state,'',url)}catch{}
+        }
+     }
      this.focusCar()
      this.save()
    }
+ }
+ refreshShelf(){
+   const s=this.settings
+   el('useKit').hidden=this.shop.mode!=='box'||!s.built[s.model]
+   txt('collected','已组装 '+s.built.filter(Boolean).length+' / '+CARS.length)
+   for(const item of el('roster').children){
+      const i=Number(item.dataset.id)
+      item.classList.toggle('owned',s.built[i])
+      item.title=CARS[i].name+(s.built[i]?' · 已组装':'')
+   }
+ }
+ inspect(n){
+   if(!COMPONENTS[n])return
+   this.shop.selected=n
+   txt('partName',COMPONENTS[n][0]);txt('partDetail',COMPONENTS[n][1])
+   txt('partId',String.fromCharCode(n+65))
+   for(const btn of el('partNav').children)btn.setAttribute('aria-pressed',String(+btn.dataset.id===n))
+ }
+ setBench(mode){
+   const home=el('home'),s=this.settings
+   this.shop.set(mode);home.dataset.mode=mode
+   const box=mode==='box',opening=mode==='opening',tray=mode==='tray',busy=mode==='building',ready=mode==='ready'
+   el('partsInfo').hidden=!tray;el('assembly').hidden=!busy
+   el('roster').hidden=el('collection').hidden=el('browse').hidden=!box
+   el('openKit').hidden=!box;el('buildKit').hidden=!tray
+   el('specs').hidden=tray||busy
+   el('start').hidden=el('route').hidden=!ready
+   el('returnKit').hidden=el('benchFoot').hidden=box
+   el('skipBuild').hidden=!busy
+   el('hint').hidden=opening||busy
+   const hint=box?'左右滑动选车':ready?'拖动查看车身':tray?'点选零件查看细节':''
+   el('hint').innerHTML=(ready?icon('rotate'):box?'<i></i>':'')+hint+(box?'<i></i>':'')
+   el('spin').setAttribute('aria-label',hint||'组装赛车')
+   if(tray)this.inspect(0)
+   if(ready&&!s.built[s.model]){
+      s.built[s.model]=true;this.save()
+   }
+   this.refreshShelf()
+   const step=box?0:busy?2:ready?3:1
+   ;[...el('benchFoot').querySelectorAll('span')].forEach((n,i)=>{n.className=i<step?'done':i===step?'now':''})
+   const active=document.activeElement
+   if(home.contains(active)&&!active.offsetWidth)this.root.focus({preventScroll:true})
+   this.shop.resize()
+   if(box)this.focusCar()
+ }
+ updateBench(dt){
+   const change=this.shop.tick(dt,this.settings.reduced)
+   if(!change)return
+   if(change.mode){this.setBench(change.mode);return}
+   txt('step',STAGES[change.step]);txt('fraction',Math.floor(change.progress*100)+'%')
+   el('built').style.transform='scaleX('+change.progress+')'
  }
  focusCar(){
    const item=select(this.settings.model)
@@ -117,7 +187,7 @@ export class Adventure{
    el('wind').hidden=menu
    el('drive').hidden=menu||!this.touch
    el('toast').hidden=true;el('boot').hidden=true
-   if(menu){this.audio.stopEngine();this.focusCar()}
+   if(menu){this.audio.stopEngine();this.focusCar();this.shop.resize()}
  }
  touchUI(){
    this.touch=this.settings.input===1||this.settings.input===0&&this.coarse
@@ -135,7 +205,7 @@ export class Adventure{
    this.renderer.setSize(w,h,false)
    el('wind').width=this.view.width;el('wind').height=this.view.height
    this.needs=true
-   if(this.state==='home')requestAnimationFrame(()=>this.focusCar())
+   if(this.state==='home')requestAnimationFrame(()=>{this.focusCar();this.shop.resize()})
  }
  soundUI(){
    const elmt=document.querySelector('#nav [data-action="sound"]')
@@ -145,7 +215,7 @@ export class Adventure{
  }
  toggle(k){
    const s=this.settings
-   s[k]=typeof s[k]==='boolean'?!s[k]:(s[k]+1)%3
+   s[k]=typeof s[k]==='boolean'?!s[k]:(s[k]+1)%(k==='weather'?CLIMATES.length:3)
    if(k==='sound'){if(s.sound)this.audio.enable();else this.audio.mute();this.soundUI()}
    if(k==='reduced'&&this.g)this.g.reduced=s.reduced
    if(k==='quality'){this.quality=1;this.resize()}
@@ -154,7 +224,7 @@ export class Adventure{
    this.save()
  }
  async begin(){
-   if(this.busy)return
+   if(this.busy||!this.settings.built[this.settings.model]||this.shop.mode!=='ready')return
    this.busy=true;this.hidePanel()
    this.clear()
    this.goto('grid');el('boot').hidden=false
@@ -166,11 +236,11 @@ export class Adventure{
      if(!this.world)this.world=new World(this.renderer,this.env,this.maps)
      if(this.tr?.id!==course)this.tr=new Circuit(course)
      this.world.mode=camera
-     this.g=new GrandPrix({circuit:this.tr,course,model,seed:Math.floor(Math.random()*0x10000000),reduced})
+     this.g=new GrandPrix({circuit:this.tr,course,model,weather:this.settings.weather,seed:Math.floor(Math.random()*0x10000000),reduced})
      this.world.setup(this.g)
      this.hud.load(model,this.tr)
      this.audio.beat=0;this.audio.next=0
-     this.finishTime=0;this.grid=2.85;this.replayStart=0
+     this.finishTime=0;this.impactSlow=0;this.lastWreck=-3;this.grid=2.85;this.replayStart=0
      this.draw(0);this.audio.cue('count')
      this.last=0;this.secs=this.frames=0
      this.busy=false
@@ -181,7 +251,7 @@ export class Adventure{
  home(){
    this.hidePanel();this.clear();this.director.hide()
    this.g=null;this.root.classList.remove('in-cut')
-   this.finishTime=0;this.grid=0;this.goto('home')
+   this.finishTime=0;this.grid=0;this.goto('home');this.setBench('ready')
    this.root.focus({preventScroll:true})
  }
  key(e){
@@ -199,10 +269,18 @@ export class Adventure{
       return
    }
    if(this.state==='home'){
-     if(k==='Enter'&&e.target.tagName!=='BUTTON'&&!e.repeat){this.do('go');e.preventDefault()}
+     if(k==='Escape'&&!e.repeat&&this.shop.mode!=='box'){this.do('returnKit');e.preventDefault()}
+     if(k==='Enter'&&e.target.tagName!=='BUTTON'&&!e.repeat){
+        const action={box:'unbox',tray:'assemble',building:'skipBuild',ready:'go'}[this.shop.mode]
+        if(action)this.do(action)
+        e.preventDefault()
+     }
      if(['ArrowLeft','ArrowRight','KeyA','KeyD'].includes(k)&&!e.repeat){
         e.preventDefault()
-        this.do('pick',(this.settings.model+(k==='ArrowLeft'||k==='KeyA'?5:1))%6)
+        const dir=k==='ArrowLeft'||k==='KeyA'?-1:1
+        if(this.shop.mode==='box')this.do(dir>0?'next':'prev')
+        else if(this.shop.mode==='tray')this.do('inspect',(this.shop.selected+dir+COMPONENTS.length)%COMPONENTS.length)
+        else if(this.shop.mode==='ready')this.shop.spin+=dir*.34
         this.root.focus({preventScroll:true})
      }
      return
@@ -294,7 +372,18 @@ export class Adventure{
    if(!['jump','cast','rescue','sound'].includes(kind))this.audio.cue(kind==='pick'?'pick':'menu')
    switch(kind){
     case 'go':this.begin();break
-    case 'pick':this.pick(n);break
+    case 'pick':if(this.shop.mode==='box')this.pick(n);break
+    case 'prev':case 'next':{
+       const d=kind==='prev'?-1:1
+       if(this.shop.mode==='box')this.pick((this.settings.model+CARS.length+d)%CARS.length,false,d)
+       break
+    }
+    case 'inspect':if(this.shop.mode==='tray')this.inspect(n);break
+    case 'unbox':if(this.shop.mode==='box')this.setBench('opening');break
+    case 'assemble':if(this.shop.mode==='tray')this.setBench('building');break
+    case 'returnKit':this.setBench('box');break
+    case 'skipBuild':if(this.shop.mode==='building'){this.audio.cue('acquired');this.setBench('ready')}break
+    case 'useKit':if(this.settings.built[this.settings.model])this.setBench('ready');break
     case 'choose':this.selectTrack(n);this.hidePanel();break
     case 'sound':this.toggle('sound');if(this.modal==='settings')this.openPanel('settings');this.toast(this.settings.sound?'已开启声音':'已静音');break
     case 'full':
@@ -334,18 +423,19 @@ export class Adventure{
    }
    if(kind==='tracks'){
      data.innerHTML='<div class="routes">'+ROUTES.map((route,i)=>{
-        return '<button data-action="choose" data-id="'+i+'" aria-pressed="'+(i===s.course)+'" class="'+(i===s.course?'chosen':'')+'"><span class="route-image">'+route.worlds.map(n=>'<img alt="" src="'+asset(WORLDS[n].bg+'.webp')+'">').join('')+'</span><span class="route-text"><b>'+route.title+'</b><small>'+route.intro+'</small></span><span class="route-km">'+courseLength(i)+'</span></button>'
-     }).join('')+'</div><p>每场 24 辆车同时出发，先冲过终点的赛车获胜。</p>'
+        return '<button data-action="choose" data-id="'+i+'" aria-pressed="'+(i===s.course)+'" class="'+(i===s.course?'chosen':'')+'"><span class="route-image">'+route.worlds.map(n=>'<img alt="" src="'+asset(WORLDS[n].bg+(s.weather===3?'-winter':'')+'.webp')+'">').join('')+'</span><span class="route-text"><b>'+route.title+'</b><small>'+route.intro+'</small></span><span class="route-km">'+courseLength(i)+'</span></button>'
+     }).join('')+'</div><p>天气 · '+CLIMATES[s.weather]+'　可在设置中切换。雨雪天注意提前转向。</p>'
    }
    if(kind==='settings'){
       data.innerHTML='<div class="setting-list">'+[
        ['sound','声音','引擎、碰撞与技能音效'],['music','背景音乐','随赛段切换节奏'],['camera','跟车镜头','赛中可按 C 切换',names],
+       ['weather','天气','下一场生效。随机大奖赛会遇到晴、雨、雪',CLIMATES],
        ['quality','画质','卡顿时可以切到流畅模式',qualities],['input','操作方式','触屏模式会显示摇杆和跳跃键',controls],
        ['reduced','减弱动效','关闭震屏，缩短大招特写']
       ].map(([id,label,note,options])=>'<div class="setting"><div><b>'+label+'</b><small>'+note+'</small></div><button data-action="option" data-setting="'+id+'" class="switch '+(s[id]&&!options?'on':'')+'">'+(options?options[s[id]]:s[id]?'开启':'关闭')+'</button></div>').join('')+'</div>'+action('close','完成','primary')
    }
    if(kind==='help'){
-     data.innerHTML='<p class="help-keys"><strong>自动前进，率先冲线获胜。</strong><br>'+(this.touch?'用左摇杆转向，上推加速，下拉刹车。双箭头跳跃，回转键复位。':'A / D 或左右方向键转向，W 加速，S 刹车。空格跳跃，R 复位，C 换镜头，P 暂停，M 静音。')+' 刹车转向攒满漂移条，松开刹车即可加速。</p><div class="skill-guide">'+[...SKILLS,car].map((k,i)=>'<div class="skill-row" style="--color:'+(k.tone||car.colors[4])+'">'+icon(k.id||'s'+s.model)+'<div><b>'+(k.skill||k.name)+'</b><kbd>'+(k.key||'F')+' / '+(i+1)+'</kbd>　'+k.cd+' 秒<p>'+(k.desc||k.description)+'</p></div></div>').join('')+'</div><p>金色能量可缩短冷却。蓝色箭头加速，橙色跳台自动起跳。遇到局部断桥，尽早转向或开启磁力护航。</p>'+action('close','知道了','primary')
+     data.innerHTML='<p class="help-keys">左右滑动选车，打开车盒，点选零件查看细节。一键组装后可拖动查看赛车，选好大奖赛再出发。已组装的车型下次可直接使用。<br><strong>自动前进，率先冲线获胜。</strong><br>'+(this.touch?'用左摇杆转向，上推加速，下拉刹车。双箭头跳跃，回转键复位。':'A / D 或左右方向键转向，W 加速，S 刹车。空格跳跃，R 复位，C 换镜头，P 暂停，M 静音。')+' 刹车转向积攒漂移，过半后松开刹车即可加速。</p><div class="skill-guide">'+[...SKILLS,car].map((k,i)=>'<div class="skill-row" style="--color:'+(k.tone||car.colors[4])+'">'+icon(k.id||'s'+s.model)+'<div><b>'+(k.skill||k.name)+'</b><kbd>'+(k.key||'F')+' / '+(i+1)+'</kbd>　'+k.cd+' 秒<p>'+(k.desc||k.description)+'</p></div></div>').join('')+'</div><p>金色能量可缩短冷却。蓝色箭头加速，橙色跳台自动起跳。遇到局部断桥，尽早转向或开启磁力护航。</p>'+action('close','知道了','primary')
    }
    if(kind==='record'){
       data.innerHTML='<table class="record-table"><thead><tr><th>赛道</th><th>赛车</th><th>最快时间</th><th>名次</th></tr></thead><tbody>'+ROUTES.map((route,i)=>{
@@ -357,7 +447,7 @@ export class Adventure{
      const stats=g.stats
      data.innerHTML='<div class="summary"><div><b>'+g.p.rank+'</b><small> / 24</small><strong>'+car.name+'</strong></div><img alt="" src="'+modelPic(s.model)+'"></div>'+
        '<div class="item"><b>'+ROUTES[s.course].title+'　'+courseLength(s.course)+'</b><b style="color:var(--acid)">'+(this.record?'新纪录':'最快 '+timer(s.records[s.course].time))+'</b></div>'+
-       '<div class="results">'+[['完赛时间',timer(g.p.finish)],['最高时速',Math.round(stats.speed*3.6)+' KM/H'],['收集能量',stats.cells],['专属技次数',stats.casts[3]],['大招命中',stats.special],['漂移加速',stats.drifts]].map(([k,v])=>'<div><small>'+k+'</small><b>'+v+'</b></div>').join('')+'</div><div class="pair">'+action('home','返回车库')+action('go','再来一场','primary')+'</div>'
+       '<div class="results">'+[['完赛时间',timer(g.p.finish)],['最高时速',Math.round(stats.speed*3.6)+' KM/H'],['收集能量',stats.cells],['专属技次数',stats.casts[3]],['大招命中',stats.special],['漂移加速',stats.drifts],['击毁赛车',stats.wrecks],['摧毁障碍',stats.broken],['碎片追击',stats.ricochets]].map(([k,v])=>'<div><small>'+k+'</small><b>'+v+'</b></div>').join('')+'</div><div class="pair">'+action('home','返回车库')+action('go','再来一场','primary')+'</div>'
    }
    if(prior!==kind)el('panel').scrollTop=0
    const focus=old&&kind==='settings'?data.querySelector('[data-setting="'+old+'"]'):el('panel')
@@ -390,6 +480,11 @@ export class Adventure{
     const g=this.g
     for(const e of g.events){
        this.world.event(e);this.hud.event(g,e)
+       if(e.kind==='wreck'&&g.time-this.lastWreck>.32){
+           this.lastWreck=g.time
+           if(!g.reduced)this.impactSlow=.246
+           this.audio.cue('wreck')
+       }
        if(!e.id)this.audio.cue(e.kind,g)
     }
     g.events.length=0
@@ -407,7 +502,9 @@ export class Adventure{
          this.world.draw(g,this.w,this.h,0,{eco:this.eco})
          this.director.capture()
        }
-       g.advance(dt,this.input())
+       const slow=Math.min(dt,this.impactSlow)
+       this.impactSlow-=slow
+       g.advance(dt-slow*.59,this.input())
        this.dispatch()
        if(g.ended)this.finish()
     }else if(this.state==='finish'){
@@ -423,7 +520,7 @@ export class Adventure{
     this.needs=false
     if(this.state==='home'){
        this.renderer.toneMapping=T.ACESFilmicToneMapping
-       this.garage.draw(this.w,this.h,dt,this.settings.reduced)
+       this.updateBench(dt);this.shop.draw(this.w,this.h,this.settings.reduced)
        return
     }
     const g=this.g
@@ -462,7 +559,7 @@ export class Adventure{
       this.last=0;return
    }
    const dt=this.last?Math.max(0,(ms-this.last)/1000):0
-   if(this.state==='home'&&this.last&&!this.needs&&!this.garage.touch&&dt<.025)return
+   if(this.state==='home'&&this.last&&!this.needs&&!this.shop.pointer&&['box','tray','ready'].includes(this.shop.mode)&&dt<.025)return
    this.last=ms
    if(this.state!=='home')this.tick(Math.min(.092,dt))
    this.adapt(dt)

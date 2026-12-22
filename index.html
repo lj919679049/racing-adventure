@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
   <meta name="theme-color" content="#080e1c">
-  <meta name="description" content="六款迷你四驱车，24 车同场，从海湾冲进霓虹夜城。选择座驾，释放专属大招，争夺全境大奖赛冠军。">
+  <meta name="description" content="八款迷你四驱车，亲手开盒组装。在晴、雨、雪中与 23 位对手同场竞技，释放专属绝技，争夺全境大奖赛冠军。">
   <title>赛车大冒险 · MINI 4WD</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' fill='%2308101d' rx='10'/%3E%3Cpath d='M4 33 17 12h23L26 34h-9l9-14h-4L13 33z' fill='%23dcff22'/%3E%3C/svg%3E">
   <script id="file-launch">if(location.protocol==='file:')location.replace(new URL('赛车大冒险.html',location.href))</script>
@@ -16,7 +16,7 @@
   <div id="backdrop"></div>
   <canvas id="view" aria-label="三维车库和四驱竞速赛道"></canvas>
   <canvas id="wind" aria-hidden="true" hidden></canvas>
-  <section id="home" aria-label="车库" hidden>
+  <section id="home" data-mode="box" aria-label="四驱车工坊" hidden>
     <header class="brand">
       <h1>赛车<span>大冒险</span></h1>
       <div class="brandline"><b>MINI 4WD</b><i></i> RACING ADVENTURE</div>
@@ -28,35 +28,59 @@
       <button data-action="settings" aria-label="设置" title="设置" data-ico="gear"></button>
       <button data-action="full" aria-label="全屏" title="全屏" data-ico="expand"></button>
     </nav>
-    <div id="spin" role="img" aria-label="拖动查看车身，双击复位"></div>
-    <div class="spin-hint"><span data-ico="rotate"></span>拖动查看车身</div>
-    <article id="model">
-      <div class="ident"><b id="carNo">01</b><span id="english"></span></div>
-      <h2 id="name"></h2>
-      <div class="telemetry" id="meters"></div>
-      <div class="special">
-        <div id="emblem"></div>
-        <div class="move-info"><div class="skill-name"><h3 id="move"></h3><b>专属技</b><span id="cooldown"></span></div>
-          <p id="detail"></p>
-        </div>
-      </div>
-    </article>
-    <div id="actions">
-      <button id="route" data-action="tracks">
-        <span class="route-symbol" data-ico="route"></span>
-        <span class="journey"><b id="routeTitle">全境大奖赛</b><small id="length">6.12 KM</small></span>
-        <span data-ico="change"></span>
-      </button>
-      <button class="primary" data-action="go" id="start"><span data-ico="flag"></span>开始竞赛</button>
+    <div id="spin" role="img" aria-label="左右滑动选择车盒，点击打开"></div>
+    <div id="browse">
+      <button data-action="prev" data-ico="prev" aria-label="上一款"></button>
+      <button data-action="next" data-ico="next" aria-label="下一款"></button>
     </div>
+    <div class="spin-hint" id="hint"></div>
+    <button id="returnKit" data-action="returnKit" hidden><span data-ico="back"></span>重新选车</button>
+    <div id="info">
+      <article id="model" aria-live="polite">
+        <div class="ident"><b id="carNo">01</b><span id="english"></span></div>
+        <div class="title-line"><h2 id="name"></h2><span id="maker"><i></i><span id="country"></span></span></div>
+        <div id="specs">
+          <div class="telemetry" id="meters"></div>
+          <div class="special">
+            <div id="emblem"></div>
+            <div class="move-info"><div class="skill-name"><h3 id="move"></h3><b>专属技</b><span id="cooldown"></span></div>
+              <p id="detail"></p>
+            </div>
+          </div>
+        </div>
+        <div id="partsInfo" hidden>
+          <div class="part-label"><span id="partId">A</span><b id="partName">车身整流罩</b></div>
+          <p id="partDetail"></p>
+          <div id="partNav" role="group" aria-label="查看零件"></div>
+        </div>
+        <div id="assembly" hidden>
+          <div><b id="step">展开组件</b><span id="fraction">0%</span></div>
+          <div class="buildBar"><i id="built"></i></div>
+        </div>
+      </article>
+      <div id="actions">
+        <button class="primary" data-action="unbox" id="openKit"><span data-ico="box"></span>打开车盒<span data-ico="next"></span></button>
+        <button class="primary" data-action="assemble" id="buildKit" hidden><span data-ico="tools"></span>一键组装<span data-ico="next"></span></button>
+        <button data-action="useKit" id="useKit" hidden><span data-ico="check"></span>使用已组装赛车</button>
+        <button data-action="skipBuild" id="skipBuild" hidden>跳过动画<span data-ico="next"></span></button>
+        <button id="route" data-action="tracks" hidden>
+          <span class="route-symbol" data-ico="route"></span>
+          <span class="journey"><b id="routeTitle">全境大奖赛</b><small id="length">6.12 KM</small></span>
+          <span data-ico="change"></span>
+        </button>
+        <button class="primary" data-action="go" id="start" hidden><span data-ico="flag"></span>开始竞赛</button>
+      </div>
+    </div>
+    <div id="collection"><b>赛车图鉴</b><span id="collected"></span><i></i><small>MINI 4WD SERIES</small></div>
     <div id="roster" role="group" aria-label="选择赛车"></div>
+    <div id="benchFoot" hidden><span>01　选车</span><i></i><span>02　开盒</span><i></i><span>03　组装</span><i></i><span>04　参赛</span></div>
   </section>
   <section id="race" hidden aria-label="比赛">
     <div class="race-dim"></div>
     <div id="place"><strong id="rank">15</strong><small>/ 24</small><b>名次</b></div>
     <div id="tally"><span data-ico="cell"></span><b id="cells">00</b><span id="gap" hidden></span></div>
     <div id="lap">
-      <div class="split"><b id="stage"></b><small id="distance"></small></div>
+      <div class="split"><b id="stage"></b><span id="skyTag"></span><small id="distance"></small></div>
       <div class="stripe"><div id="progress"></div><div id="pursuit"></div><i id="mark"></i></div>
       <div id="lapNote"><span id="remaining"></span><span id="lapText"></span></div>
     </div>
@@ -65,6 +89,7 @@
       <button data-action="camera" data-ico="camera" title="切换镜头 C" aria-label="切换镜头"></button>
       <button data-action="pause" data-ico="pause" title="暂停 P" aria-label="暂停"></button>
     </nav>
+    <div id="impactCount" hidden></div>
     <div id="notice" role="status" hidden></div>
     <div id="forecast" hidden></div>
     <div id="count" hidden></div>

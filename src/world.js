@@ -6,7 +6,9 @@ import {Scenery} from './scenery.js'
 import {Hazards} from './hazards.js'
 import {Effects} from './effects.js'
 import {Pool,align} from './pool.js'
-import {finishes,carGeometry,racingCar} from './models.js'
+import {Precipitation} from './precipitation.js'
+import {Breakup} from './breakup.js'
+import {finishes,carGeometry,racingCar,deploySwords} from './models.js'
 import {radial,PI2} from './mesh.js'
 import {follow,ease,clamp,lerp,CARS,TAU} from './data.js'
 
@@ -16,7 +18,10 @@ class Pack{
    const p=this.pool=new Pool(scene)
    this.mat=finishes(false)
    const mat=new T.MeshPhongMaterial({vertexColors:true,specular:0x787e98,shininess:36,side:T.DoubleSide})
-   for(let i=0;i<6;i++)p.add('racer'+i,carGeometry(i,true).body.lite,mat,24)
+   for(let i=0;i<CARS.length;i++)p.add('racer'+i,carGeometry(i,true).body.lite,mat,24)
+   const ghost=new T.MeshPhongMaterial({color:0xffde8e,vertexColors:true,specular:0xffefa9,shininess:79,emissive:0x794405,transparent:true,opacity:.91,side:T.DoubleSide})
+   ghost.forceSinglePass=true
+   p.add('wingman',carGeometry(7,true).body.lite,ghost,2)
    const map=radial([[0,1],[.29,.97],[.61,.76],[.85,.27],[1,0]])
    p.add('shadow','plane',new T.MeshBasicMaterial({map,transparent:true,depthWrite:false,color:0x040815,opacity:.83}),64)
    p.add('light','plane',new T.MeshBasicMaterial({map:radial([[0,1],[.17,.45],[.66,.096],[1,0]]),blending:T.AdditiveBlending,transparent:true,depthWrite:false}),142,true)
@@ -27,6 +32,7 @@ class Pack{
     if(this.player)this.scene.remove(this.player)
     if(!this.cars.has(id))this.cars.set(id,racingCar(id,this.mat))
     this.player=this.cars.get(id)
+    this.player.traverse(m=>m.layers.enable(1))
     this.scene.add(this.player)
     this.current=id
  }
@@ -35,7 +41,18 @@ class Pack{
    p.reset()
    this.pick(g.model)
    const active=g.powers[3].active
+   if(active&&g.model===7&&g.formation){
+      const team=g.formation
+      for(const wing of [team.left,team.right]){
+          p.at(tr.frame(wing.s),wing.x,wing.h)
+          const k=.97*ease(team.gain*3)
+          p.put('wingman',undefined,0,0,0,k,k,k,.02,-wing.side*.083)
+          p.put('light',0xffb127,0,.163,0,4.86*k,6.22*k,1,-PI2)
+          for(const side of [-1,1])p.put('light',0xffe555,side*.72,.46,1.954,1.693*k,2.354*k,1)
+      }
+   }
    for(const c of g.cars){
+      if(c.wreck)continue
       const d=c.s-g.p.s
       if(d< -18||d>202||c.finish&&c.id)continue
       const frame=tr.frame(c.s)
@@ -52,7 +69,9 @@ class Pack{
       const roll=!c.id&&active&&g.model===0?TAU*5*ease((t-g.special.at)/g.spec.life):0
       const root=this.node
       root.position.set(0,c.h+.56,0)
-      root.rotation.set(c.pitch,c.yaw+c.spin,c.roll+roll,'YXZ')
+      const blades=!c.id&&active&&g.model===6&&g.swords
+      const turn=blades?blades.angle:0
+      root.rotation.set(c.pitch,c.yaw+c.spin+turn,c.roll+roll,'YXZ')
       root.updateMatrix();root.matrix.premultiply(p.base.matrix)
       this.extra.position.set(0,-.53,0)
       this.extra.updateMatrix()
@@ -61,6 +80,7 @@ class Pack{
         p.set('racer'+c.type,matrix)
       }else{
         const car=this.player
+        deploySwords(car,blades?blades.reach:0,blades?blades.spread:0,t)
         car.matrixAutoUpdate=false
         car.matrix.copy(matrix);car.matrixWorldNeedsUpdate=true
         for(const mesh of car.userData.wheels)mesh.rotation.x=-c.rotation
@@ -68,6 +88,7 @@ class Pack{
       p.base.matrix.copy(matrix)
       const vivid=CARS[c.type].colors[4]
       if(d<55&&c.v>7){
+         if(c.id&&c.shield)p.put('light',0x7aeaff,0,.71,.5,4.62,2.193,1)
          const strong=!c.id&&(active||c.pad||g.powers[0].active)
          for(const side of [-1,1]){
             const x=side*.68
@@ -86,10 +107,26 @@ export class World{
    this.camera=new T.PerspectiveCamera(61,1,.17,500)
    this.sky=new Horizon(this.scene,art)
    this.track=new Ribbon(this.scene,this.sky)
-   this.scenery=new Scenery(this.scene,this.sky)
+   this.scenery=new Scenery(this.scene,this.sky,this.track.surface.uniforms.aggregateMap.value)
    this.hazards=new Hazards(this.scene,this.sky)
    this.pack=new Pack(this.scene)
    this.fx=new Effects(this.scene)
+   this.fracture=new Breakup(this.scene)
+   this.scene.traverse(m=>{
+     if(m.isLight||m===this.sky.sky)m.layers.enable(1)
+     if(m.isInstancedMesh&&!m.material.transparent)m.layers.enable(1)
+   })
+   for(const [key,obj] of Object.entries(this.pack.pool.table)){
+      if(key.startsWith('racer'))obj.castShadow=obj.receiveShadow=true
+   }
+   for(const [key,obj] of Object.entries(this.scenery.pool.table)){
+      if(key==='pillar'||key.startsWith('palm')||key.startsWith('gateway')||key.startsWith('fir'))obj.castShadow=true
+   }
+   for(const [key,obj] of Object.entries(this.hazards.pool.table)){
+      if(key==='block'||key.startsWith('case')||key.startsWith('blade'))obj.castShadow=true
+   }
+   this.sky.sun.target.layers.enable(1)
+   this.weather=new Precipitation(this.scene)
    this.root=new T.Object3D();this.aim=new T.Vector3();this.goal=new T.Vector3()
    this.shake=0;this.mode=0
  }
@@ -100,12 +137,13 @@ export class World{
       this.scenery.setTrack(g.road)
    }
    this.pack.pick(g.model)
-   this.shake=0;this.sway=0;this.camHeight=0;this.camX=g.p.x;this.roll=0;this.zoom=0
-   this.fx?.reset()
+   this.shake=0;this.impact=0;this.kick=0;this.sway=0;this.camHeight=0;this.camX=g.p.x;this.roll=0;this.zoom=0
+   this.fx?.reset();this.weather.reset()
  }
  event(e){
    if(e.kind==='special'||e.kind==='slam')this.shake=.45
    if(!e.id&&['crash','pulse','boost','land','pad','drift','bump','rail'].includes(e.kind))this.shake=e.kind==='crash'?.35:.135
+   if(e.kind==='wreck'||e.kind==='merge'){this.impact=.419;this.kick=e.side||1;this.shake=.245}
    this.fx?.event(e)
  }
  follow(g,w,h,dt,starting,finishTime){
@@ -125,19 +163,27 @@ export class World{
     const rumble=subtle?0:this.shake
     const range=far?13.1:low?6.15:8.6
     const height=far?7.71:low?2.26:4.23
+    this.impact=Math.max(0,this.impact-dt)
+    const active=g.powers[3].active,elapsed=active?t-g.special.at:0
+    const raised=ease(elapsed/.406)*ease(active/.517)*(subtle?.48:1)
+    const red=g.model===6?ease(elapsed/.19)*ease(active/.517)*(subtle?.6:1):0,gold=g.model===7?raised:0
+    const swordIntro=red*ease((1.23-elapsed)/.82)
+    const bump=(subtle?0:ease(this.impact/.416))
     const back=range+pace*.34+stage*4.1+finish*1.71+(portrait?2:0)
+      +red*(.74-swordIntro*.61)+gold*(portrait?3.9:1.36)+bump*.277
     const h0=height+stage*3.38+finish*1.77
+      +red*(far?.21:2.72+.836*Math.sin(elapsed*2.16))+swordIntro*1.18+gold*1.197
     this.camX=follow(this.camX,p.x,alter?11.9:9.8,dt)
     this.camHeight=follow(this.camHeight,clamp(p.h,-.92,6.1),p.h>this.camHeight?7:9.6,dt)
     this.camX=clamp(this.camX,p.x-3.83,p.x+3.83)
     const cx=clamp(this.camX*(onWall?.72:.91),-f.w+3,f.w-3)
-    const x=cx+(stage*-1.85)+(finish*3.28)+rumble*Math.sin(t*98)
+    const x=clamp(cx+(stage*-1.85)+(finish*3.28)+rumble*Math.sin(t*98)+swordIntro*(portrait?1.6:3.29)+bump*this.kick*.673,-f.w+1.76,f.w-1.76)
     // Let the car rise into the frame rather than following a jump through
     // the lamp arms, tunnel braces or a checkpoint's crossbar.
     const y=h0+Math.min(this.camHeight*.68,Math.max(.26,7.95-height))+rumble*Math.cos(t*82)
     const eye=tr.point(p.s-back,x,y)
     cam.position.copy(eye)
-    const ahead=low?8.6:far?13.8:11.5
+    const ahead=(low?8.6:far?13.8:11.5)-red*7.45-gold*4.52
     const look=tr.point(p.s+ahead,p.x*(alter?.39:.68)+p.vx*.032,Math.max(0,p.h)*.23+.52+stage*2.27)
     const since=!!(p.fall||p.restore>.97)
     if(since)look.y-=.93
@@ -145,27 +191,33 @@ export class World{
     cam.up.set(0,1,0)
     cam.lookAt(this.aim)
     this.roll=follow(this.roll,(f.bank*.61+.037*p.sliding)*speed,6.1,dt)
-    cam.rotateZ(this.roll+rumble*.013*Math.sin(t*119))
-    const fov=(low?62:far?54:57.5)+(portrait?7:0)+(pace*6.9+this.zoom*6.44)*speed-stage*3.4-finish*4.48
+    cam.rotateZ(this.roll+rumble*.013*Math.sin(t*119)-swordIntro*.078+bump*this.kick*.014)
+    const fov=(low?62:far?54:57.5)+(portrait?7:0)+(pace*6.9+this.zoom*6.44)*speed-stage*3.4-finish*4.48-bump*4.36-red*4.12
     cam.aspect=w/h;cam.fov=fov;cam.updateProjectionMatrix()
     cam.updateMatrixWorld()
  }
  draw(g,w,h,dt,{start=0,finish=0,eco=false}={}){
    this.follow(g,w,h,dt,start,finish)
    const s=g.p.s
-   this.sky.update(this.camera,g.road,s,eco)
+   this.sky.update(this.camera,g.road,s,eco,g)
+   this.renderer.shadowMap.enabled=!eco
+   this.sky.sun.castShadow=!eco
    this.track.update(s,eco)
-   this.scenery.update(s,g.time,eco)
+   this.scenery.update(s,g.time,eco,g.weather)
    this.hazards.update(g)
    this.pack.update(g,this.camera)
+   this.fracture.update(g,this.camera,eco)
    this.fx?.update(g,this.camera,dt,eco)
+   this.weather.update(g,this.camera,start,eco)
    this.renderer.toneMapping=T.NoToneMapping
+   this.track.surface.update(g,this,eco)
    this.renderer.render(this.scene,this.camera)
  }
 }
 export function makeRenderer(canvas){
  const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:true,powerPreference:'high-performance'})
  renderer.setClearColor(0,0)
+ renderer.shadowMap.type=T.PCFShadowMap
  const env=environment(renderer)
  const garage=new Garage(renderer,env)
  renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.21

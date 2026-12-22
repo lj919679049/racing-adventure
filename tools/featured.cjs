@@ -1,0 +1,55 @@
+// Fresh, unsigned sessions with a real frame clock. Open the two featured
+// boxes from a share link and verify the selected car survives into a race.
+const {chromium}=require('playwright')
+const assert=require('node:assert/strict')
+const fs=require('node:fs')
+const mac='/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
+const base=process.argv[2]||'http://127.0.0.1:8955/'
+;(async()=>{
+ const browser=await chromium.launch({headless:true,executablePath:process.env.CHROME||(fs.existsSync(mac)?mac:undefined),args:['--enable-unsafe-swiftshader']})
+ try{
+   for(const [tag,car,skill,weather,phone] of [['diospada','神剑号','死亡之舞','雪天',false],['bergkaiser','铁狼号','合体气流','雨天',true]]){
+      const ctx=await browser.newContext({viewport:phone?{width:390,height:844}:{width:1366,height:768},hasTouch:phone,isMobile:phone})
+      const p=await ctx.newPage(),errors=[]
+      p.on('pageerror',e=>errors.push(e.message.slice(0,133)))
+      p.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,128))})
+      const url=new URL(base)
+      url.searchParams.set('car',tag)
+      const res=await p.goto(url.href,{waitUntil:'load',timeout:65000})
+      assert(res.ok(),String(res.status()))
+      p.setDefaultTimeout(20000)
+      const see=async sel=>p.locator(sel).waitFor({state:'visible'})
+      const hit=async sel=>phone?p.locator(sel).tap():p.locator(sel).click()
+      const read=sel=>p.locator(sel).innerText()
+      await see('#openKit')
+      assert.equal(await read('#name'),car)
+      assert.equal(await read('#move'),skill)
+      assert.equal(await p.locator('.option').count(),8)
+      await hit('#nav [data-action=settings]')
+      for(let n=0;n<4&&await read('[data-setting=weather]')!==weather;n++)await hit('[data-setting=weather]')
+      assert.equal(await read('[data-setting=weather]'),weather)
+      await hit('#close')
+      await hit('#openKit');await see('#buildKit')
+      await hit('#partNav [data-id="4"]')
+      assert.equal(await read('#partName'),'马达与电池')
+      await hit('#buildKit');await see('#start')
+      assert.equal(await read('#routeTitle'),'全境大奖赛')
+      await hit('#start')
+      await p.waitForFunction(()=>document.querySelector('#game').dataset.screen==='run')
+      assert((await read('#skyTag')).includes(weather))
+      await p.waitForTimeout(1000)
+      if(phone)await hit('.ability:last-child')
+      else await p.keyboard.press('f')
+      await see('#burst')
+      await p.locator('#burst').waitFor({state:'hidden'})
+      await see('#castName')
+      assert((await read('#castName')).includes(skill))
+      await p.waitForTimeout(810)
+      const speed=await read('#speed')
+      assert(+speed>160)
+      assert.deepEqual(errors,[])
+      console.log(res.status(),tag,car,skill,weather,speed+' km/h',phone?'touch':'desktop','OK')
+      await ctx.close()
+   }
+ }finally{await browser.close()}
+})().catch(e=>{console.error(String(e.stack).slice(0,860));process.exitCode=1})

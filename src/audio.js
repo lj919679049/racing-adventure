@@ -68,6 +68,16 @@ export class EngineAudio{
  cue(name,g){
    if(!this.ctx||!this.settings.sound)return
    switch(name){
+     case 'unbox':this.noise(1730,540,.68,.25);this.noise(169,447,.28,.46);this.note(158,63,.23,.34,.096);break
+     case 'build':this.noise(367,3070,.85,.19);this.note(174,693,.93,.11);break
+     case 'snap':{
+       const base=hz(61+g*2)
+       this.noise(4210,541,.099,.51);this.note(368,96,.096,.23,.006,'triangle')
+       this.note(base*1.5,base*1.5,.16,.111,.012)
+       if(g===4)for(let k=1;k<4;k++)this.noise(3230,601,.081,.46,.081*k)
+       break
+     }
+     case 'acquired':[60,67,72,76,79].forEach((n,j)=>this.note(hz(n),hz(n),.82,.16,j*.081,'triangle'));this.noise(1746,6117,.4,.16);break
      case 'menu':this.note(476,735,.1,.17);this.note(180,130,.09,.08,0,'triangle');break
      case 'pick':this.note(547,1211,.11,.16);this.noise(710,260,.2,.16);break
      case 'count':this.note(391,391,.24,.16,0,'square');break
@@ -90,7 +100,7 @@ export class EngineAudio{
        this.noise(112,5200,g.cut?.duration||1.16,.59,.06)
        break
      case 'special':{
-        const i=g.model,k=[62,67,60,74,65,55][i]
+        const i=g.model,k=[62,67,60,74,65,55,58,70][i]
         for(let j=0;j<6;j++){
           const f=hz(k+[0,7,12,15,19,24][j])
           this.note(f*.5,f,.41,.154,j*.043,['sine','triangle','sawtooth'][i%3])
@@ -98,6 +108,25 @@ export class EngineAudio{
         this.note(193,28,1.37,.47)
         this.noise(5480,110,1.23,.83)
         if(i===0||i===2||i===4)for(let j=0;j<6;j++)this.noise(i===4?6300:654,2350,.85,.222,j*.58)
+        break
+     }
+     case 'thrust':
+       this.noise(1479,9357,.147,.45);this.note(1860,630,.322,.081);this.note(177,55,.199,.193)
+       break
+     case 'merge':
+       this.noise(468,4377,.69,.491);this.note(144,1273,.396,.143,0,'triangle')
+       this.note(604,2416,.731,.104,.11);this.note(136,67,.576,.29)
+       break
+     case 'wreck':
+       this.note(149,39,.45,.41);this.noise(2191,154,.31,.671)
+       for(let j=0;j<5;j++)this.note(635+j*181,264+j*53,.196,.095,.039*j,'triangle')
+       break
+     case 'splinters':{
+        const t=this.ctx.currentTime
+        if(t-(this.lastBreak??-1)<.084)break
+        this.lastBreak=t
+        this.noise(2129,245,.223,.368);this.note(108,52,.216,.261)
+        for(let i=0;i<3;i++)this.note(811+151*i,330+81*i,.14,.052,.039*(i+1),'triangle')
         break
      }
      case 'slice':this.noise(617,9111,.19,.61);this.note(1460,218,.19,.14);break
@@ -141,6 +170,20 @@ export class EngineAudio{
     if(!this.ctx||!this.settings.sound)return
     if(!g||!run||g.cut){this.stopEngine();return}
     const p=g.p,t=this.ctx.currentTime,s=p.v
+    if(t>=(this.drizzle||0)){
+       this.drizzle=t+.335
+       if(g.weather.wet>.08)this.noise(2862,1606,.51,.141*g.weather.wet)
+       if(g.weather.ice>.1&&s>12)this.noise(780,426,.53,.094*g.weather.ice)
+    }
+    const cycle=Math.floor((g.time+g.climate.phase)/9.42)
+    if(cycle!==this.stormCycle){
+       if(this.stormCycle!==undefined&&g.time>1&&g.weather.wet>.67&&!g.reduced){
+          this.noise(216,58,1.76,.445,.337)
+          this.noise(109,36,2.81,.756,.607)
+          this.note(88,40,1.24,.136,.473,'triangle')
+       }
+       this.stormCycle=cycle
+    }
     const n=70+1.57*s+Math.min(23,s%24)*3.14+Math.sin(t*27)*1.4
     this.parts.forEach((o,i)=>o.frequency.setTargetAtTime(n*[.51,1.003,2.016][i],t,.057))
     this.motor.gain.setTargetAtTime(waiting?.06:lerp(.043,.124,clamp(s/99)),t,.06)

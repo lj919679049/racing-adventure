@@ -1,4 +1,5 @@
 import {CARS,SKILLS,ROUTES,WORLDS,SECTOR,TAU,clamp,pad,timer,ease,rng} from './data.js'
+import {SKY_IDS,CLIMATES} from './conditions.js'
 import {icon} from './icons.js'
 export const el=id=>document.getElementById(id)
 export const txt=(name,value)=>{
@@ -16,6 +17,8 @@ export class Dashboard{
  }
  reset(){
    this.message='';this.until=0;this.priority=0;this.tint='';this.flash=0
+   this.weather=-1;this.takedowns=0;this.lastImpact=-5;this.objectHits=0
+   el('impactCount').hidden=true
    el('count').hidden=true
    el('notice').hidden=true
    el('forecast').hidden=true
@@ -37,6 +40,12 @@ export class Dashboard{
    this.message=text;this.until=g.time+seconds;this.priority=priority
  }
  event(g,e){
+    if(e.kind==='wreck'||e.kind==='splinters'&&e.style>=0){
+       if(g.time-this.lastImpact>1.071)this.takedowns=this.objectHits=0
+       this.lastImpact=g.time
+       if(e.kind==='wreck')this.takedowns++
+       else this.objectHits++
+    }
     if(e.id)return
     const t=g.time
     if(e.kind==='special'){this.flash=t+.34;this.tint=g.spec.colors[4]}
@@ -76,6 +85,24 @@ export class Dashboard{
    el('band').style.stroke=g.powers[3].active?'var(--accent)':p.pad||g.powers[0].active?'#41ffff':'var(--acid)'
    el('drift').style.transform='scaleX('+p.drift+')'
    txt('stage',world.title)
+   if(this.weather!==g.weather.type){
+      this.weather=g.weather.type
+      el('skyTag').innerHTML=icon(SKY_IDS[this.weather])+' '+CLIMATES[this.weather+1]
+   }
+   const showDamage=t-this.lastImpact<1.15&&state==='run'
+   el('impactCount').hidden=!showDamage
+   if(showDamage){
+      const badge=el('impactCount')
+      badge.style.opacity=String(clamp((1.15-(t-this.lastImpact))*4.29))
+      const length=this.takedowns+this.objectHits
+      badge.dataset.kind=this.takedowns?'car':'wall'
+      const count='× '+length
+      if(badge.dataset.counter!==count+badge.dataset.kind){
+        badge.dataset.counter=count+badge.dataset.kind
+        badge.innerHTML='<strong>'+count+'</strong> '+(this.takedowns?this.objectHits?'连环破坏':'击毁赛车':'击碎路障')
+        if(!g.reduced)badge.animate?.([{transform:'scale(1.14) skew(-7deg)'},{transform:'scale(1) skew(-7deg)'}],{duration:220})
+      }
+   }
    txt('distance',pad(sector+1)+' / '+pad(tr.gates.length))
    txt('remaining',(Math.max(0,p.s)/1000).toFixed(2)+' / '+(tr.length/1000).toFixed(2)+' KM')
    txt('lapText',world.chapters[sector%4])

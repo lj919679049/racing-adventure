@@ -1,37 +1,47 @@
 # 赛车大冒险
 
-**[在线试玩](https://lj919679049.github.io/racing-adventure/)**　·　[下载离线版](https://github.com/lj919679049/racing-adventure/releases/download/v1.0.0/racing-adventure-v1.0.0.html)　·　[下载完整项目](https://github.com/lj919679049/racing-adventure/releases/download/v1.0.0/racing-adventure-v1.0.0.zip)　·　[实机演示](https://github.com/lj919679049/racing-adventure/releases/download/v1.0.0/racing-adventure-v1.0.0.mp4)
+**[马上开玩](https://lj919679049.github.io/racing-adventure/)**　·　[备用入口](https://racing-adventure-mini4wd.agileguppy9.chatgpt.site)　·　[74 秒实机演示](https://github.com/lj919679049/racing-adventure/releases/download/v2.0.0/racing-adventure-v2.0.0.mp4)　·　[单文件离线版](https://github.com/lj919679049/racing-adventure/releases/download/v2.0.0/racing-adventure-v2.0.0.html)　·　[完整项目](https://github.com/lj919679049/racing-adventure/releases/download/v2.0.0/racing-adventure-v2.0.0.zip)
 
-[备用试玩入口](https://racing-adventure-mini4wd.agileguppy9.chatgpt.site)　·　[六车时停特写](preview/cut-ins.jpg)　·　[触屏布局](preview/mobile-racing.jpg)
+滑动挑一盒迷你四驱车，打开盒盖，装好底盘、传动轴、马达和四轮，再扣上车壳、风挡和尾翼。驾驶你组装的车，从蔚蓝海湾跑到霓虹夜城，与 23 名电脑对手争夺冠军。只有玩家能主动释放技能。
 
-从蔚蓝海湾发车，冲过赤岩峡谷，最后在霓虹夜城争夺冠军。全程 6.12 公里，共 12 个赛段。每场 24 辆车同时出发，你控制其中一辆，另外 23 辆由电脑驾驶。只有你的车能释放技能。
+[打开意大利神剑号](https://lj919679049.github.io/racing-adventure/?car=diospada)　·　[打开德国铁狼号](https://lj919679049.github.io/racing-adventure/?car=bergkaiser)　·　[八车时停特写](preview/cut-ins.jpg)　·　[八车大招实况](preview/lineup.jpg)
 
-![车库和选车界面](preview/garage.jpg)
+![铁狼号从车盒到完整赛车](preview/workshop.jpg)
 
 ## 第一次玩
 
-1. 直接打开[公开链接](https://racing-adventure-mini4wd.agileguppy9.chatgpt.site)。电脑也可以双击 **赛车大冒险.html** 离线玩。需要支持 WebGL 2 和 JavaScript 的浏览器。
-2. 选一辆车，拖动大模型查看车身，双击恢复角度。点 **全境大奖赛** 可以切成任一条 2.04 公里的单区赛道。
-3. 点击 **开始竞赛**。倒数结束自动向前，按住 W 提速。前面车多时按 F 开大，右侧出现缺口时向左转，遇到横跨整条路的断桥就对准橙色跳台。
-4. 赛道上的金色能量每颗让普通技能少等 0.23 秒，专属技能少等 0.17 秒。蓝色地带会加速。刹车转弯可以积攒漂移能量，蓄过半格后松开刹车会提速。
+1. 在[车架](preview/garage.jpg)上左右滑动，或按左右方向键。点封面或「打开车盒」。点选[内托里的部件](preview/tray.jpg)或下方 A 至 G 标签，查看七组零件各自的作用。
+2. 点「一键组装」，可以看到[组件展开](preview/exploded.jpg)、逐件卡入和整车自检。[组装完成](preview/assembled.jpg)后拖动查看车身，双击恢复角度。以后选到这盒车，点「使用已组装赛车」即可直接参赛。
+3. 点[全境大奖赛](preview/courses.jpg)选择路线，再点「开始竞赛」。全境路线长 6.12 公里，分 12 段。想快速试车可选 2.04 公里的海湾、峡谷或夜城单区赛。
+4. 倒数结束后自动前进。按住 W 提速，按 F 释放专属技。右侧出现缺口时向左转，遇到整条断桥就对准橙色跳台。金色能量每颗减少普通技能冷却 0.23 秒、专属技冷却 0.17 秒。蓝色箭头可加速。刹车转弯可积攒漂移能量，过半后松开刹车可提速。
 
-## 六辆车与专属技
+默认开启**随机轮换**。全境大奖赛每场都会遇到晴、雨、雪，三地天气顺序随机。单区赛每次随机抽取一种天气。雨天能看到水洼、车灯倒影和轮胎水雾，雪天路边有积雪，车轮会留痕。雨雪会降低抓地力，建议提前转向。进隧道后降水和湿滑程度会减弱。可以在设置里指定下一场的天气。
 
-大招从发车时就可使用。按下后，比赛、计时、已经起跳的赛车和其他技能的冷却一起暂停。横屏特写覆盖约 42% 的画面高度，竖屏约 45%。标准时停持续 1.22 秒，开启减弱动效后缩短至 0.62 秒。特写退出才开始结算大招和冷却。
+![晴天、雨夜与雪地](preview/weather.jpg)
 
-| 车型 | 专属技能 | 基础冷却 | 适用场合 |
+## 八辆车与专属技
+
+大招从发车时就可使用。按下后，比赛计时、车群、碎片运动和其他技能的冷却一起暂停。横屏特写覆盖约 42% 的画面高度，竖屏约 45%。标准时停持续 1.22 秒，开启减弱动效后缩短至 0.62 秒。特写退出才开始结算大招和冷却。
+
+| 车型 | 专属技 | 冷却 | 实战效果 |
 | --- | --- | --- | --- |
-| 旋风冲锋 | [冲锋龙卷风](preview/cyclone.jpg) | 26 秒 | 腾空翻滚并卷飞对手，直接越过断桥。 |
-| 飓风音速 | [音速风刃](preview/sonic.jpg) | 23 秒 | 赛道拥挤或要入弯时，用车翼连续射出六轮交叉刃。 |
-| 新三角箭 ZMC | [烈焰飞墙](preview/blaze.jpg) | 27 秒 | 贴着护栏飞驰并燃烧对手。特写结束前保持转向可选择左右墙面。 |
-| 疾速眼镜蛇 | [电光跑法](preview/cobra.jpg) | 22 秒 | 左右穿梭，连锁电击前车，同时吸取附近的能量。 |
-| 蜘蛛王 | [真空蜘蛛网](preview/spider.jpg) | 26 秒 | 缠住前方车群，让对手大幅减速，适合落后时追击。 |
-| 巨无霸 | [重锤震地](preview/gigant.jpg) | 28 秒 | 连续三次升空砸地，震开周围赛车，同时获得重装保护。 |
+| [神剑号 · 意大利](preview/diospada-box.jpg) | [死亡之舞](preview/death-dance.jpg) | 29 秒 | 五刃从车头突刺，扇形展开后旋转，掀起红色旋风。[贴身击毁赛车](preview/destruction.jpg)，绞碎机械障碍。 |
+| [铁狼号 · 德国](preview/garage.jpg) | [合体气流](preview/union.jpg) | 27 秒 | 两辆僚车从外侧包抄。三股金色气流汇合后加速，发出三轮冲击，排开车群并冲碎路障。 |
+| 旋风冲锋 | [冲锋龙卷风](preview/cyclone.jpg) | 26 秒 | 钻入螺旋风眼，卷起附近赛车再甩出，凌空越过断桥。 |
+| 飓风音速 | [音速风刃](preview/sonic.jpg) | 23 秒 | 双翼连续射出六轮交叉风刃，击退两侧对手，清除前方路障。 |
+| 新三角箭 ZMC | [烈焰飞墙](preview/blaze.jpg) | 27 秒 | 特写结束时按住方向选择墙面，沿护栏燃烧车阵，落地震碎路障。 |
+| 疾速眼镜蛇 | [电光跑法](preview/cobra.jpg) | 22 秒 | 左右穿梭，连锁电击令前车失速，击穿机关并吸取附近能量。 |
+| 蜘蛛王 | [真空蜘蛛网](preview/spider.jpg) | 26 秒 | 蛛网缠住车群并拖向网心，绷紧的丝线切开路障。 |
+| 巨无霸 | [重锤震地](preview/gigant.jpg) | 28 秒 | 连续三次砸地。震波沿路面推进，近处赛车和路障被压碎，边缘的对手会被抛起。 |
+
+赛车被击毁时，车壳、底盘、尾翼和四个轮胎会分离，碎片会弹跳、滚动并撞偏其他对手。受损车停赛维修 2.36 秒，在受保护的状态下从后方重返赛道。被击碎的路障在本场保持清除。铁狼号的僚车只在大招期间助攻，不占比赛名次。
 
 ## 操作
 
 | 功能 | 键盘 | 手机和平板 |
 | --- | --- | --- |
+| 选车、检查零件 | 左右方向键或 A / D | 滑动车盒或点选零件 |
+| 开盒、组装、参赛 | Enter | 点屏幕上的对应按钮 |
 | 左右转向 | A / D 或左右方向键 | 左手摇杆 |
 | 加速、刹车 | W / S 或上下方向键 | 摇杆上推、下拉 |
 | 跳跃 | 空格 | 双尖角按钮 |
@@ -42,45 +52,46 @@
 | 车型专属技 | F 或 4 | 最右侧大招键 |
 | 切换镜头 | C | 右上角相机 |
 | 暂停、继续 | Esc 或 P | 右上角暂停键 |
-| 总声音开关 | M | 车库的喇叭或设置菜单 |
+| 总声音开关 | M | 车库喇叭或设置菜单 |
 
 - 氮气加速可以撞碎路障，冷却 7.5 秒。脉冲震开周围车辆，冷却 9 秒。磁力护航可悬浮、收集能量并抵挡撞击，冷却 12 秒。
-- 触屏可以同时转向和释放技能。支持横屏与竖屏。动画敏感或设备发热时，可从设置里启用减弱动效、切到流畅画质或关闭声音。
-- 进度条上标出前三名对手的位置。左上角显示能量数和与前车的距离，排第一时显示领先距离。成绩页列出本场名次、最高时速、技能命中数和最快纪录。
-- 选车、选路、偏好和每条路线的最快成绩保存在当前浏览器。公开链接允许别人直接打开游戏，每个人各自和电脑比赛。换浏览器、清除网站数据或移动本地文件，可能读不到原来的成绩。
+- 触屏可以同时转向和放技能。支持[横屏](preview/touch-landscape.jpg)与[竖屏](preview/mobile-racing.jpg)。动画敏感或设备发热时，可在设置里启用减弱动效、切到流畅画质或关闭声音。
+- 进度条显示领跑对手的位置，左上角显示能量数和前后车距。[成绩页](preview/results.jpg)列出本场名次、最高时速、技能命中、击毁和碎片追击等统计。
+- 每位玩家独立和电脑比赛。车型收藏、设置与纪录保存在当前浏览器，沿用旧版存档。换站点、换浏览器、清除站点数据或移动本地文件后，存档可能无法互通。
 
-## 项目和测试
+## 离线运行与测试
 
-直接游玩无需安装工具。修改代码时使用 Node.js，命令在项目根目录执行。
+电脑下载后双击 **赛车大冒险.html** 即可离线使用，需要支持 WebGL 2 和 JavaScript 的浏览器。开发时在项目根目录执行下列命令。
 
 | 命令 | 用途 |
 | --- | --- |
 | `node tools/serve.mjs` | 启动[本地开发版](http://127.0.0.1:8955/)，按 Ctrl+C 关闭。 |
-| `node tools/build.mjs` | 重新打包离线单文件，内置游戏代码、场景、字体和许可。 |
-| `node tools/test.mjs` | 测试时间步、时停、技能、跳跃、断桥、复位和 24 场完赛。 |
-| `node tools/clearance.cjs` | 启动本地开发版后运行，检查三种镜头和不同腾空高度下的赛道旁景物遮挡。 |
-| `node tools/check.cjs` | 用浏览器验证离线版、键盘、模拟触摸、暂停和刷新存档。 |
-| `FULL=1 DETAIL=1 node tools/check.cjs` | 再跑完整大奖赛并逐辆验证六个大招。 |
-| `BROWSER=webkit FULL=1 node tools/check.cjs` | 使用 WebKit 执行一次完整流程。 |
-| `node tools/check.cjs https://racing-adventure-mini4wd.agileguppy9.chatgpt.site` | 在全新的浏览器上下文里检查线上版。 |
-| `python3 tools/pack.py` | 重新构建、测试和打包，校验压缩包内每个文件。 |
+| `node tools/build.mjs` | 打包离线单文件，内置代码、场景、字体和许可。 |
+| `node tools/test.mjs` | 检查固定时间步、时停、天气、技能、物理破坏、断桥及 8 辆车 × 4 路线完赛。 |
+| `node tools/clearance.cjs` | 开发服务器启动后，检查晴天和雪天路侧物体在三种镜头下是否遮挡赛车。 |
+| `node tools/check.cjs` | 验证离线加载、滑动、开盒、组装、模拟触摸、暂停和刷新存档。 |
+| `FULL=1 DETAIL=1 node tools/check.cjs` | 跑完整大奖赛并逐辆查看八个大招。 |
+| `BROWSER=webkit FULL=1 DETAIL=1 node tools/check.cjs` | 用 WebKit 验证相同流程。 |
+| `node tools/check.cjs https://lj919679049.github.io/racing-adventure/` | 在新的浏览器上下文里检查线上版。 |
+| `node tools/featured.cjs https://lj919679049.github.io/racing-adventure/` | 用真实帧时钟从两辆新车的分享链接进入游戏，检查指定的天气和大招。 |
+| `python3 tools/pack.py` | 重新构建、测试和打包，校验压缩包中的文件和校验和。 |
 
-浏览器测试可先运行 `npm install` 和 `npx playwright install chromium webkit`。如需指定本机 Chrome 可执行文件，请设置 `CHROME` 环境变量。设置 `SCREENSHOTS` 可保存检查截图。测试用固定帧时钟加快回放，操作通过键盘、鼠标和模拟触摸完成。多指同时转向与放技能使用 Chromium 验证，未在实体手机上测试。
+浏览器测试先执行 `npm install` 和 `npx playwright install chromium webkit`。可用 `CHROME` 指定本机 Chrome 可执行文件，`SCREENSHOTS` 指定检查截图目录。测试使用固定帧时钟加速回放，通过键盘、鼠标和模拟触摸操作游戏。多指同时转向和放技能用 Chromium 验证，未在实体手机上测试。
 
-开发服务器开启后，可用 `node tools/scene-check.cjs` 查看 29 个赛道位置，或用 `VIEW=cut node tools/scene-check.cjs` 查看六种特写。`node tools/portraits.cjs` 会从车身模型重新生成六个 WebP 缩略图。用 `OUT` 指定预览图目录。
+开发服务器开启后，`node tools/scene-check.cjs` 可抽查 29 处赛道，`VIEW=cut node tools/scene-check.cjs` 可查看全部特写。`node tools/portraits.cjs` 从三维车模生成八个 WebP 封面用图。演示是多场比赛的实机剪辑，固定了天气和操作时机。用 `OUT=/tmp/racing-reel CLIP=1 node tools/film.cjs` 可在安装 FFmpeg 后重新录制游戏画面和合成音频。
 
 ### 源码导览
 
-- `src/data.js` 定义车型、技能和赛段，`src/race.js` 以 120 Hz 固定步长模拟车群和技能。时停使用独立计时器。
-- `src/track.js` 定义路线、护栏弯度、缺口和机关，`src/ribbon.js`、`src/scenery.js`、`src/horizon.js` 和 `src/hazards.js` 绘制环境。
-- `src/models.js`、`src/garage.js` 和 `src/mesh.js` 生成赛车模型。赛中特写由 `src/cinema.js` 调用车库的三维模型和独立镜头绘制，`src/effects.js` 负责跟随赛道的风刃、火焰、电弧、蛛网和冲击波。
-- `src/main.js` 管理游戏状态、输入、设置和纪录。`src/hud.js` 负责仪表和提示，`src/audio.js` 在浏览器中合成引擎、音乐和技能声音。
-- 压缩包内附游戏截图和 SHA256SUMS.txt。演示视频单独提供，避免增加离线包体积。
+- `src/models.js`、`src/packaging.js`、`src/workshop.js` 负责建模、车盒印刷与装配。赛中特写由 `src/cinema.js` 调用同一套车模绘制。
+- `src/race.js` 以 120 Hz 固定步长模拟比赛。`src/maneuvers.js` 让突刺位置、编队与碰撞判定共用几何参数。`src/damage.js` 和 `src/breakup.js` 负责破坏和碎片运动。
+- `src/effects.js`、`src/airflow.js`、`src/combustion.js` 负责风场、火焰、电弧、蛛网和冲击波。`src/conditions.js` 控制天气和抓地力，`src/surface.js` 负责积水反射与冰雪，`src/precipitation.js` 负责降水和车辙。
+- `src/main.js` 管理输入、设置、收藏和纪录。`src/hud.js` 绘制仪表和提示，`src/audio.js` 合成引擎、音乐、天气和技能声音。
+- 压缩包附截图和 SHA256SUMS.txt。影片单独下载。
 
 ### 设计与许可
 
-赛车名称参考[田宫迷你四驱模型目录](https://www.tamiya.com/english/products/list.html?genre_item=e_301040)和[中文车型资料](https://zh.wikipedia.org/wiki/%E7%88%86%E8%B5%B0%E5%85%84%E5%BC%9FLet%27s_%26_Go%21%21)。车体、涂装、赛道、演出和音效为本作重新制作。技能数值和规则用于这款独立竞赛游戏，与动画情节可能不同。
+赛车名称参考[迷你四驱模型目录](https://www.tamiya.com/english/products/list.html?genre_item=e_301040)和[中文车型资料](https://zh.wikipedia.org/wiki/%E7%88%86%E8%B5%B0%E5%85%84%E5%BC%9FLet%27s_%26_Go%21%21)。本作为独立制作的竞速游戏，车体、涂装、包装、赛道、演出和音效均重新制作。数值和技能规则按本作设计。
 
-- [四张原创场景图及生成提示词](docs/art.md)保存在项目内，[素材目录](assets/)含成品背景和由三维模型渲染的选车缩略图。
+- [场景原画与生成提示词](docs/art.md)记录工作台、远景和旧版车库背景，车盒封面和选车缩略图由三维模型渲染。
 - Three.js r187 随附 [MIT 许可证](lib/LICENSE)。
 - 标题使用 Noto Sans SC 字体子集，数字与英文使用 Barlow Condensed 字体子集。许可见 [Noto Sans SC](lib/OFL-racing.txt) 和 [Barlow Condensed](lib/OFL-barlow.txt)。
