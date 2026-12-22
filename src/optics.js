@@ -34,6 +34,7 @@ varying vec2 v;
 uniform sampler2D source,depthMap,glow,wide,air;
 uniform vec2 pitch,planes;
 uniform vec3 sun;
+uniform vec4 wave;
 uniform mat4 previous;
 uniform float shutter,aspect,wet,snow,night,coast,clockLens,focal,pulse;
 float luma(vec3 c){return dot(c,vec3(.2126,.7152,.0722));}
@@ -168,6 +169,14 @@ vec3 printFilm(vec3 c,vec2 uv,float noise){
 void main(){
  float noise=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))));
  vec2 uv=v;
+ float compression=0.;
+ if(wave.w>.002){
+   vec2 delta=uv-wave.xy;
+   float r=length(delta*vec2(aspect,1.));
+   float z=(r-wave.z)*24.;
+   compression=wave.w*exp(-z*z);
+   uv-=delta*(.108*compression*z/max(.142,r));
+ }
  float lint=0.;
  if(wet>.04){
    vec2 q=(uv-.5)*vec2(aspect,1.);
@@ -179,6 +188,12 @@ void main(){
  float raw=texture2D(depthMap,uv).r;
  float z=planes.x/(1.-raw*planes.y);
  vec3 rgb=polish(uv,colorAt(uv));
+ if(compression>.001){
+   vec2 off=(uv-wave.xy)*compression*.026;
+   rgb.r=mix(rgb.r,colorAt(uv-off).r,compression);
+   rgb.b=mix(rgb.b,colorAt(uv+off).b,compression);
+   rgb+=compression*vec3(.052,.117,.156);
+ }
  rgb=shutterColor(uv,raw,z,rgb,noise);
  rgb*=contact(uv,z,noise*1.197);
  vec3 tight=tent(glow,uv,pitch*3.3);
@@ -229,7 +244,7 @@ export class Optics{
    this.reduce=pass(geometry,down,this.blur)
    this.settings={source:{value:this.frame.texture},depthMap:{value:this.frame.depthTexture},
      glow:{value:this.mips[0].texture},wide:{value:this.mips[1].texture},air:{value:this.mips[2].texture},
-     pitch:{value:new T.Vector2()},planes:{value:new T.Vector2()},sun:{value:new T.Vector3()},
+     pitch:{value:new T.Vector2()},planes:{value:new T.Vector2()},sun:{value:new T.Vector3()},wave:{value:new T.Vector4()},
      previous:{value:new T.Matrix4()},shutter:{value:0},aspect:{value:1},wet:{value:0},snow:{value:0},
      night:{value:0},coast:{value:0},clockLens:{value:0},focal:{value:1},pulse:{value:0}}
    this.screen=pass(geometry,finish,this.settings)
@@ -238,7 +253,7 @@ export class Optics{
    const samples=fmt=>Array.from(gl.getInternalformatParameter(gl.RENDERBUFFER,fmt,gl.SAMPLES)||[])
    this.aa=samples(half?gl.RGBA16F:gl.RGBA8).find(v=>v===2&&samples(gl.DEPTH_COMPONENT24).includes(v))||0
    this.forward=new T.Matrix4();this.prev=new T.Matrix4();this.ndc=new T.Matrix4()
-   this.sun=new T.Vector3();this.size=new T.Vector2()
+   this.waveCenter=new T.Vector3();this.sun=new T.Vector3();this.size=new T.Vector2()
    this.reset()
  }
  reset(){this.valid=false;this.time=0}
@@ -270,6 +285,17 @@ export class Optics{
    u.night.value=night;u.coast.value=sky.harborLevel.value
    u.pulse.value=Math.min(1,world.zoom*.61+world.shake*.87)
    u.aspect.value=cam.aspect;u.clockLens.value=g.time
+   const wave=u.wave.value
+   wave.w=0
+   if(!g.reduced&&g.powers[3].active&&(g.model===1||g.model===5)){
+     const sonic=g.model===1,age=g.time-g.special.at
+     const phase=sonic?age%.81:age<5.07?age%1.69-.59:-1
+     if(phase>=0&&phase<.47){
+        const c=this.waveCenter.copy(g.road.point(g.p.s,g.p.x,g.p.h+.61)).project(cam)
+        const intensity=ease(phase/.058)*ease((.47-phase)/.31)*(1-(g.focus?.weight||0))
+        wave.set(.5+.5*c.x,.5+.5*c.y,.115+phase*(sonic?2.04:1.76),intensity*(sonic?.475:.636))
+     }
+   }
    this.forward.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse)
    u.shutter.value=this.valid&&!g.reduced&&dt>.00001&&dt<.101&&g.p.v>15&&!g.p.rebuild&&!g.p.restore?
        Math.min(.92,.0098/dt)*(.65+.56*world.zoom)*(1-(g.focus?.weight||0)):0

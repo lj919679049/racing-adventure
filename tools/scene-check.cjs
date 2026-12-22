@@ -16,6 +16,6 @@ if(!['show','cut','fx'].includes(mode))throw new Error('VIEW must be show, cut o
 const list=process.argv.length>2?process.argv.slice(2).map(x=>x.split(',').map(Number)):mode!=='show'?Array.from({length:8},(_,i)=>[i]):[[-14.3,0,0,2.8],[-13.9],[52],[162],[370],[618],[892],[1032],[1158],[1329],[1460],[1600],[1853],[2040],[2160],[2306],[2460],[2656],[2883],[3409],[3790],[4080],[4236],[4421],[4662],[4894],[5254],[5770],[6060],[6184],[6423],[6670],[6812],[7148],[7440],[7705],[7900],[7990]]
 for(const args of list){
  console.log(args[0],await page.evaluate(([mode,a])=>window[mode](...a),[mode,args]))
- await page.screenshot({type:'jpeg',quality:93,path:base+'/'+(mode==='show'?'s':mode)+args[0]+'.jpg'})
+ await page.screenshot({type:'jpeg',quality:93,path:base+'/'+(mode==='show'?'s':mode)+(process.env.SEQUENCE?args.join('_'):args[0])+'.jpg'})
 }
 }finally{await browser.close()}})().catch(e=>{console.error(e);process.exitCode=1})

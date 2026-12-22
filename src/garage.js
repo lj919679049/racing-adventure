@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {texture,radial} from './mesh.js'
 import {CARS,follow,clamp,ease,asset,TAU} from './data.js'
+import {mountPress,pressPose} from './hammer.js'
 import {finishes,racingCar,deploySwords,fitCar} from './models.js'
 
 export function environment(renderer){
@@ -109,7 +110,18 @@ export class Garage{
    this.point(w,h,portrait?.533:.719,portrait?.422:.469,size*(1+.094*f),.29+.19*f,-1.05+f*.57)
    this.root.rotation.set(-.074,.01,-.19+.24*f,'ZYX')
    this.root.position.set(.08,0,0)
-   if(this.current===6){
+   if(this.current===5){
+      if(!this.car.userData.press)mountPress(this.car,this.materials)
+      const wind=ease((t-.081)/.33),hit=ease((t-.536)/.121)
+      const carry=wind*(1-hit)
+      this.point(w,h,portrait?.55:.708,portrait?.418:.462,size*(.79+.17*hit),.193+.22*f,-.86+f*.45)
+      this.root.rotation.set(.097-.18*hit,.04-.21*carry,-.177+.29*f,'ZYX')
+      pressPose(this.car,wind,carry,hit,true)
+   }else if(this.current===1){
+      const kick=ease((t-.19)/.487)
+      this.point(w,h,portrait?.554:.691,portrait?.419:.467,size*(1+.135*kick),.296+.068*kick,-1.36+kick*.746)
+      this.root.rotation.set(.03-.067*f,.131-.18*kick,-.21+.321*kick,'ZYX')
+   }else if(this.current===6){
       const fan=ease((t-.155)/.36)
       this.root.rotation.set(-.073-.077*f,.11-.31*fan,-.112+.205*f,'ZYX')
       this.root.position.z=.66*fan
@@ -117,6 +129,7 @@ export class Garage{
    }
    for(const mesh of this.car.userData.wheels)mesh.rotation.x=-t*15
    this.renderer.render(this.scene,this.camera)
+   if(this.current===5)pressPose(this.car)
  }
  photo(w,h,angle=-.815,el=.532,size=1.37){
    deploySwords(this.car,0)

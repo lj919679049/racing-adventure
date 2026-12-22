@@ -238,6 +238,7 @@ export class GrandPrix{
     case 4:this.wave(p.s+24,0,38,4);break
     case 5:{
       const index=Math.floor(t/1.69)
+      if(index<3&&index!==a.jack){a.jack=index;this.emit('hammerLift')}
       if(index<3 && index>a.wave && t%1.69>=.59){
         a.wave=index;this.wave(p.s,p.x,17,5)
         this.emit('slam')
@@ -459,7 +460,10 @@ export class GrandPrix{
      if(skill===2)h=1.02+stage*2.31
      if(skill===3)h=1.08+.41*stage
      if(skill===5)h=.09+(elapsed<5.07?4.24*Math.max(0,Math.sin((elapsed%1.69)/.59*Math.PI))*Number((elapsed%1.69)<.59):0)
-     c.h=follow(c.h,h,skill===5?35:10,dt);c.vy=0
+     // Let the front of the jump blend with a ramp already in flight.
+     // The downstroke is constrained to the road at the instant of impact.
+     const dropping=skill===5&&elapsed<5.07&&elapsed%1.69>.36
+     c.h=dropping?h:follow(c.h,h,skill===5?35:10,dt);c.vy=0
    }else{
      const hole=!c.shield&&road.hole(c.s,c.x)
      c.vy-=(c.loft?25.1:39.8)*dt
@@ -473,7 +477,7 @@ export class GrandPrix{
        return
      }
    }
-   c.pitch=follow(c.pitch,clamp(c.vy*.021,-.39,.38)-c.land*.41+(skill===5&&c.h>.25?.22:0),8,dt)
+   c.pitch=follow(c.pitch,clamp(c.vy*.021,-.39,.38)-c.land*.41+(skill===5?.192*ease((c.h-.24)/2.63):0),skill===5?24:8,dt)
    if(human&&c.h>.055)this.stats.air+=dt
    this.interact(c,boost||special||following,mag||skill===3)
    if(c.s>=road.length){

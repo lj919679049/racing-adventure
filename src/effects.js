@@ -5,6 +5,8 @@ import {bindDuel,duelFx,propFx} from './duel-fx.js'
 import {Pool} from './pool.js'
 import {linkFX} from './link-fx.js'
 import {Airflow} from './airflow.js'
+import {engineFX,shockFront} from './hammer.js'
+import {Transonic} from './transonic.js'
 import {Combustion} from './combustion.js'
 import {spear} from './maneuvers.js'
 import {TAU,clamp,ease,lerp,CARS,rng} from './data.js'
@@ -68,6 +70,7 @@ class Strokes{
 export class Effects{
  constructor(scene){
     this.airflow=new Airflow(scene)
+    this.transonic=new Transonic(scene)
     this.combustion=new Combustion(scene)
     this.light=new Strokes(scene,true)
     this.ink=new Strokes(scene,false)
@@ -111,7 +114,7 @@ export class Effects{
      case 'land':color=0xfab88b;count=e.id?3:11;break
      case 'special':case 'boost':case 'pad':case 'slip':
        color=e.kind==='special'?this.color||ice:ice;count=21;break
-     case 'slice':duration=.82;break
+     case 'slice':return
      case 'zap':duration=.31;break
      case 'finish':duration=1.6;break
      default:return
@@ -204,6 +207,7 @@ export class Effects{
    if(q.restore>1.16||q.fall)this.tail=[]
    this.tail=this.tail.filter(a=>t-a.time<length)
    if(!this.tail.length||t-this.tail[0].time>.008)this.tail.unshift(front)
+   if(power&&(g.model===1||g.model===5))return
    if(q.v<16||q.fall||q.skid||q.turbo||q.rebuild)return
    for(const side of [-1,1]){
       const lines=this.tail.map(a=>{
@@ -301,6 +305,7 @@ export class Effects{
           p.put('core',i%3?0xffb530:white,x,y,0,.064*strength,r*.79*strength,.124*k,0,0,b-PI2)
        }
     }
+    if(e.kind==='slam'&&g.model===5)return shockFront(this,g,e,a)
     if(e.kind==='slam'||e.kind==='pulse'){
        const slam=e.kind==='slam',color=slam?this.color:0xff9021
        const s=e.s+a*(slam?62:47)
@@ -325,17 +330,6 @@ export class Effects{
          }
        }
        if(slam)this.fissures(e,a,color)
-    }
-    if(e.kind==='slice'){
-       const s=g.p.s+5+a*74
-       for(const side of [-1,1]){
-         const pts=[]
-         for(let j=0;j<=33;j++){
-            const r=j/33- .5
-            pts.push(this.point(s+cos(r*PI)*6,side*r*(19+12*u),1.78+side*sin(5*a)*.54+r*13))
-         }
-         this.laser(pts,side>0?0xff411f:0xffa71c,1.42*k+.2,k+.23)
-       }
     }
     if(e.kind==='zap'){
        const q=g.p
@@ -480,19 +474,6 @@ export class Effects{
        p.put('glare',sun,0,-.282,0,4.12*energy,7.42*energy,1,-PI2)
     }
  }
- slicer(g,u,fade){
-   const q=g.p
-   for(const side of [-1,1]){
-      for(let j=0;j<4;j++){
-         const pts=[]
-         for(let i=0;i<22;i++){
-            const r=i/21,k=r*(1.2+j*.34)
-            pts.push(this.point(q.s+1.55-k*(4.61-r*2.44),q.x+side*(.74+(5.03+j*.58)*r),q.h+.59+r*r*(j*.64+1.27)+.47*r*cos(6.7*u)))
-         }
-         this.laser(pts,j===0?0xfff538:0xff2116,(j===0?.6:.22)*fade)
-      }
-   }
- }
  burner(g,u,fade){
    const q=g.p,z=g.wallSide,p=this.pool
    const t=g.time
@@ -576,31 +557,7 @@ export class Effects{
        this.laser(pts,magenta,.26*fade)
     }
  }
- armor(g,u,fade){
-    const p=this.pool,q=g.p
-    const phase=u%1.69
-    p.at(this.tr.frame(q.s),q.x,q.h+.58)
-    p.put('field',0x8744e9,0,0,0,5.96,4.97,6.54)
-    p.put('facet',0xc762ff,0,0,0,5.02,4.7,5.9,-.16,u*1.13)
-    for(const side of [-1,1]){
-       for(let j=0;j<4;j++){
-          const pts=[]
-          const x=q.x+side*(2.19+j*.42)
-          for(let n=0;n<15;n++){
-             const r=n/14,a=PI*r
-             pts.push(this.point(q.s+5*r-3.12,x+side*sin(a)*(1.6+j*.51),q.h+.19+(3+j*.55)*sin(a)))
-          }
-          this.laser(pts,j===0?0xf8fc35:0xa957ff,(j%2?.31:.56)*fade,.82)
-       }
-    }
-    if(phase<.65&&u<4.12){
-       p.at(this.tr.frame(q.s),q.x,.069)
-       const size=5.8+q.h*2.7
-       p.put('band',0xffd12c,0,0,0,size,size,3,PI2)
-       p.put('glare',0xc629ff,0,.14,0,size*1.61,size*1.61,1,-PI2)
-       this.bolt(this.point(q.s,q.x,18),this.point(q.s,q.x,q.h+1),0xc763ff,u,217,1.94,.55)
-    }
- }
+ armor(g,u,fade){engineFX(this,g,u,fade)}
  update(g,camera,dt,eco){
    const p=this.pool,t=g.time,q=g.p
    this.lastS=q.s;this.tr=g.road;this.color=g.spec.colors[4];this.eco=eco
@@ -609,13 +566,14 @@ export class Effects{
    p.reset()
    for(const k of [this.ink,this.light]){k.eye=camera.position;k.n=0}
    this.wake(g)
+   this.transonic.update(this,g)
    this.drift.update(this,g)
    linkFX(this,g)
    this.shearing(g)
    duelFx(this,g)
-   if(g.powers[3].active){
+   if(g.powers[3].active&&g.model!==1){
       const u=t-g.special.at,fade=clamp(Math.min(g.powers[3].active*3.61,.42+u*4.2))
-      this[['tornado','slicer','burner','electric','web','armor','deathDance','slipstream'][g.model]](g,u,fade)
+      this[['tornado',null,'burner','electric','web','armor','deathDance','slipstream'][g.model]](g,u,fade)
    }
    this.list=this.list.filter(e=>t-e.time<e.duration)
    for(const e of this.list)this.burst(e,t,g)

@@ -3,11 +3,11 @@ import {clamp,rng,carNumber,ease,TAU} from './data.js'
 const white='#ffffff',ink='#040812'
 const tones=[
  ['#31f8ff','#1175ff','#001747'],
- ['#ffde42','#f81b2b','#410615'],
+ ['#a7fdff','#108cf5','#061b46'],
  ['#ffec59','#ff5b0c','#370d0a'],
  ['#7dfffc','#0074ff','#071d50'],
  ['#ff99dd','#f40963','#3a092f'],
- ['#ffeb60','#8821ff','#26094e'],
+ ['#ffdd53','#f64b05','#380909'],
  ['#ffe4ba','#fc143b','#530921'],
  ['#ffe36b','#de8214','#08174c']
 ]
@@ -173,7 +173,8 @@ export class Director{
           if(g.model===0){
              x=r*(.71+k*.099)*Math.cos(q)*1.71;y=r*(.41+k*.094)*Math.sin(q)
           }else if(g.model===1){
-             x=(z-.5)*w;y=(z-.5)*(z-.5)*r*3.6*dir+Math.sin(k)*r
+             const e=TAU*z,rim=r*(.531+1.02*((k*.303+t*2.67)%1))
+             x=(k-3.62)*r*.216+rim*.35*Math.cos(e);y=rim*Math.sin(e)-x*.069
           }else if(g.model===2){
              x=(z-.5)*w;y=r*(Math.sin(z*16+k+t*14)*.29+.79*Math.cos(k*2)+f()*.17)
           }else if(g.model===3){
@@ -189,7 +190,8 @@ export class Director{
              x=(z-.47)*w
              y=dir*r*(.62+Math.sin(k)*.32)*Math.pow(z,1.09)+.033*r*Math.sin(z*14+k+13*t)
           }else{
-             x=(z-.5)*w;y=Math.abs(z-.5)*r*2*dir+r*Math.sin(k)
+             const mark=(k-4)*.613
+             x=r*(z*mark+f()*.142);y=r*(.271-z*(.894+Math.cos(k*1.45)*1.44)+.126*f())
           }
           pts.push([x,y])
        }

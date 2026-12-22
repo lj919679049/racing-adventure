@@ -290,8 +290,18 @@ export class EngineAudio{
         for(let i=0;i<3;i++)this.note(811+151*i,330+81*i,.14,.052,.039*(i+1),'triangle')
         break
      }
-     case 'slice':this.noise(617,9111,.19,.61);this.note(1460,218,.19,.14);break
+     case 'slice':{
+       // Bow and tail pressure jumps, then the doppler tail of the turbine.
+       const first=g.special?.wave===0
+       const amp=first?1:.64
+       this.noise(470,93,.245,.73*amp);this.noise(2186,174,.469,.367*amp,.056)
+       this.note(142,35,.368,.322*amp);this.note(87,32,.368,.218*amp,.069)
+       this.noise(6500,2100,.79,.425*amp,.016)
+       this.note(1362,603,.716,.037*amp,.029,'triangle')
+       break
+     }
      case 'zap':this.note(2203,96,.13,.075,0,'sawtooth');this.noise(8200,1453,.14,.28,.018);break
+     case 'hammerLift':this.noise(416,1922,.36,.338);this.noise(4480,445,.223,.241,.215);this.note(74,221,.331,.182,0,'triangle');break
      case 'slam':this.note(162,28,.78,.56);this.noise(511,50,.71,1.05);this.noise(2344,128,.49,.54,.081);break
      case 'jump':this.note(210,560,.26,.09,0,'triangle');this.noise(719,3107,.19,.2);break
      case 'rail':case 'bump':case 'land':this.noise(751,120,.16,.27);this.note(151,47,.154,.13);break
