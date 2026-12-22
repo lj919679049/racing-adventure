@@ -111,6 +111,7 @@ export class Damage{
        }
        if(type==='cache'&&!p.rebuild){
           heal=Number(p.hp<HP);p.hp=Math.min(HP,p.hp+1)
+          saved=Math.min(g.powers[3].left,.72)
           for(const k of g.powers)k.left=Math.max(0,k.left-.72)
           g.stats.supplies++
        }
@@ -195,6 +196,11 @@ export class Damage{
       if(q.h<q.r&&!tr.hole(q.s,q.x)){
          q.h=q.r
          if(q.vy<-3.9){
+           // Only nearby first bounces are audible. Use the incoming speed,
+           // before applying this fragment's own coefficient of restitution.
+           if(q.vy<-6&&q.age>.06&&q.contacts<(q.force?2:1)&&Math.abs(q.s-g.p.s)<26){
+              g.emit('debris',g.p,{s:q.s,x:q.x,h:q.h,part:q.kind,force:-q.vy,contact:q.contacts})
+           }
            q.vy*=q.kind==='tyre'?-.75:q.kind==='wheel'?-.66:-.417
            q.contacts++;q.vx*=.817;q.vs*=.865;q.dx*=.83;q.dz*=.79
          }else{
@@ -209,7 +215,7 @@ export class Damage{
            if(impulse<12)continue
            q.hit=c.id;q.vy=6.51;q.vx*=-.64;q.vs*=.6
            c.v*=.849;c.vx+=Math.sign(c.x-q.x)*8;c.impact=.51;c.flash=.148;c.knock=.124
-           g.stats.ricochets++;g.emit('bump',c);break
+           g.stats.ricochets++;g.emit('bump',c,{force:impulse,ricochet:true});break
         }
       }
       list[kept++]=q

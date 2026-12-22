@@ -220,7 +220,7 @@ export class World{
     const next=tr.at(p.s+clamp(p.v*.48,16,39))
     const curve=clamp(next.angle-f.angle,-.62,.62)
     this.sway=follow(this.sway,curve*(far?2.22:1.67)*(subtle?.34:1),6.9,dt)
-    const back=range+pace*.34+stage*4.1+finish*1.71+(portrait?4.22:0)
+    const back=range+pace*.34+stage*(this.keyboard?5.71:4.1)+finish*1.71+(portrait?4.22:0)
       +red*(.74-swordIntro*.61)+gold*(portrait?3.9:1.36)+bump*.277+slide*.46+jet*.43
     const h0=height+(portrait&&!far?1.37:0)+stage*3.38+finish*1.77
       +red*(far?.21:2.72+.836*Math.sin(elapsed*2.16))+swordIntro*1.18+gold*1.197+slide*.27

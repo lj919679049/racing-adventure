@@ -430,7 +430,7 @@ export class GrandPrix{
            }else c.v*=.96
          }
          if(c.id&&c.ember>1.21&&Math.abs(c.vx)>14&&this.special&&this.damage.wreck(c,2))return
-         this.emit('rail',c)
+         this.emit('rail',c,{side,force:Math.abs(c.vx)})
        }
        c.vx*=-.24
      }
@@ -447,7 +447,7 @@ export class GrandPrix{
      c.vy-=(c.loft?25.1:39.8)*dt
      c.h+=dt*c.vy
      if(!hole&&c.h<=0){
-       if(c.vy<-8){c.land=.21;this.emit('land',c)}
+       if(c.vy<-8){c.land=.21;this.emit('land',c,{force:-c.vy})}
        c.vy=0;c.h=0
      }else if(hole&&c.h<-.68){
        c.fall=true;c.reset=this.time+.58
@@ -466,7 +466,7 @@ export class GrandPrix{
  impact(c,o,ram){
     if(c.lastHit===o.id&&c.impact>0)return
     c.lastHit=o.id
-    const dir=Math.sign(c.x-o.x)||1
+    const dir=Math.sign(c.x-o.x)||1,force=c.v
     if(ram||c.invul||c.shield||c.elite&&this.duel.rush){
       if(o.type==='block'||!c.id&&this.powers[3].active||c.elite&&this.duel.rush)
         this.damage.break(o,!c.id&&this.powers[3].active?this.model:c.elite&&this.duel.rush?8:-1,!c.id)
@@ -484,7 +484,7 @@ export class GrandPrix{
     c.vy=Math.max(c.vy,6.4);c.h=Math.max(.07,c.h)
     c.spin=dir*.57
     if(o.type==='block')this.damage.break(o,-1,!c.id)
-    this.emit('crash',c)
+    this.emit('crash',c,{side:-dir,force,object:o.type})
  }
  interact(c,ram,mag){
    for(const o of this.road.near(c.s)){
@@ -495,9 +495,10 @@ export class GrandPrix{
      if(o.type==='energy'){
        if(c.id||this.used.has(o.id)||Math.hypot(ds,dx,c.h+.68-o.h)>(mag?12.5:2.61))continue
        this.used.add(o.id);this.stats.cells++
+       const saved=Math.min(this.powers[3].left,.17)
        for(const [i,k] of this.powers.entries())k.left=dec(k.left,i===3?.17:.23)
        c.v=Math.min(111,c.v+2.35)
-       this.emit('energy',c,{s:o.s,x:o.x,h:o.h})
+       this.emit('energy',c,{s:o.s,x:o.x,h:o.h,saved})
        continue
      }
      if(o.type==='boost'||o.type==='ramp'){
@@ -561,15 +562,16 @@ export class GrandPrix{
        const side=Math.sign(dx)||1
        if(!i&&(this.powers[0].active||a.shield||this.powers[3].active)){
          if(!b.knock){
+            const speed=Math.hypot(b.v-a.v,b.vx-a.vx)
             b.vx=side*17;b.knock=.19;b.v*=.81;b.vy=4.28;b.impact=.31
-            this.emit('bump',b)
+            this.emit('bump',b,{side,force:Math.max(14,speed),ram:true})
          }
          continue
        }
        const lead=ds>0?b:a,back=ds>0?a:b
        const force=Math.max(0,back.v-lead.v),shove=(1-d)*1.27+.02
        if(!i&&(force>7||Math.abs(a.vx-b.vx)>10)&&!a.impact){
-         a.impact=.14;this.emit('bump')
+         a.impact=.14;this.emit('bump',a,{side,force:Math.hypot(force,a.vx-b.vx)})
        }
        if(Math.abs(ds)>2.79){
          const shared=force*.41

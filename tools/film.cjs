@@ -15,6 +15,7 @@ const duration=(prep+n+1)/rate
 const sampling=44100
 const totalSamples=Math.ceil(sampling*duration)
 const clip=!!process.env.CLIP
+const showcase=process.env.SOUND==='1'
 const W=Number(process.env.W||1920),H=Number(process.env.H||1080)
 const output=folder+'/movie60'
 fs.mkdirSync(output,{recursive:true})
@@ -83,7 +84,7 @@ async function film(){
       return btoa(buf)
     }
   },{sampling,totalSamples,prep,rate})
-  await page.goto(pathToFileURL(path.resolve(__dirname,'../赛车大冒险.html')).href)
+  await page.goto(pathToFileURL(path.resolve(__dirname,showcase?'../赛车大冒险-双曲版.html':'../赛车大冒险.html')).href)
   await page.waitForFunction(()=>document.querySelector('#boot').hidden,null,{polling:80})
   await page.evaluate(()=>document.fonts.ready)
   if(clip){
@@ -97,6 +98,10 @@ async function film(){
      viewer.settings.quality=1
      viewer.resize()
      viewer.audio.enable()
+     if(!await viewer.audio.impacts.ready)throw Error('Missing impact bank')
+     viewer.audio.mix.sync('home','',null)
+     const deck=viewer.audio.mix.deck
+     while(deck.waiting)await new Promise(r=>setTimeout(r,4))
   })
   let frame=0,time=0
   const log=[],chapters=[]
@@ -130,8 +135,8 @@ async function film(){
   }
   await page.waitForFunction(()=>!!window.viewer.shop.lid,null,{polling:20})
   await step(0)
-  chapter('车库选车 · 一键组装')
-  {
+  if(!showcase){
+    chapter('车库选车 · 一键组装')
     await take(68,{54:'garage'})
     await select(6);await take(52,{39:'diospada-box'})
     await select(7);await take(71,{52:'bergkaiser-box'})
@@ -146,13 +151,18 @@ async function film(){
     await click('#route');await take(62,{41:'courses'})
   }
   const boot=async(id,course,weather,seed=150,start=0,replay=true,grid=false)=>{
-    await page.evaluate(([id,course,weather,replay])=>{
+    await page.evaluate(([id,course,weather,replay,showcase])=>{
       const a=viewer
-      a.settings.sound=false;a.audio.mute();a.home()
+      // Across edits, keep one uninterrupted soundtrack. The muted
+      // loading steps suppress duplicate countdown sounds.
+      a.settings.sound=false
+      if(showcase)a.audio.audible=false
+      else a.audio.mute()
+      a.home()
       a.pick(id);a.setBench('ready');a.selectTrack(course)
       a.settings.weather=weather;a.settings.replay=replay
       a.begin()
-    },[id,course,weather,replay])
+    },[id,course,weather,replay,showcase])
     for(let j=0;j<6;j++)await step(0)
     await page.evaluate(([model,course,weather,seed,start,grid])=>{
       const a=viewer
@@ -203,6 +213,52 @@ async function film(){
     }
     if(!await page.evaluate(n=>viewer.g.stats.goldDrifts===1&&viewer.g.stats.rails===n,before))throw Error('Missed drift in night race')
   }
+  if(showcase){
+     chapter('抬头望望天 · 碰撞与击毁试听')
+     await take(91,{57:'garage'})
+     await click('#nav [data-action=settings]');await take(23)
+     await click('[data-action=mix]');await take(39,{26:'mixer'})
+     await click('[data-action=audition][data-id="0"]');await take(82)
+     await click('[data-action=audition][data-id="1"]');await take(99)
+     await click('#close');await click('#close');await take(26)
+     chapter('冲锋龙卷风 · 键盘技能提示与连杀')
+     await boot(0,4,1,150,0,true,true)
+     for(let i=0;i<180;i++){
+        const state=await capture(({25:'keyboard-grid',83:'countdown',140:'one'})[i])
+        if(state[0]==='run')break
+     }
+     await take(90,{70:'keyboard-race'})
+     await burst('cyclone',405)
+     chapter('夜隼来袭 · 脉冲反制')
+     await boot(0,4,1,150,5.85)
+     await take(88,{62:'lock',81:'target'})
+     await capture('counter-tap',[['KeyE',2]])
+     await take(97,{15:'counter',47:'repel',67:'evade'})
+     if(!await page.evaluate(()=>viewer.g.stats.counters))throw Error('Missed counter')
+     chapter('跳跃 · 击落靶机')
+     await boot(4,4,1,149,808)
+     await take(72,{9:'bridge',43:'drone',67:'take-aim'})
+     await capture('hop',[['Space',2]])
+     await take(86,{10:'air',16:'crush',24:'rotor',36:'gain',58:'landing'})
+     if(!await page.evaluate(()=>viewer.g.stats.drones))throw Error('Missed drone')
+     chapter('ウィニング・ラン！ · 切换配乐')
+     await capture('',[['KeyP',2]]);await take(17)
+     await click('#content [data-action=settings]');await take(24)
+     await click('[data-action=mix]');await take(31)
+     await click('[data-action=song][data-id="1"]')
+     await page.evaluate(async()=>{
+        const d=viewer.audio.mix.deck
+        while(d.waiting)await new Promise(r=>setTimeout(r,3))
+        if(!d.available||d.entries[0]?.song!==1)throw Error('Song switch failed')
+     })
+     await take(111,{53:'mixer-jp'})
+     chapter('雪中对决 · 死亡之舞')
+     await boot(6,1,3,150,.55)
+     await take(47,{27:'death-dance-intro'})
+     await burst('death-dance',393)
+     chapter('霓虹夜城 · 金焰漂移')
+     await nightSlide(6,1,1197,'KeyA',36,157,207,{20:'night-entry',67:'night-blue',83:'night-purple',117:'night-arc',147:'night-gold',178:'night-jet'})
+  }else{
   chapter('铁狼号 · 霓虹夜城内线过弯')
   await nightSlide(7,36,929,'KeyD',30,102,149,{20:'neon-entry',61:'neon-blue',77:'neon-purple',92:'neon-gold',123:'neon-jet'})
   chapter('日落港城 · 左右连弯与金焰喷射')
@@ -258,6 +314,7 @@ async function film(){
     await take(35,{21:key+'-intro'})
     await burst(key,count)
   }
+  }
   chapter('铁狼号 · 合体气流与冲线')
   await boot(7,4,1,151,7412)
   await burst('union',780,true)
@@ -290,7 +347,7 @@ async function film(){
       '-f','s16le','-ar','44100','-ac','2','-i',folder+'/mix.pcm',
       '-f','ffmetadata','-i',folder+'/chapters.txt','-map','0:v:0','-map','1:a:0','-map_chapters','2',
       '-c:v','copy','-c:a','aac','-b:a','192k','-movflags','+faststart',
-      '-metadata','title=赛车大冒险 · 弯道漂移与连杀实机演示',folder+'/gameplay.mp4'],{stdio:'inherit'})
+      '-metadata',showcase?'title=赛车大冒险 · 两首主题曲与碰撞实机试听':'title=赛车大冒险 · 弯道漂移与连杀实机演示',folder+'/gameplay.mp4'],{stdio:'inherit'})
     const [mux]=await once(audio,'close')
     if(mux!==0)throw Error('audio mix exit '+mux)
   }

@@ -10,6 +10,8 @@ import {Director} from './cinema.js'
 import {Dashboard,el,txt} from './hud.js'
 import {VoiceEditor} from './voice-editor.js'
 import {EngineAudio} from './audio.js'
+import {library} from './soundtrack.js'
+import {mixPanel,savedLevels,volumes} from './mix-panel.js'
 import {Workshop,COMPONENTS,STAGES} from './workshop.js'
 import {CLIMATES} from './conditions.js'
 
@@ -38,6 +40,8 @@ const load=()=>{
    model:featured<0?index(v?.model,CARS):featured,course:track<0?index(v?.course,ROUTES):track,records,
    weather:index(v?.weather,CLIMATES),
    built:CARS.map((_,i)=>v?.built?.[i]===true),
+   ...savedLevels(v),
+   hints:v?.hints!==false,learned:Number.isInteger(v?.learned)?v.learned&15:0,
    sound:v?.sound!==false,voice:v?.voice!==false,music:v?.music!==false,replay:v?.replay!==false,
    reduced:v?.reduced??matchMedia('(prefers-reduced-motion:reduce)').matches,
    quality:index(v?.quality,[1,1,1]),camera:index(v?.camera,[1,1,1]),
@@ -63,7 +67,7 @@ export class Adventure{
  constructor(){
     this.root=el('game')
     this.settings=load();this.audio=new EngineAudio(this.settings)
-    this.hud=new Dashboard()
+    this.hud=new Dashboard(this.settings,()=>this.audio.cue('ready'))
     this.dubbing=new VoiceEditor(this.audio)
     this.keys=new Set();this.axis={x:0,y:0}
     this.state='boot';this.modal='';this.clock=0;this.last=0
@@ -211,6 +215,9 @@ export class Adventure{
  touchUI(){
    this.touch=this.settings.input===1||this.settings.input===0&&this.coarse
    this.root.classList.toggle('touch',this.touch)
+   this.hud.touch=this.touch
+   if(this.world)this.world.keyboard=!this.touch
+   if(this.touch)this.hud.guide.queued=-1
    el('drive').hidden=!this.touch||this.state==='home'
  }
  resize(){
@@ -237,10 +244,12 @@ export class Adventure{
    s[k]=typeof s[k]==='boolean'?!s[k]:(s[k]+1)%(k==='weather'?CLIMATES.length:3)
    if(k==='sound'){if(s.sound)this.audio.enable();else this.audio.mute();this.soundUI()}
    if(k==='voice'&&!s.voice)this.audio.voices?.stop()
+   if(k==='music'&&s.music&&!s.musicVolume)s.musicVolume=volumes.musicVolume
    if(k==='reduced'&&this.g)this.g.reduced=s.reduced
    if(this.g&&(s.reduced||!s.replay))this.g.focus=null
    if(k==='quality'){this.quality=1;this.resize()}
    if(k==='input')this.touchUI()
+   if(k==='hints'&&s.hints){s.learned=0;this.hud.guide.reset()}
    if(k==='camera'&&this.world)this.world.mode=s.camera
    this.save()
  }
@@ -258,7 +267,7 @@ export class Adventure{
      if(this.settings.sound&&this.settings.voice)this.audio.voices?.prepare(model)
      if(!this.world)this.world=new World(this.renderer,this.env,this.maps)
      if(this.tr?.id!==course)this.tr=new Circuit(course)
-     this.world.mode=camera
+     this.world.mode=camera;this.world.keyboard=!this.touch
      this.g=new GrandPrix({circuit:this.tr,course,model,weather:this.settings.weather,seed:Math.floor(Math.random()*0x10000000),reduced})
      this.world.setup(this.g)
      this.hud.load(model,this.tr)
@@ -319,6 +328,7 @@ export class Adventure{
    e.preventDefault()
  }
  clear(){
+   this.hud.guide.queued=-1
    this.keys.clear();this.pointer=null;this.axis={x:0,y:0}
    this.releaseBrake()
    el('lever').style.transform=''
@@ -407,7 +417,7 @@ export class Adventure{
  do(kind,n,setting){
    if(this.busy)return
    this.audio.enable()
-   if(!['jump','cast','rescue','sound'].includes(kind))this.audio.cue(kind==='pick'?'pick':'menu')
+   if(!['jump','cast','rescue','sound','song','audition'].includes(kind))this.audio.cue(kind==='pick'?'pick':'menu')
    switch(kind){
     case 'go':this.begin();break
     case 'pick':if(this.shop.mode==='box')this.pick(n);break
@@ -429,7 +439,24 @@ export class Adventure{
       else if(document.documentElement.requestFullscreen)document.documentElement.requestFullscreen().catch(()=>this.toast('当前窗口不支持全屏'))
       else document.documentElement.webkitRequestFullscreen?.()
       break
-    case 'settings':case 'voices':case 'tracks':case 'record':case 'help':this.openPanel(kind);break
+    case 'song':
+       if(!library[n])break
+       if(!this.settings.sound)this.toggle('sound')
+       this.settings.music=true
+       if(!this.settings.musicVolume)this.settings.musicVolume=volumes.musicVolume
+       this.audio.mix?.deck.select(n);this.save()
+       if(this.modal==='mix'){
+          const slider=el('content').querySelector('[data-level=musicVolume]')
+          slider.value=this.settings.musicVolume
+          slider.dispatchEvent(new Event('input'))
+          this.pollMix?.(this.audio.mix?.deck)
+       }
+       break
+    case 'audition':
+       if(!this.settings.sound||!this.settings.fxVolume){this.toast('请先开启声音和碰撞音量');break}
+       this.audio.audition(n)
+       break
+    case 'mix':case 'settings':case 'voices':case 'tracks':case 'record':case 'help':this.openPanel(kind);break
     case 'pause':if(this.state==='grid'||this.state==='run')this.openPanel('pause');break
     case 'close':this.back();break
     case 'resume':this.hidePanel();break
@@ -437,12 +464,23 @@ export class Adventure{
     case 'option':this.toggle(setting);this.openPanel('settings');break
     case 'camera':this.toggle('camera');this.toast(names[this.settings.camera]+'镜头');break
     case 'jump':case 'rescue':case 'cast':
-       if(this.state!=='run'||this.modal||!this.g||this.g.ended)break
+       if(this.modal||!this.g||this.g.ended)break
+       if(this.state==='grid'&&!this.touch&&kind==='cast'&&this.g.powers[n]){
+          this.hud.guide.queue(n);this.audio.cue('pick')
+          break
+       }
+       if(this.state!=='run')break
        if(kind==='jump')this.g.jump()
        if(kind==='rescue')this.g.rescue()
-       if(kind==='cast')this.g.cast(n)
+       if(kind==='cast')this.cast(n)
        break
    }
+ }
+ cast(i){
+   this.hud.guide.queued=-1
+   if(!this.g.cast(i)||this.touch)return
+   const s=this.settings
+   if(!(s.learned&1<<i)){s.learned|=1<<i;this.save()}
  }
  openPanel(kind){
    const s=this.settings,g=this.g
@@ -453,7 +491,7 @@ export class Adventure{
    el('home').inert=true;el('race').inert=true;el('modal').hidden=false;el('toast').hidden=true
    const extra=kind==='results'
    el('close').hidden=extra
-   const titles={pause:'比赛暂停',voices:'技能语音',settings:'设置',help:'操作指南',record:'赛道纪录',tracks:'选择赛道',results:g?.p.rank===1?'夺得冠军':'比赛结束'}
+   const titles={mix:'配乐与音量',pause:'比赛暂停',voices:'技能语音',settings:'设置',help:'操作指南',record:'赛道纪录',tracks:'选择赛道',results:g?.p.rank===1?'夺得冠军':'比赛结束'}
    txt('title',titles[kind])
    const data=el('content')
    el('panel').dataset.dialog=kind
@@ -468,18 +506,29 @@ export class Adventure{
      }).join('')+'</div><p>天气 · '+CLIMATES[s.weather]+'　可在设置中切换。雨雪天注意提前转向。</p>'
    }
    if(kind==='voices')this.dubbing.open(data,s.model)
+   if(kind==='mix'){
+      this.pollMix=mixPanel(data,s,()=>this.save(),()=>this.audio.adjust())
+      this.pollMix(this.audio.mix?.deck)
+   }else this.pollMix=null
    if(kind==='settings'){
       data.innerHTML='<div class="setting-list">'+[
-       ['sound','声音','引擎、碰撞与技能音效'],['voice','技能语音','仅播放自己导入的选段'],
-       ['music','背景音乐','随赛段切换节奏'],['camera','跟车镜头','赛中可按 C 切换',names],
+       ['sound','声音','引擎、碰撞与技能音效'],
+       ['music','背景音乐',library.length?'中日主题曲轮播':'随赛段切换节奏'],
+       ['voice','技能语音','播放自己导入的选段'],['camera','跟车镜头','赛中可按 C 切换',names],
        ['weather','天气','下一场生效，港城默认有阵雨',CLIMATES],
        ['replay','击毁慢放','特写跟拍对手解体，减弱动效时自动关闭'],
        ['quality','画质','卡顿时可以切到流畅模式',qualities],['input','操作方式','触屏模式显示摇杆、漂移和跳跃键',controls],
+       ['hints','键盘技能提示','重新开启可重看起跑、追击和防守提示'],
        ['reduced','减弱动效','关闭震屏，缩短大招特写']
-      ].map(([id,label,note,options])=>'<div class="setting"><div><b>'+label+'</b><small>'+note+'</small></div><button data-action="option" data-setting="'+id+'" class="switch '+(s[id]&&!options?'on':'')+'">'+(options?options[s[id]]:s[id]?'开启':'关闭')+'</button></div>'+(id==='voice'?action('voices','导入与试听技能语音','voice-link'):'')).join('')+'</div>'+action('close','完成','primary')
+      ].map(([id,label,note,options])=>{
+         const extra=id==='voice'?action('voices','导入与试听','voice-link'):id==='music'?action('mix','配乐与音量','voice-link'):''
+         const value=options?options[s[id]]:s[id]?'开启':'关闭'
+         const button='<button data-action="option" data-setting="'+id+'" aria-label="'+label+' '+value+'" class="switch '+(s[id]&&!options?'on':'')+'">'+value+'</button>'
+         return '<div class="setting"><div><b>'+label+'</b><small>'+note+'</small></div>'+extra+button+'</div>'
+      }).join('')+'</div>'+action('close','完成','primary')
    }
    if(kind==='help'){
-     data.innerHTML='<p class="help-keys">左右滑动选车，打开车盒，点选零件查看细节。一键组装后可拖动查看赛车，选好大奖赛再出发。已组装的车型下次可直接使用。<br><strong>自动前进，率先冲线获胜。</strong><br>'+(this.touch?'用左摇杆转向，上推加速，下拉刹车。右手按住漂移，双箭头跳跃，回转键复位。':'A / D 或左右方向键转向，W 加速，S 刹车，X 或 J 漂移。空格跳跃，R 复位，C 换镜头，P 暂停，M 静音。')+'<br><strong>漂移喷射</strong>　留意弯道预告，向弯内转向时按住漂移键，或同时转向和刹车。轮圈依次变为蓝、紫、金色，松开漂移键立即喷射。保持弧线才能蓄到金色，撞墙会丢失蓄能。</p><div class="skill-guide">'+[...SKILLS,car].map((k,i)=>'<div class="skill-row" style="--color:'+(k.tone||car.colors[4])+'">'+icon(k.id||'s'+s.model)+'<div><b>'+(k.skill||k.name)+'</b><kbd>'+(k.key||'F')+' / '+(i+1)+'</kbd>　'+k.cd+' 秒<p>'+(k.desc||k.description)+'</p></div></div>').join('')+'</div><p><strong>劲敌「夜隼」</strong>　紫黑赛车会追击并发射裂空脉冲。紫色瞄准带变红后，换道、跳跃，或开护盾格挡。用脉冲冲击可以打断蓄力。</p><p>耐久共 3 格。裂空脉冲扣 2 格，撞上机械障碍扣 1 格。耐久耗尽后，底盘保持滑行，1.35 秒后满耐久复活，附带护盾与加速。</p><p><strong>击杀与死亡</strong>　只在对手的车被你击毁时计分。4 秒内接力击毁可触发连杀。自己耐久耗尽算一次死亡，连杀中断。掉下断桥和手动复位不计死亡。</p><p><strong>连环破坏</strong>　撞碎蓝玻璃加速，爆破红桶击飞车群，弹飞的轮胎能追击对手。击碎金色补给箱修复 1 格并缩短冷却。跳起或用技能击落悬浮靶机，大招冷却缩短 2 秒。</p><p>金色能量可缩短冷却。蓝色箭头加速，橙色跳台自动起跳。遇到局部断桥，尽早转向或开启磁力护航。</p>'+action('close','知道了','primary')
+     data.innerHTML='<p class="help-keys">左右滑动选车，打开车盒，点选零件查看细节。一键组装后可拖动查看赛车，选好大奖赛再出发。已组装的车型下次可直接使用。<br><strong>自动前进，率先冲线获胜。</strong><br>'+(this.touch?'用左摇杆转向，上推加速，下拉刹车。右手按住漂移，双箭头跳跃，回转键复位。':'A / D 或左右方向键转向，W 加速，S 刹车，X 或 J 漂移。空格跳跃，R 复位，C 换镜头，P 暂停，M 静音。<br><strong>按 F 或 4 放大招</strong>，也可以直接点下方技能。倒数时按键可预备一项技能，起跑立即释放，再按同键取消。')+'<br><strong>漂移喷射</strong>　留意弯道预告，向弯内转向时按住漂移键，或同时转向和刹车。轮圈依次变为蓝、紫、金色，松开漂移键立即喷射。保持弧线才能蓄到金色，撞墙会丢失蓄能。</p><div class="skill-guide">'+[...SKILLS,car].map((k,i)=>'<div class="skill-row" style="--color:'+(k.tone||car.colors[4])+'">'+icon(k.id||'s'+s.model)+'<div><b>'+(k.skill||k.name)+'</b><kbd>'+(k.key||'F')+' / '+(i+1)+'</kbd>　'+k.cd+' 秒<p>'+(k.desc||k.description)+'</p></div></div>').join('')+'</div><p><strong>劲敌「夜隼」</strong>　紫黑赛车会追击并发射裂空脉冲。紫色瞄准带变红后，换道、跳跃，或开护盾格挡。用脉冲冲击可以打断蓄力。</p><p>耐久共 3 格。裂空脉冲扣 2 格，撞上机械障碍扣 1 格。耐久耗尽后，底盘保持滑行，1.35 秒后满耐久复活，附带护盾与加速。</p><p><strong>击杀与死亡</strong>　只在对手的车被你击毁时计分。4 秒内接力击毁可触发连杀。自己耐久耗尽算一次死亡，连杀中断。掉下断桥和手动复位不计死亡。</p><p><strong>连环破坏</strong>　撞碎蓝玻璃加速，爆破红桶击飞车群，弹飞的轮胎能追击对手。击碎金色补给箱修复 1 格并缩短冷却。跳起或用技能击落悬浮靶机，大招冷却缩短 2 秒。</p><p>金色能量可缩短冷却。蓝色箭头加速，橙色跳台自动起跳。遇到局部断桥，尽早转向或开启磁力护航。</p>'+action('close','知道了','primary')
    }
    if(kind==='record'){
       data.innerHTML='<table class="record-table"><thead><tr><th>赛道</th><th>赛车</th><th>最快时间</th><th>名次</th></tr></thead><tbody>'+ROUTE_ORDER.map(i=>{
@@ -504,14 +553,14 @@ export class Adventure{
  hidePanel(){
    if(this.modal==='voices')this.dubbing.close()
    if(this.settings.sound&&this.settings.voice)this.audio.voices?.resume()
-   this.modal='';el('modal').hidden=true
+   this.modal='';this.pollMix=null;el('modal').hidden=true
    el('home').inert=false;el('race').inert=false
    this.last=0;this.needs=true
    if(this.state==='home'&&this.cameFrom?.isConnected)this.cameFrom.focus({preventScroll:true})
    else this.root.focus({preventScroll:true})
  }
  back(){
-   if(this.modal==='voices'){this.openPanel('settings');return}
+   if(this.modal==='voices'||this.modal==='mix'){this.openPanel('settings');return}
    if(this.modal==='results'){this.home();return}
    if(this.modal!=='pause'&&this.state!=='home'&&this.g){this.openPanel('pause');return}
    this.hidePanel()
@@ -530,7 +579,9 @@ export class Adventure{
  dispatch(){
     const g=this.g
     let confirmed
+    if(this.settings.sound)this.audio.impacts?.batch(g,g.events)
     for(const e of g.events){
+       if(e.kind==='debris')continue
        if(e.kind==='wreck')confirmed=e
        this.world.event(e);this.hud.event(g,e)
        if(e.kind==='wreck'&&g.time-this.lastWreck>.32){
@@ -551,6 +602,7 @@ export class Adventure{
        else if(Math.ceil(this.grid/.95)!==prev)this.audio.cue('count')
     }else if(this.state==='run'){
        const g=this.g
+       if(this.hud.guide.queued>=0)this.cast(this.hud.guide.queued)
        this.dispatch()
        if(g.cut&&g.cut.t===0){
          this.world.draw(g,this.w,this.h,0,{eco:this.eco})
@@ -610,7 +662,9 @@ export class Adventure{
  }
  frame(ms){
    requestAnimationFrame(this.animate)
+   if(this.audio.audible)this.audio.mix.sync(this.state,this.modal,this.g)
    if(this.busy||document.hidden)return
+   this.pollMix?.(this.audio.mix?.deck)
    if(this.modal){
       if(this.needs)this.draw(0)
       this.last=0;return

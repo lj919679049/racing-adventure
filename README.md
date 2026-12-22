@@ -1,5 +1,9 @@
 # 赛车大冒险
 
+**本地开发版 v4.1.0**　·　[PC 技能栏](preview/keyboard-skills.jpg)　·　[配乐与音量](preview/music.jpg)　·　[音效制作与来源](docs/sound.md)　·　[八车复玩设计建议](docs/next-race.html)
+
+按 F 或 4 放大招。PC 倒数时可以预备一项技能，起跑自动释放。普通碰撞和击毁按速度、材质和实际落点发声。双曲版使用本机录音，常规构建使用电子配乐。下方在线链接和发布包保留 v4.0.0。
+
 **[在线试玩 v4.0.0](https://lj919679049.github.io/racing-adventure/v4/)**　·　[神剑号 · 日落港城](https://lj919679049.github.io/racing-adventure/v4/?course=marina&car=diospada)　·　[铁狼号 · 日落港城](https://lj919679049.github.io/racing-adventure/v4/?course=marina&car=bergkaiser)
 
 [98 秒实机演示](https://github.com/lj919679049/racing-adventure/releases/download/v4.0.0/racing-adventure-v4.0.0.mp4)　·　[下载离线游戏](https://github.com/lj919679049/racing-adventure/releases/download/v4.0.0/racing-adventure-v4.0.0.html)　·　[完整项目](https://github.com/lj919679049/racing-adventure/releases/download/v4.0.0/racing-adventure-v4.0.0.zip)
@@ -124,6 +128,8 @@
 | 暂停、继续 | Esc 或 P | 右上角暂停键 |
 | 总声音开关 | M | 车库喇叭或设置菜单 |
 
+- PC 可按快捷键或点技能栏和屏幕提示。发车倒数时按一个技能键可预备，再按同一技能取消，按另一技能改选。暂停或切换输入模式会清除预备。比赛中会提示[如何对付夜隼](preview/keyboard-defense.jpg)。使用过的快捷键会被记住。在设置里关闭再开启「键盘技能提示」可重看教学。
+- 大招冷却时，能量、补给和靶机的减冷却秒数会出现在大招键上方。重新就绪时会有短提示。触屏保留原来的摇杆和四枚技能键。
 - 氮气加速可以撞碎路障，冷却 7.5 秒。脉冲震开周围车辆，冷却 9 秒。磁力护航可悬浮、收集能量并抵挡撞击，冷却 12 秒。
 - 触屏可以同时转向和放技能。支持[横屏](preview/touch-landscape.jpg)与[竖屏](preview/mobile-racing.jpg)。动画敏感或设备发热时，可在设置里启用减弱动效、切到流畅画质或关闭声音。
 - 进度条显示领跑对手的位置，左上角显示能量数和前后车距。[成绩页](preview/results.jpg)列出本场名次、最高时速、技能命中、击毁和碎片追击等统计。
@@ -132,7 +138,7 @@
 
 ## 游戏声音
 
-默认播放引擎、配乐、轮胎、碰撞和技能音效。游戏未内置动画喊招或临时配音。想使用自己持有的片段，可以在「设置 → 导入与试听技能语音」中选择车型，导入 MP3、WAV、M4A 或浏览器能读取音轨的短视频，选取 0.1 到 4 秒，试听后点「使用选段」。片段仅保存在本机浏览器，随对应车型的大招特写播放。可以逐车移除，也可以在设置中关闭技能语音。
+第一次交互后开始播放声音。「设置 → 配乐与音量」提供三组音量、碰撞与击毁试听。本地双曲版支持选曲、轮播与静音续播。参见[声音说明](docs/sound.md)。游戏未内置动画喊招或临时配音。想使用自己持有的片段，可以在「设置 → 技能语音 → 导入与试听」中选择车型，导入 MP3、WAV、M4A 或浏览器能读取音轨的短视频，选取 0.1 到 4 秒，试听后点「使用选段」。片段仅保存在本机浏览器，随对应车型的大招特写播放。可以逐车移除，也可以在设置中关闭技能语音。
 
 ## 本地运行与验证
 
@@ -142,6 +148,11 @@
 | --- | --- |
 | `node tools/serve.mjs` | 启动[本机开发版](http://127.0.0.1:8955/)，按 Ctrl+C 关闭。可用[神剑号与日落港城](http://127.0.0.1:8955/?course=marina&car=diospada)直接预选车盒和路线。 |
 | `node tools/build.mjs` | 更新单文件离线版。 |
+| `node tools/build.mjs --music` | 按[本地曲目说明](docs/sound.md)准备两首歌后，生成仅在本机使用的双曲版。 |
+| `node tools/audio-check.cjs` | 在浏览器渲染并验证音效。附加 `--music` 可验证本地曲目。 |
+| `SOUND=1 node tools/check.cjs` | 检查静音、音量、起跑预备、取消和教学状态。 |
+| `node tools/cadence.mjs` 和 `MODE=full node tools/cadence.mjs` | 分别只放大招和使用四招，按相同种子各模拟 120 场，统计大招结束至再次就绪的时间。 |
+| `node tools/brief.mjs` | 将 [八车复玩建议](docs/next-race.html) 及车型图片集成为上级目录的独立 HTML。 |
 | `node tools/test.mjs` | 检查固定时间步、时停、八种大招的慢放、对决、重组、碎片、天气、断桥及 8 辆车 × 5 条路线完赛。 |
 | `node tools/handling.mjs` | 隔离车流和障碍，比较八款车在五条路线、三种天气中直行和两种松手时机的过弯表现。 |
 | `MODE=full ROUNDS=3 node tools/pace.mjs` | 在 120 场固定种子比赛中统计车群间距、技能释放时的对手数量和劲敌表现。可用 `OUT` 导出 JSON。 |
@@ -177,6 +188,7 @@
 - `src/track.js` 生成路线，`src/marina.js` 构建港城地标。`src/horizon.js`、`src/conditions.js`、`src/surface.js`、`src/precipitation.js` 分别处理天光、天气、路面、降水与车辙。
 - `src/maneuvers.js` 计算突刺和编队。`src/effects.js`、`src/airflow.js`、`src/combustion.js` 绘制风场、火焰、电弧、蛛网和冲击波。`src/audio.js` 合成引擎、天气与技能声音。
 - `src/main.js` 管理输入、设置、收藏和纪录，`src/hud.js` 绘制仪表、对手标记与行动提示。`src/knockout.js` 根据击杀事件绘制动态徽章。
+- `src/impact-audio.js` 根据比赛事件调度音效。 `src/soundtrack.js` 处理配乐与渐变，`src/mix-panel.js` 管理调音页，`src/skill-guide.js` 负责键盘操作提示。
 - `src/voices.js` 与 `src/voice-editor.js` 处理可选的本地音频片段。
 
 ### 设计与许可

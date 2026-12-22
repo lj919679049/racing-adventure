@@ -1,9 +1,13 @@
+import {MusicMix} from './soundtrack.js'
+import {ImpactMixer} from './impact-audio.js'
 import {VoiceBank} from './voices.js'
 import {levelOf} from './driving.js'
 import {clamp,lerp} from './data.js'
 const hz=n=>440*2**((n-69)/12)
 const pattern=[0,7,12,15,14,12,7,10,12,19,7,10,14,15,19,12]
-// Engine, soundtrack and effects are synthesized here. The callouts have a separate bus.
+// The original synthetic collisions remain as a fallback for a missing or
+// undecodable bank. Skill tones, UI, voice, score and engine have separate paths.
+const recorded=new Set(['rail','bump','land','crash','glass','drums','tyres','slow','wreck','splinters','dent','struck','slam'])
 export class EngineAudio{
  constructor(settings){
     this.settings=settings;this.beat=0;this.next=0
@@ -18,32 +22,76 @@ export class EngineAudio{
        this.master=a.createGain()
        this.master.gain.value=.68
        const comp=a.createDynamicsCompressor()
-       comp.threshold.value=-14;comp.ratio.value=4;comp.attack.value=.004;comp.release.value=.19
+       comp.threshold.value=-11;comp.knee.value=14;comp.ratio.value=5;comp.attack.value=.0028;comp.release.value=.16
        this.effects=a.createGain()
-       this.master.connect(this.effects);this.effects.connect(comp);comp.connect(a.destination)
+       // Leave headroom after Web Audio's automatic compressor makeup,
+       // especially when a full pack shatters in one frame.
+       const output=a.createGain();output.gain.value=.82
+       this.master.connect(this.effects);this.effects.connect(comp)
+       comp.connect(output);output.connect(a.destination)
        this.voices=new VoiceBank(a,comp,this.effects)
        this.voices.prepare(this.settings.model)
-       this.music=a.createGain();this.music.gain.value=.62;this.music.connect(this.master)
+       this.mix=new MusicMix(a,this.master,this.settings)
+       this.music=this.mix.main
+       this.fx=a.createGain();this.fx.connect(this.master)
+       this.impacts=new ImpactMixer(a,this.fx,this.mix)
+       this.adjust()
        this.motor=a.createGain();this.motor.gain.value=.00001;this.motor.connect(this.master)
        this.parts=['sawtooth','triangle','sine'].map((type,i)=>{
           const o=a.createOscillator(),g=a.createGain()
-          g.gain.value=[.17,.61,.45][i]
+          g.gain.value=[.125,.544,.291][i]
           o.type=type;o.connect(g);g.connect(this.motor);o.start();return o
        })
        this.buffer=a.createBuffer(1,a.sampleRate*1.6,a.sampleRate)
        const data=this.buffer.getChannelData(0)
        for(let j=0;j<data.length;j++)data[j]=Math.random()*2-1
+       const surface=this.surface=a.createBufferSource()
+       surface.buffer=this.buffer;surface.loop=true
+       this.roadNoise=a.createBiquadFilter();this.roadNoise.type='bandpass'
+       this.roadNoise.frequency.value=470;this.roadNoise.Q.value=.54
+       this.roadLevel=a.createGain();this.roadLevel.gain.value=.0001
+       surface.connect(this.roadNoise);this.roadNoise.connect(this.roadLevel)
+       this.roadLevel.connect(this.master);surface.start()
      }
-     if(this.ctx.state==='suspended')this.ctx.resume().catch(()=>{})
-     this.master.gain.setTargetAtTime(.67,this.ctx.currentTime,.023)
-   }catch(e){this.ctx=null}
+     if(this.ctx.state==='suspended'||this.ctx.state==='interrupted')this.ctx.resume().catch(()=>{})
+     if(!this.audible){
+        this.audible=true
+        this.master.gain.setTargetAtTime(.68,this.ctx.currentTime,.023)
+     }
+   }catch(e){this.ctx?.close?.().catch(()=>{});this.ctx=null;this.audible=false}
+ }
+ adjust(){
+   const v=(this.settings.fxVolume??85)/85
+   if(this.fx)this.fx.gain.setTargetAtTime(v,this.ctx.currentTime,.021)
+ }
+ audition(which){
+    if(!this.ctx||!this.settings.sound)return
+    const t=this.ctx.currentTime
+    if(t-(this.lastDemo??-2)<.4)return
+    this.lastDemo=t
+    const fx=this.impacts
+    if(!fx.buffer){this.cue(which?'wreck':'crash');return}
+    fx.tunnel=false;fx.slow=false
+    if(which){
+       fx.play('wreck',1.12,-.16,.92,0,.42)
+       fx.play('tink',.32,.46,1.07,.27)
+       fx.play('rubber',.37,-.48,.91,.45)
+       fx.play('clink',.27,.58,.87,.65)
+    }else{
+       fx.play('ram',.83,-.42,1.03,0,.23)
+       fx.play('rail',.51,.56,.94,.24,-.23)
+    }
  }
  mute(){
+   this.audible=false
+   if(this.mix?.deck.on)this.mix.deck.halt()
    this.voices?.stop()
    if(this.ctx)this.master.gain.setTargetAtTime(.00001,this.ctx.currentTime,.03)
  }
  stopEngine(){
-   if(this.ctx)this.motor.gain.setTargetAtTime(.00001,this.ctx.currentTime,.027)
+   if(!this.ctx)return
+   this.motor.gain.setTargetAtTime(.00001,this.ctx.currentTime,.027)
+   this.roadLevel.gain.setTargetAtTime(.00001,this.ctx.currentTime,.035)
  }
  note(f=150,last=f,seconds=.12,v=.08,offset=0,type='sine',music=false){
    const a=this.ctx
@@ -53,7 +101,7 @@ export class EngineAudio{
    o.type=type;o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(last,t+seconds)
    g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(v,t+Math.min(.014,seconds*.07))
    g.gain.exponentialRampToValueAtTime(.0001,t+seconds)
-   o.connect(g);g.connect(music?this.music:this.master)
+   o.connect(g);g.connect(music?this.music:this.fx)
    o.start(t);o.stop(t+seconds+.02)
  }
  noise(freq,final,duration,volume,offset=0,music=false){
@@ -68,7 +116,7 @@ export class EngineAudio{
     gain.gain.setValueAtTime(.0001,start)
     gain.gain.linearRampToValueAtTime(volume,start+duration*.09)
     gain.gain.exponentialRampToValueAtTime(.0001,start+duration)
-    source.connect(filter);filter.connect(gain);gain.connect(music?this.music:this.master)
+    source.connect(filter);filter.connect(gain);gain.connect(music?this.music:this.fx)
     source.start(start);source.stop(start+duration+.024)
  }
  // A rising metallic chord identifies a confirmed KO. Multiple pieces
@@ -79,17 +127,26 @@ export class EngineAudio{
     if(t-(this.lastKO??-2)<.28&&n<=(this.highestKO||0)+1)return
     this.highestKO=n;this.lastKO=t
     const root=[0,62,65,67,69,74][n]
-    this.noise(6506,1843,.277,.368)
-    this.note(148,39,.481,.34,.015)
+    const recordedHit=!!this.impacts.buffer
+    if(!recordedHit){
+       this.noise(6506,1843,.277,.368)
+       this.note(148,39,.481,.34,.015)
+    }
     for(const [j,k] of [0,7,12,16,19].slice(0,2+Math.ceil(n/2)).entries()){
-       const f=hz(root+k),offset=.044+j*.046
-       this.note(f*.961,f,.517,.152,offset,'triangle')
+       const f=hz(root+k),offset=(recordedHit?.129:.044)+j*.046
+       this.note(f*.961,f,.517,recordedHit?.109:.152,offset,'triangle')
        this.note(f*2,f*2.014,.635,.056,offset+.007)
     }
  }
  cue(name,g){
    if(!this.ctx||!this.settings.sound)return
+   if(this.impacts.buffer&&recorded.has(name))return
    switch(name){
+     case 'ready':
+       this.note(626,659,.163,.077,0,'triangle')
+       this.note(943,988,.29,.092,.081,'triangle')
+       this.note(1318,1318,.44,.055,.13)
+       break
      case 'unbox':this.noise(1730,540,.68,.25);this.noise(169,447,.28,.46);this.note(158,63,.23,.34,.096);break
      case 'build':this.noise(367,3070,.85,.19);this.note(174,693,.93,.11);break
      case 'snap':{
@@ -120,8 +177,15 @@ export class EngineAudio{
      case 'pulse':this.note(171,38,.63,.39);this.noise(2317,88,.66,.61);break
      case 'slip':case 'rescue':[379,506,754].forEach((f,i)=>this.note(f*.5,f,.37,.13,i*.039));break
      case 'energy':{
-        const a=hz(84+(g.stats.cells%5)*2)
-        this.note(a,a,.18,.104);this.note(a*1.5,a*1.5,.25,.059,.056)
+        // One softer pentatonic run per row. A magnet can pull a whole
+        // row in one frame, so do not stack identical chimes.
+        const t=this.ctx.currentTime,delta=t-(this.cellTime??-2)
+        if(delta<.105)break
+        this.cellStep=delta>.52?0:(this.cellStep+1)%5
+        this.cellTime=t
+        const f=hz(76+[0,2,4,7,9][this.cellStep]),v=this.cellStep?.041:.062
+        this.note(f,f*.998,.197,v)
+        this.note(f*1.5,f*1.503,.223,v*.48,.017)
         break
      }
      case 'cut':
@@ -139,12 +203,12 @@ export class EngineAudio{
           this.note(f*.5,f,.41,.154,j*.043,['sine','triangle','sawtooth'][i%3])
         }
         this.note(193,28,1.37,.47)
-        this.noise(5480,110,1.23,.83)
+        this.noise(5480,110,1.23,.664)
         if(i===0||i===2||i===4)for(let j=0;j<6;j++)this.noise(i===4?6300:654,2350,.85,.222,j*.58)
         break
      }
      case 'thrust':
-       this.noise(1479,9357,.147,.45);this.note(1860,630,.322,.081);this.note(177,55,.199,.193)
+       this.noise(1479,9357,.147,this.impacts.buffer?.209:.45);this.note(1860,630,.322,.081);this.note(177,55,.199,.193)
        break
      case 'merge':
        this.noise(468,4377,.69,.491);this.note(144,1273,.396,.143,0,'triangle')
@@ -165,7 +229,7 @@ export class EngineAudio{
        this.note(391,1173,.431,.17);this.note(587,1568,.376,.129,.052)
        break
      case 'rebuild':
-       this.note(347,37,.68,.412,0,'triangle');this.noise(3040,138,.62,.492)
+       if(!this.impacts.buffer){this.note(347,37,.68,.412,0,'triangle');this.noise(3040,138,.62,.492)}
        for(let j=0;j<4;j++)this.note(261*2**(j/12),392*2**(j/12),.18,.117,.542+j*.137)
        this.noise(128,4276,.674,.213,.586)
        break
@@ -186,7 +250,7 @@ export class EngineAudio{
        }else if(name==='tyres'){
           this.noise(518,105,.25,.33);this.note(130,51,.33,.17,.09,'triangle')
        }else if(name==='drone'){
-          this.noise(2712,240,.29,.51);this.note(750,89,.48,.11,0,'triangle')
+          if(!this.impacts.buffer){this.noise(2712,240,.29,.51);this.note(750,89,.48,.11,0,'triangle')}
           for(const [i,m] of [76,88,95].entries())this.note(hz(m),hz(m),.22,.095,.074+i*.055)
        }else{
           for(const [i,m] of [71,78,83].entries())this.note(hz(m),hz(m),.315,.134,i*.071)
@@ -273,10 +337,15 @@ export class EngineAudio{
        this.stormCycle=cycle
     }
     const focus=g.focus?.weight||0
-    this.music.gain.setTargetAtTime(.62-.47*focus,t,.08)
+    const velocity=clamp(s/105)
+    const level=(this.settings.motorVolume??68)/68*this.impacts.motorGain
+    const rush=(1-focus*.84)*(p.h>.4?.58:1)*velocity*level
+    this.surface.playbackRate.setTargetAtTime(.72+.61*velocity,t,.105)
+    this.roadNoise.frequency.setTargetAtTime(350+velocity*822+g.weather.wet*476,t,.097)
+    this.roadLevel.gain.setTargetAtTime(waiting?.0001:rush*(.079+.029*g.weather.wet),t,.091)
     const n=(70+1.57*s+Math.min(23,s%24)*3.14+Math.sin(t*27)*1.4)*(1-focus*.71)*(p.rebuild?.39:1)
     this.parts.forEach((o,i)=>o.frequency.setTargetAtTime(n*[.51,1.003,2.016][i],t,.057))
-    this.motor.gain.setTargetAtTime(waiting?.06:lerp(.043,.124,clamp(s/99)),t,.06)
-    if(!waiting&&this.settings.music)this.musicStep(g)
+    this.motor.gain.setTargetAtTime((waiting?.031:lerp(.037,.095,velocity))*(1-.76*focus)*level,t,.056)
+    if(!waiting&&this.settings.music&&!this.mix.deck.available)this.musicStep(g)
  }
 }

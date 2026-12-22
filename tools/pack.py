@@ -15,7 +15,7 @@ OUTPUT = ROOT.parent / f'{TITLE}-完整项目-v{VERSION}.zip'
 FOLDER = 'racing-adventure/'
 TYPES = {
     'src': {'.js'}, 'lib': {'.js', '.txt'}, 'tools': {'.mjs', '.cjs', '.py', '.html'},
-    'assets': {'.webp', '.woff2'}, 'docs': {'.md'}, 'preview': {'.jpg'},
+    'assets': {'.webp', '.woff2', '.mp3'}, 'docs': {'.md', '.html'}, 'preview': {'.jpg'},
 }
 
 

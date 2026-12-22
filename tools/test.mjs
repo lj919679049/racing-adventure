@@ -6,6 +6,8 @@ import {blades,wingmen} from '../src/maneuvers.js'
 import {CAR_ORDER,ROUTE_ORDER,carNumber} from '../src/data.js'
 import {contact} from '../src/mounts.js'
 import {titleFor} from '../src/knockout.js'
+import {SkillGuide} from '../src/skill-guide.js'
+import {savedLevels} from '../src/mix-panel.js'
 import {GrandPrix} from '../src/race.js'
 import {Circuit} from '../src/track.js'
 import {axles,radius,track,PANEL_X,GROUND_Y,ROLL_Y} from '../src/mounts.js'
@@ -19,6 +21,51 @@ const solo=(model=0)=>{
   const g=start(model);for(const c of g.cars.slice(1))c.s=-55
   Object.assign(g.p,{s:31,x:0,v:58});return g
 }
+test('Incoming velocities, side of impact, and actual fragment bounce survive until audio dispatch',()=>{
+   const g=solo(),p=g.p,c=g.cars[1]
+   Object.assign(c,{s:p.s+3.6,x:p.x+.3,v:27,vx:0})
+   g.contacts()
+   const hit=g.events.find(e=>e.kind==='bump'&&!e.id)
+   assert.equal(hit.side,1);assert.equal(hit.force,31)
+   const speed=p.v
+   g.impact(p,{x:p.x-1,id:411,type:'piston'},false)
+   const crash=g.events.find(e=>e.kind==='crash'&&!e.id)
+   assert.equal(crash.force,speed);assert.equal(crash.side,-1);assert(p.v<speed)
+   const q=g.damage.piece(p,'wheel',0,1,.5,1,.25,1)
+   Object.assign(q,{h:.26,age:.15,vy:-12})
+   g.damage.advance()
+   const bounce=g.events.find(e=>e.kind==='debris')
+   assert.equal(bounce.part,'wheel');assert.equal(bounce.contact,0);assert(bounce.force>12)
+   assert(q.vy>0);assert.equal(q.contacts,1)
+   g.damage.advance();assert.equal(g.events.filter(e=>e.kind==='debris').length,1)
+})
+test('Keyboard hints respect touch, learned keys, cooldowns and urgent warnings',()=>{
+   const h=new SkillGuide(),s={learned:0,hints:true},g=start()
+   const render=(time,state='run',desktop=true,busy=false)=>{
+      g.time=time
+      return h.update(g,state,desktop,s,busy)
+   }
+   render(0,'grid',false);assert.equal(h.focus,-1)
+   render(0,'grid');assert.equal(h.focus,3)
+   h.queue(0);h.queue(2);render(0,'grid');assert.equal(h.focus,2)
+   h.queue(2);assert.equal(h.queued,-1)
+   render(.4);assert.equal(h.focus,-1)
+   assert.equal(render(1),'ready');assert.equal(h.focus,3)
+   render(1.2,'run',true,true);assert.equal(h.focus,-1)
+   s.learned=8;h.reset();render(0,'grid');assert.equal(h.focus,-1)
+   g.powers[3].left=2;g.stats.casts[3]=1
+   render(2);g.powers[3].left=0
+   render(4,'run',true,true);assert.equal(h.focus,-1)
+   assert.equal(render(4.34),'ready');assert.equal(h.focus,3)
+   assert.equal(render(4.37),undefined)
+   s.hints=false;render(4.8);assert.equal(h.focus,-1)
+   render(4.9,'finish');assert.equal(h.focus,-1)
+})
+test('Older saves keep an audible mix, including explicit zeros and safely clamped levels',()=>{
+   assert.deepEqual(savedLevels(null),{musicVolume:22,fxVolume:85,motorVolume:68})
+   assert.deepEqual(savedLevels({musicVolume:0,fxVolume:101,motorVolume:-5}),{musicVolume:0,fxVolume:100,motorVolume:0})
+   assert.deepEqual(savedLevels({musicVolume:33.23,motorVolume:'loud'}),{musicVolume:33,fxVolume:85,motorVolume:68})
+})
 test('Eight unique car/skill pairs, 24 racers, 5 courses',()=>{
  assert.equal(new Set(CARS.map(c=>c.skill)).size,8)
  assert.equal(new Set(CARS.map(c=>c.name)).size,8)

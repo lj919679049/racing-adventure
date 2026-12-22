@@ -43,7 +43,7 @@
           <div class="telemetry" id="meters"></div>
           <div class="special">
             <div id="emblem"></div>
-            <div class="move-info"><div class="skill-name"><h3 id="move"></h3><b>专属技</b><span id="cooldown"></span></div>
+            <div class="move-info"><div class="skill-name"><h3 id="move"></h3><b>专属技</b><span id="cooldown"></span><kbd class="garage-key">按 <strong>F</strong> 释放</kbd></div>
               <p id="detail"></p>
             </div>
           </div>
@@ -131,7 +131,10 @@
        </svg>
        <b id="driftLabel"></b><span id="driftTip"></span>
     </div>
-    <div id="controls"></div>
+    <div id="controls" role="group" aria-label="赛车技能"></div>
+    <button type="button" id="skillCue" data-action="cast" data-id="3" hidden>
+       <span id="cueVerb">按</span><kbd id="cueKey">F</kbd><b id="cueText"></b><i></i>
+    </button>
     <div id="drive" hidden>
        <div class="stick" id="stick" aria-label="左右转向，上推加速，下拉刹车"><div id="lever"></div></div>
        <button type="button" id="handbrake" aria-pressed="false" aria-label="转向时按住漂移，松开喷射">
@@ -144,7 +147,7 @@
        <button data-action="jump" id="jump" data-ico="jump" title="跳跃" aria-label="跳跃"></button>
        <button data-action="rescue" id="rescue" data-ico="reset" title="回到赛道" aria-label="回到赛道"></button>
     </div>
-    <div class="key-help"><kbd>A</kbd><kbd>D</kbd> 转向　<kbd>W</kbd> 加速　<kbd>S</kbd> 刹车　<kbd>X</kbd> 漂移　<kbd>空格</kbd> 跳跃　<kbd>R</kbd> 复位</div>
+    <div class="key-help"><span><kbd>A</kbd><kbd>D</kbd> 转向</span><span><kbd>W</kbd> 加速</span><span><kbd>S</kbd> 刹车</span><span><kbd>空格</kbd> 跳跃</span><span><kbd>X</kbd> 漂移</span><span><kbd>R</kbd> 复位</span></div>
     <div class="power-time" hidden><span id="castName"></span><i id="castTime"></i></div>
   </section>
   <canvas id="burst" aria-hidden="true" hidden></canvas>
@@ -158,6 +161,7 @@
   <div id="boot"><div><b>MINI <strong>4WD</strong></b><span id="loadNote">正在进入车库</span><i></i></div></div>
   <noscript>请开启 JavaScript 后载入赛车大冒险。</noscript>
 </main>
+<!--personal-score-->
 <script type="module" src="src/main.js"></script>
 </body>
 </html>

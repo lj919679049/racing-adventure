@@ -1,4 +1,5 @@
 import {CARS,SKILLS,ROUTES,WORLDS,SECTOR,TAU,clamp,pad,timer,ease,rng} from './data.js'
+import {SkillGuide} from './skill-guide.js'
 import {Knockout} from './knockout.js'
 import {Navigator} from './navigator.js'
 import {LOCK,REBUILD,HP,RIVAL,SIGNATURE} from './duel.js'
@@ -10,7 +11,9 @@ export const txt=(name,value)=>{
  if(e.textContent!==s)e.textContent=s
 }
 export class Dashboard{
- constructor(){
+ constructor(settings,ready){
+   this.settings=settings;this.onReady=ready
+   this.guide=new SkillGuide()
    const canvas=this.canvas=el('wind')
    this.ctx=canvas.getContext('2d')
    const f=rng(8127)
@@ -22,7 +25,8 @@ export class Dashboard{
    this.reset()
  }
  reset(){
-   this.nav.reset();this.ko.reset()
+   this.nav.reset();this.ko.reset();this.guide.reset()
+   el('skillCue').hidden=true;this.prompt=''
    this.message='';this.until=0;this.priority=0;this.tint='';this.flash=0
    this.weather=-1;this.takedowns=0;this.lastImpact=-5;this.objectHits=0
    el('impactCount').hidden=true
@@ -36,13 +40,17 @@ export class Dashboard{
    this.reset()
    el('controls').innerHTML=[...SKILLS,CARS[id]].map((skill,i)=>{
      const name=skill.skill||skill.name,key=skill.key||'F'
-     return '<button data-action="cast" data-id="'+i+'" class="ability" aria-label="'+name+'" title="'+name+' · '+key+' / '+(i+1)+'" style="--tone:'+(skill.tone||skill.colors[4])+'"><span class="ability-ring">'+icon(skill.id||'s'+id)+'<kbd>'+key+'</kbd><span class="cool"></span></span><label>'+name+'</label></button>'
+     const keys='<span class="hotkeys"><kbd>'+key+'</kbd><small>或</small><kbd>'+(i+1)+'</kbd>'+(i===3?'<em>大招</em>':'')+'</span>'
+     return '<button data-action="cast" data-id="'+i+'" class="ability" aria-label="'+name+'" aria-keyshortcuts="'+key+' '+(i+1)+'" title="'+name+' · '+key+' / '+(i+1)+'" style="--tone:'+(skill.tone||skill.colors[4])+'">'+
+          '<span class="ability-ring">'+icon(skill.id||'s'+id)+'<span class="cool"></span></span>'+keys+'<label>'+name+'</label></button>'
    }).join('')
    this.keys=[...el('controls').querySelectorAll('button')].map(node=>({node,cool:node.querySelector('.cool')}))
    el('lap').style.setProperty('--each',100/tr.gates.length+'%')
    el('pursuit').innerHTML='<i></i><i></i><i></i>'
    this.dots=Array.from(el('pursuit').children)
    this.count=-1;this.hitUntil=0
+   this.keys[3].node.insertAdjacentHTML('beforeend','<span class="saved-time" hidden></span>')
+   this.saved=this.keys[3].node.querySelector('.saved-time');this.saving=0;this.savedUntil=0
  }
  say(g,text,seconds=1,priority=0){
    if(this.until>g.time&&this.priority>priority)return
@@ -58,6 +66,11 @@ export class Dashboard{
     this.ko.hit(e)
     if(e.id||e.byPlayer===false)return
     const t=g.time
+    if(!this.touch&&e.saved>0){
+       this.saving=(this.savedUntil>t?this.saving:0)+e.saved
+       this.savedUntil=t+1.18
+       this.saved.textContent='冷却 −'+(Math.round(this.saving*10)/10)+' 秒'
+    }
     if(e.kind==='special'){this.flash=t+.34;this.tint=g.spec.colors[4]}
     if(['crash','struck','rebuild'].includes(e.kind)){this.flash=t+.3;this.tint='#ff2b1b'}
     if(e.kind==='prop'&&e.object==='drone'){
@@ -107,7 +120,14 @@ export class Dashboard{
     }else if(threat){
        txt('alertName',RIVAL+'  ·  '+SIGNATURE)
        const safe=Math.abs(d.x-p.x)>3.482
-       txt('alertAction',shield?'护盾保护':d.lock>.93?'正在瞄准':safe?'保持路线':'换道或跳跃')
+       let command=shield?'护盾保护':d.lock>.93?'正在瞄准':safe?'保持路线':'换道或跳跃'
+       if(!this.touch&&this.settings.hints&&!shield&&!safe&&d.lock>0){
+          const keys=[]
+          if(!g.powers[1].left)keys.push('E 反制')
+          if(!g.powers[2].left)keys.push('Q 护盾')
+          if(keys.length)command=keys.join(' · ')
+       }
+       txt('alertAction',command)
     }else{
        txt('alertName',d.last);txt('alertAction','')
     }
@@ -175,7 +195,7 @@ export class Dashboard{
       node.classList.toggle('cooling',k.left>0)
       node.classList.toggle('active',active)
       node.classList.toggle('counterable',i>0&&i<3&&!k.left&&!!g.duel.lock&&!g.duel.guarded&&!p.rebuild)
-      node.setAttribute('aria-disabled',String(!!(k.left>0||state!=='run'||p.rebuild)))
+      node.setAttribute('aria-disabled',String(!!(k.left>0||state!=='run'&&(this.touch||state!=='grid')||p.rebuild||p.fall||g.lock)))
       const v=active?k.active:k.left
       const val=!v?'':v>5?String(Math.ceil(v)):v.toFixed(1)
       if(cool.textContent!==val)cool.textContent=val
@@ -212,7 +232,31 @@ export class Dashboard{
    el('knockout').classList.toggle('with-warning',!!forecast)
    el('forecast').hidden=!forecast
    if(forecast)txt('forecast',forecast)
+   this.teach(g,state,!!(banner||forecast||show||!el('alert').hidden||!el('slideCue').hidden&&!el('navigator').hidden))
    this.wind(g,finishTime)
+ }
+ teach(g,state,busy){
+   const hint=this.guide
+   this.saved.hidden=this.touch||g.time>=this.savedUntil||!!g.focus
+   const chime=hint.update(g,state,!this.touch,this.settings,busy)
+   if(chime)this.onReady()
+   const i=hint.focus,queued=hint.queued>=0,signal=el('skillCue')
+   const next=i+'|'+hint.text+'|'+queued
+   if(next===this.prompt)return
+   this.prompt=next
+   for(const [n,{node}] of this.keys.entries()){
+      node.classList.toggle('hinted',i===n)
+      node.classList.toggle('queued',queued&&i===n)
+   }
+   signal.hidden=i<0
+   if(signal.hidden)return
+   const key=SKILLS[i]?.key||'F'
+   signal.dataset.id=i;signal.dataset.queued=queued
+   signal.style.setProperty('--tone',SKILLS[i]?.tone||'#ffdf4d')
+   txt('cueKey',key)
+   txt('cueVerb',queued?'已预备':'按')
+   txt('cueText',queued?hint.text+'　再按取消':hint.text)
+   if(!g.reduced)signal.animate?.([{opacity:.74,translate:'0 -.35em'},{opacity:1,translate:'0 0'}],{duration:151,easing:'ease-out'})
  }
  rival(pos,g){
     if(g.focus||g.ended||pos.z>1||pos.z< -1||Math.abs(pos.x)>.986||pos.y<-.76||pos.y>.571)return

@@ -540,13 +540,126 @@ async function clips(browser){
  console.log('  No default voice · local cut, audition, per-car save, ultimate cue, mute and deletion OK')
  await finish()
 }
+// Use the same pointer and keyboard path as a fresh player. No direct writes to
+// race state. The storage check happens only after a successful cast.
+async function soundAndSkills(browser,phone){
+ const {p,click,play,key,check,finish,shown,text,state}=await setup(browser,phone)
+ const personal=await p.evaluate(()=>!!window.__RACE_SCORE__?.length)
+ const save=()=>p.evaluate(()=>JSON.parse(localStorage.getItem('mini4wd-save-v3')))
+ const tap=async sel=>{
+    await p.locator(sel).first().evaluate(b=>b.scrollIntoView({block:'nearest',behavior:'instant'}))
+    await click(sel);await play(2,20)
+ }
+ await play(4)
+ await click('#nav [data-action=settings]');await play(2)
+ await check();await pics(p,phone?'settings-phone':'settings-pc')
+ await tap('[data-action=mix]')
+ assert.equal(await text('#title'),'配乐与音量')
+ const input=p.locator('input[data-level=musicVolume]')
+ assert.equal(await input.inputValue(),'22')
+ await input.focus();await key('ArrowRight')
+ assert.equal(await input.inputValue(),'23')
+ await key('ArrowLeft')
+ assert.equal((await save()).musicVolume,22)
+ await key('Home');await play(2)
+ assert.equal((await save()).music,false)
+ await key('ArrowRight');await play(2)
+ assert.equal((await save()).music,true)
+ for(let i=0;i<21;i++)await key('ArrowRight')
+ assert.equal((await save()).musicVolume,22)
+ await input.blur()
+ assert.equal(await p.locator('.song-row').count(),personal?2:0)
+ await check();await pics(p,phone?'music-phone':'music-pc')
+ if(personal){
+    assert.match(await text('.song-row'),/抬头望望天/)
+    await tap('.song-row[data-id="1"]')
+    await p.waitForTimeout(240);await play(3)
+    assert.equal(await p.locator('.song-row[data-id="1"]').getAttribute('aria-pressed'),'true')
+    await key('m');await play()
+    assert.equal((await save()).sound,false)
+    assert.match(await text('#mixState'),/静音/)
+    await key('m');await play()
+    assert.equal((await save()).sound,true)
+    await tap('.song-row[data-id="0"]')
+ }
+ await tap('[data-action=audition][data-id="1"]')
+ await check();await tap('#close');await tap('#close')
+ await click('#openKit');await play(16)
+ await click('#buildKit');await play(79)
+ const grid=async()=>{
+   await click('#start')
+   for(let j=0;j<80;j++){
+      await play(1)
+      if(!await shown('#boot'))break
+      await p.waitForTimeout(75)
+   }
+   assert.equal(await state(),'grid')
+   await play(2)
+ }
+ await grid()
+ if(phone){
+    assert(!await shown('#skillCue'))
+    assert(!await shown('.hotkeys'))
+    await play(50);await check()
+    await click('.ability:last-child');await play(4)
+    assert(await shown('#burst'))
+    assert.equal((await save()).learned,0)
+    await finish()
+    return
+ }
+ assert(await shown('#skillCue'))
+ assert(await shown('.hotkeys'))
+ assert.match(await text('#skillCue'),/预备大招/)
+ await key('f');await play(2)
+ assert(await shown('.ability:last-child.queued'))
+ await key('4');await play()
+ assert(!await shown('.ability.queued'))
+ await key('1');await play()
+ await click('.ability[data-id="1"]');await play()
+ assert(await shown('.ability[data-id="1"].queued'))
+ await key('p');await tap('#content [data-action=resume]')
+ assert(!await shown('.ability.queued'))
+ await key('f');await play(1)
+ await pics(p,'queued')
+ await play(35)
+ assert(await shown('#burst'))
+ assert.equal((await save()).learned,8)
+ await play(39)
+ assert(await shown('.ability:last-child.cooling'))
+ await key('p');await tap('#content [data-action=home]')
+ await grid()
+ assert(!await shown('#skillCue'),'Learned opening must not repeat')
+ await play(52)
+ await key('Shift');await play(5)
+ await key('2');await play(5)
+ await key('q');await play(5)
+ assert.equal((await save()).learned,15)
+ await check()
+ await key('p');await tap('#content [data-action=settings]')
+ await tap('[data-setting=hints]');assert.equal((await save()).hints,false)
+ await tap('[data-setting=hints]');assert.equal((await save()).learned,0)
+ await tap('#close');await tap('#content [data-action=home]')
+ await grid()
+ await play(52)
+ assert(await shown('#skillCue'))
+ await pics(p,'keyboard-skills')
+ await click('#skillCue');await play(3)
+ assert(await shown('#burst'))
+ assert.equal((await save()).learned,8)
+ await finish()
+ console.log('  Independent volume, keyboard discovery, queue, cancellation, saved learning and replay OK')
+}
 ;(async()=>{
  const browser=safari?await webkit.launch({headless:true}):await chromium.launch({headless:true,executablePath:envChrome||(fs.existsSync(macChrome)?macChrome:undefined),args:['--enable-unsafe-swiftshader']})
  try{
    console.log(browser.browserType().name(),offline?'offline':url)
-   if(!process.env.DUEL&&!process.env.CORNERS&&!process.env.IMPORT){
+   if(!process.env.DUEL&&!process.env.CORNERS&&!process.env.IMPORT&&!process.env.SOUND){
       if(!process.env.PHONE)await desktop(browser)
       await mobile(browser)
+   }
+   if(details||process.env.SOUND){
+      if(!process.env.PHONE)await soundAndSkills(browser,false)
+      await soundAndSkills(browser,true)
    }
    if((details||process.env.DUEL)&&offline)await duel(browser)
    if((details||process.env.IMPORT)&&offline)await clips(browser)

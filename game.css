@@ -698,3 +698,187 @@ nav button svg,#close svg{width:51%;height:auto}
 #panel[data-dialog=voices] #content{grid-template-columns:minmax(0,1fr)}
 @media(max-width:394px){.dub-picker{grid-template-columns:16% minmax(0,1fr)}.dub-picker select{font-size:14px}#trimVoice{padding:.64em}.clip-time{font-size:12px}}
 #content #audition:disabled{opacity:.45;filter:grayscale(.82)}
+
+/* Mixer */
+#panel[data-dialog=mix] #content{grid-template-columns:minmax(0,1fr)}
+.music-list,.mix-rows{display:grid;gap:9px}
+.song-row{border:1px solid #485876;background:#0b1527;border-radius:9px;display:grid;
+ grid-template-columns:auto minmax(0,1fr) auto;gap:.8em;justify-items:start;text-align:left;line-height:1.35;padding:.78em .86em}
+.song-row[aria-pressed=true]{border-color:var(--acid);background:linear-gradient(112deg,#35462b,#131f2f 78%)}
+.song-mark{display:grid;place-items:center;font:italic 800 18px var(--display);color:#c2d1e7;min-width:30px;height:30px;background:#43567955;border-radius:50%}
+.song-row[aria-pressed=true] .song-mark{background:var(--acid);color:#111b30}
+.song-row[aria-pressed=true] .song-mark:before{content:"";width:11px;height:12px;background:#111b30;clip-path:polygon(0 0,100% 50%,0 100%);margin-left:3px}
+.song-row[aria-pressed=true] .song-mark{font-size:0}
+.song-title{display:grid;gap:.27em}
+.song-title b{font-size:clamp(14px,3.1vw,17px);font-weight:750}
+.song-title small,.song-clock,#mixState{color:#b4c6e0;font-size:14px;line-height:1.38}
+.song-clock{font-variant-numeric:tabular-nums}
+.mix-rows{padding:10px 0;border-block:1px solid #96b9e132}
+.fader{display:grid;align-items:center;grid-template-columns:6.1em minmax(0,1fr) 3em;font-size:clamp(14px,3vw,16px);font-weight:700;gap:.3em}
+.fader output{text-align:right;color:var(--acid);font-variant-numeric:tabular-nums}
+.fader input{width:100%;min-width:0;appearance:none;height:34px;background:linear-gradient(to right,var(--acid) var(--pos),#415273 var(--pos)) no-repeat center/100% 5px;
+ cursor:pointer;border-radius:7px;touch-action:pan-y;margin:0}
+.fader input::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;background:white;box-shadow:0 0 0 4px #d7ff2636;border:0;border-radius:100%}
+.fader input::-moz-range-thumb{width:18px;height:18px;background:white;border:0;border-radius:50%}
+#panel .sound-examples button{height:44px;font-size:16px}
+@media(max-width:450px){.song-row{padding:.58em .67em;gap:.59em}.song-title b{font-size:14px}
+ .song-title small,.song-clock,#mixState{font-size:12px}.fader{grid-template-columns:5.35em minmax(0,1fr) 2.9em}}
+
+/* Keyboard driving. The touch HUD keeps its original four thumb targets. */
+.garage-key{display:inline-flex;align-items:center;gap:.34em;font:750 .88em/1.1 var(--body);color:#ffe270}
+.garage-key strong{font:900 1.14em/1 var(--body);background:#ffdf4d;color:#221a05;padding:.17em .38em;border-radius:.27em;box-shadow:0 2px #b3822c}
+.hotkeys,.saved-time,#game.touch #skillCue{display:none}
+#game:not(.touch) #race{
+  --slot:clamp(11.5px,min(1.166vw,2.06vh),23px);
+  --dock:max(env(safe-area-inset-bottom),2.35vh);
+}
+#game:not(.touch) #controls{
+  --btn:8.22em;
+  right:auto;left:50%;bottom:var(--dock);transform:translateX(-50%);
+  align-items:center;gap:.48em;font-size:var(--slot);opacity:1;
+  filter:drop-shadow(0 4px 8px #03081692)
+}
+#game:not(.touch)[data-screen=grid] #controls button{pointer-events:auto}
+#game:not(.touch) .ability{
+  font-size:inherit;--edge:color-mix(in srgb,var(--tone) 67%,#0d1a29);
+  --fill:linear-gradient(112deg,color-mix(in srgb,var(--tone) 16%,#081426ef),#071125ed 68%);
+  display:grid;position:relative;isolation:isolate;align-items:center;justify-items:start;
+  grid-template-rows:1.58em 1.36em;grid-template-columns:3.08em auto;gap:.12em .54em;
+  width:var(--btn);height:4.28em;padding:.57em .56em .6em .7em;
+  color:white;white-space:nowrap;text-align:left;line-height:1.1;
+}
+#game:not(.touch) .ability:before,#game:not(.touch) .ability:after{
+  content:'';position:absolute;z-index:-2;inset:0;border-radius:.46em .62em .46em .62em;
+  transform:skew(-7deg);background:var(--edge)
+}
+#game:not(.touch) .ability:after{
+  background:var(--fill);inset:1px 1px .19em;z-index:-1;
+  box-shadow:inset 0 .097em #ffffff29,inset 0 -.23em .31em #0002;
+}
+#game:not(.touch) .ability .ability-ring{
+  grid-area:1/1/3/2;width:3.07em;box-shadow:0 0 0 1px #111d32,0 0 .53em color-mix(in srgb,var(--tone) 28%,transparent)
+}
+#game:not(.touch) .ability .ability-ring:before{inset:.17em}
+#game:not(.touch) .ability svg{width:62%}
+#game:not(.touch) .ability label{grid-area:2/2;font:900 .96em/1 var(--heavy);letter-spacing:.006em}
+#game:not(.touch) .hotkeys{display:flex;align-items:center;grid-area:1/2;gap:.28em;text-shadow:none}
+#game:not(.touch) .ability kbd{
+  display:inline-flex;align-items:center;justify-content:center;position:static;
+  min-width:1.37em;height:1.3em;padding:0 .21em .06em;
+  background:#eefaff;color:#111a29;border:0;border-radius:.23em;
+  font:900 1em/1 var(--body);box-shadow:0 .11em #90a6bd
+}
+#game:not(.touch) .ability kbd:last-of-type{font-size:.8em;background:#233149;color:#e3efff;border:1px solid #c5d6ee7a;box-shadow:0 .12em #020712}
+#game:not(.touch) .ability:first-child{--btn:9.03em}
+#game:not(.touch) .ability:first-child kbd:first-child{font-size:.852em;height:1.55em}
+.hotkeys small{font-size:.68em;color:#becbe1;font-weight:630}
+.hotkeys em{font:900 .78em/1 var(--heavy);letter-spacing:.07em;margin-left:.23em}
+#game:not(.touch) .ability:last-child{
+  --btn:10.69em;grid-template-columns:3.37em auto;width:var(--btn);height:4.64em;
+  grid-template-rows:1.72em 1.55em;gap:.1em .63em;margin:0 0 0 .23em;padding:.54em .61em .65em .74em
+}
+#game:not(.touch) .ability:last-child .ability-ring{width:3.32em}
+#game:not(.touch) .ability:last-child label{font-size:1.101em;color:inherit}
+#game:not(.touch) .ability:last-child:not(.cooling){
+  --edge:#fff1a4;--fill:linear-gradient(112deg,#ffb329,#ffe754 46%,#ffd23f 82%,#ffa727);
+  color:#15192a;text-shadow:0 1px #fff9;
+  filter:drop-shadow(0 0 .5em #ffc41755)
+}
+#game:not(.touch) .ability:last-child:not(.cooling) kbd:first-child{
+  background:#101b2b;color:white;box-shadow:0 .145em #805416;
+}
+#game:not(.touch) .ability:last-child:not(.cooling) kbd:last-of-type{background:#fff4af;color:#102034;box-shadow:0 .126em #c48418;border-color:#b67921}
+#game:not(.touch) .ability:last-child:not(.cooling) small{color:#463a16}
+#game:not(.touch) .ability:last-child:not(.cooling) .ability-ring{box-shadow:0 0 0 .125em #151e36}
+#game:not(.touch) .ability .cool{font-size:1.41em;color:#fff;text-shadow:0 .11em .17em #000}
+#game:not(.touch) .ability.cooling:not(.active){
+  --edge:#637089;--fill:linear-gradient(120deg,#1a2842e8,#081328e3);
+  color:#c4cde0
+}
+#game:not(.touch) .ability.cooling:not(.active) .hotkeys{opacity:.48}
+#game:not(.touch) .ability.active{--edge:var(--tone);--fill:linear-gradient(103deg,color-mix(in srgb,var(--tone) 34%,#081326),#091631f2)}
+#game:not(.touch) .ability.active .cool,#game:not(.touch) .ability.active label{color:var(--tone)}
+#game:not(.touch) .ability:is(.queued,.hinted,.counterable):before{box-shadow:0 0 .17em .1em white,0 0 1.23em .2em var(--tone)}
+#game:not(.touch) .ability:not(:last-child).queued{--edge:#b7ffdd;--fill:linear-gradient(110deg,#174938,#091e2e)}
+#game:not(.touch) .ability.hinted:not(:active){transform:translateY(-.22em)}
+#game:not(.touch) .ability:hover:not(.cooling){transform:translateY(-.29em);filter:brightness(1.14)}
+#game:not(.touch) .saved-time{display:block;position:absolute;right:0;bottom:111%;background:#07172bf2;border-left:.233em solid #87ffe4;
+ padding:.35em .77em;color:#a6ffdd;transform:skew(-7deg);font:900 .96em/1.11 var(--heavy)}
+#game:not(.touch) .key-help{
+  display:grid;grid-template-columns:auto auto auto;justify-items:start;gap:.47em .72em;line-height:1.24;
+  font-size:calc(var(--slot)*.85);right:var(--pad);left:auto;bottom:calc(var(--dock) + .85em);transform:none;
+  text-shadow:0 2px 5px #050b1d,0 1px 3px #000,0 -1px 3px #111;
+}
+#game:not(.touch) .key-help span{display:flex;align-items:center;gap:.24em}
+#game:not(.touch) .key-help kbd{background:#07112bea;line-height:1.16;padding:.13em .22em .2em;box-shadow:0 2px 3px #06142a}
+#game:not(.touch) #driftGauge{bottom:calc(var(--dock) + var(--slot)*5.46)}
+#game:not(.touch) .power-time{bottom:calc(var(--dock) + var(--slot)*5.42)}
+#game:not(.touch) #race.in-shot #controls{opacity:calc(1 - var(--cinema));pointer-events:none}
+#game:not(.touch) #race.in-shot #controls button{pointer-events:none}
+#game:not(.touch) #race.rebuilding #controls{opacity:.48}
+#skillCue{
+  position:absolute;left:50%;top:17.1%;transform:translateX(-50%) skew(-8deg);
+  display:flex;align-items:center;gap:.52em;padding:.42em 1.22em .48em .99em;white-space:nowrap;
+  background:linear-gradient(112deg,#080f21f5,#122344f7 79%,#10162ff0);
+  border:1px solid color-mix(in srgb,var(--tone) 54%,transparent);border-left:.26em solid var(--tone);
+  box-shadow:.15em .2em 0 #020a18a1,0 .09em .83em #03081180;
+  font:900 clamp(15px,min(1.55vw,2.76vh),32px)/1.14 var(--heavy);
+}
+#skillCue i{width:.42em;height:1.54em;background:var(--tone);position:absolute;right:-.51em}
+#skillCue kbd{
+  padding:.07em .39em .13em;font:900 1.14em/1.2 var(--body);background:var(--tone);color:#071225;
+  border-radius:.21em;transform:skew(6deg);box-shadow:0 .118em #0008,inset 0 .062em #fff8
+}
+#skillCue b{font-weight:900;color:#fff;letter-spacing:.018em}
+#skillCue:hover{filter:brightness(1.14)}
+#skillCue[data-queued=true] #cueVerb{color:#86ffdf}
+#game:not(.touch)[data-screen=grid] #race:has(#skillCue:not([hidden])) #count{top:34%;font-size:min(17vw,21vh)}
+#game[data-screen=grid] #skillCue{top:26.4%;font-size:clamp(14px,min(1.41vw,2.53vh),28px)}
+@media(max-width:960px){
+  #game:not(.touch) #race{--slot:min(1.22vw,2.15vh)}
+  #game:not(.touch) .key-help{font-size:clamp(10px,1.12vw,13px);right:1.56vw}
+  #game:not(.touch) .ability:last-child{--btn:10.84em}
+}
+@media(max-width:800px),(max-height:485px){
+  #game:not(.touch) .key-help{display:none}
+  #game:not(.touch) #race{--slot:min(1.72vw,2.34vh)}
+  #game:not(.touch) #meter{left:1.43vw;width:min(13vw,24vh)}
+  #skillCue,#game[data-screen=grid] #skillCue{font-size:min(2.33vw,3.31vh);top:20.1%}
+}
+@media(max-aspect-ratio:9/10){
+  #game:not(.touch) #race{--slot:2.4vw}
+  #game:not(.touch)[data-screen=grid] #race:has(#skillCue:not([hidden])) #count{top:37%;font-size:25vw}
+  #game:not(.touch) #meter{bottom:calc(var(--dock) + 15.97vw);top:auto;right:var(--pad);left:auto;width:min(18vw,12vh)}
+  #game:not(.touch) .key-help{display:none}
+  #game:not(.touch) .ability label{font-size:1.03em}
+  #game:not(.touch) .power-time{bottom:calc(var(--dock) + 16.37vw)}
+  #game:not(.touch) #driftGauge{bottom:calc(var(--dock) + 16.85vw)}
+  #skillCue,#game[data-screen=grid] #skillCue{font-size:min(3.32vw,1.9vh);top:26.3%}
+}
+@media(max-width:520px){.garage-key{display:none}}
+
+#panel[data-dialog=settings] .setting>div{margin-right:auto}
+#content .setting .voice-link{margin:0;padding:.54em .89em;min-height:0;color:#b3f6ff;white-space:nowrap}
+#content .setting .voice-link:after{margin-left:.35em}
+@media(min-width:601px) and (max-height:850px){
+ #panel[data-dialog=settings]{padding-block:14px;max-height:95vh}
+ #panel[data-dialog=settings]>header{margin-bottom:10px}
+ #panel[data-dialog=settings] .setting-list{gap:clamp(3px,.76vh,7px)}
+ #panel[data-dialog=settings] .setting{padding-bottom:clamp(3px,.68vh,8px)}
+ #panel[data-dialog=settings] .setting b{font-size:16px}
+ #panel[data-dialog=settings] .setting small{font-size:13px;margin-top:0}
+ #panel[data-dialog=settings] .primary{height:46px;font-size:17px}
+ #panel[data-dialog=settings] .switch{font-size:15px;padding:.52em .77em}
+}
+@media(max-width:600px){
+ #panel[data-dialog=settings] .setting{gap:7px}
+ #content .setting .voice-link{padding:.62em .58em;font-size:13px}
+ #panel[data-dialog=settings] .switch{min-width:5.2em;padding:.62em .6em;font-size:14px}
+ #panel[data-dialog=settings] .setting b{font-size:15px}
+ #panel[data-dialog=settings] .setting small{font-size:12px}
+}
+@media(max-width:400px){
+ #content .setting .voice-link{font-size:12px;padding:.64em .48em}
+ #content .setting .voice-link:after{display:none}
+ #panel[data-dialog=settings] .setting:has(.voice-link) small{display:none}
+}
