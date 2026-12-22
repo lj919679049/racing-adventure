@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {clamp,rng,pad,ease,TAU} from './data.js'
+import {clamp,rng,carNumber,ease,TAU} from './data.js'
 const white='#ffffff',ink='#040812'
 const tones=[
  ['#31f8ff','#1175ff','#001747'],
@@ -221,7 +221,7 @@ export class Director{
     c.fillText(f.skill,0,0,w1)
     c.fillStyle=a;c.fillRect(0,-m*.899,m*.79,m*.354)
     c.textAlign='center';c.font='800 '+m*.319+'px Bar, sans-serif';c.fillStyle=ink
-    c.fillText('0'+(g.model+1),m*.395,-m*.731)
+    c.fillText(carNumber(g.model),m*.395,-m*.731)
     c.textAlign='left'
     c.fillStyle=white
     c.font='800 '+m*.298+'px Bar, sans-serif';c.fillText(f.english,m*.92,-m*.729,w1-m)

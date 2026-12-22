@@ -84,7 +84,7 @@ async function setup(browser,phone){
         if(getComputedStyle(b).pointerEvents!=='none'&&!b.contains(hit))issues.push('overlap '+b.outerHTML.slice(0,60))
       }
       if(document.querySelector('#panel').scrollWidth>document.querySelector('#panel').clientWidth+1)issues.push('modal overflow')
-      for(const [a,b] of [['.brand h1','#nav'],['#controls','#stick'],['#stick','#jump'],['#controls','#jump'],['#controls','#rescue'],['#actions','#roster'],['#model','#roster'],['#model','#actions'],['#lap','#live-menu'],['#place','#lap'],['#notice','#forecast'],['#tally','#battle'],['#battle','#lap'],['#battle','#live-menu'],['#alert','#forecast'],['#alert','#battle']]){
+      for(const [a,b] of [['.brand h1','#nav'],['#controls','#stick'],['#stick','#jump'],['#controls','#jump'],['#controls','#rescue'],['#actions','#roster'],['#model','#roster'],['#model','#actions'],['#lap','#live-menu'],['#place','#lap'],['#notice','#forecast'],['#tally','#battle'],['#battle','#lap'],['#battle','#live-menu'],['#alert','#forecast'],['#alert','#battle'],['#scoreKD','#lap'],['#scoreKD','#battle'],['#scoreKD','#live-menu'],['#navigator','#tally'],['#navigator','#meter'],['#handbrake','#controls'],['#handbrake','#meter'],['#handbrake','#stick'],['#handbrake','#jump']]){
         const x=document.querySelector(a),y=document.querySelector(b)
         if(!x.getClientRects().length||!y.getClientRects().length)continue
         const r=x.getBoundingClientRect(),q=y.getBoundingClientRect()
@@ -124,15 +124,17 @@ async function desktop(browser){
  await click('#nav [data-action="sound"]')
  assert.equal(await p.locator('#nav [data-action=sound]').getAttribute('aria-pressed'),'false')
  await key('m')
+ assert.deepEqual(await p.locator('#roster .option').evaluateAll(ns=>ns.map(n=>+n.dataset.id)),[0,6,7,1,2,3,4,5])
  for(const i of [1,2,3,4,5,6,7,0]){
    await click('#roster [data-id="'+i+'"]');await play(9)
    assert.equal(await text('#move'),move[i])
+   assert.equal(await text('#carNo'),await text('#roster [data-id="'+i+'"] .carId'))
    assert((await text('#detail')).length>13)
    assert.equal(await p.locator('.option[aria-pressed=true]').getAttribute('data-id'),String(i))
    if(details)await pics(p,'garage-'+i)
  }
  await p.mouse.move(370,356);await p.mouse.down();await p.mouse.move(590,338,{steps:7});await p.mouse.up()
- await play(7);assert.equal(await text('#move'),move[7])
+ await play(7);assert.equal(await text('#move'),move[5])
  await key('ArrowRight');await play(8);assert.equal(await text('#move'),move[0])
  assert(!await shown('#start'))
  await click('#nav [data-action=help]');await check()
@@ -159,7 +161,7 @@ async function desktop(browser){
  await p.mouse.move(347,356);await p.mouse.down();await p.mouse.move(496,305,{steps:7});await p.mouse.up()
  await play(9)
  await click('#route');await check();await pics(p,'courses')
- assert.equal(await p.locator('.routes button').count(),5)
+ assert.deepEqual(await p.locator('.routes button').evaluateAll(ns=>ns.map(n=>+n.dataset.id)),[0,4,1,2,3])
  assert.equal(await p.locator('.route-km').evaluateAll(ns=>ns.filter(n=>n.textContent==='8.00 KM').length),5)
  await click('[data-action=choose][data-id="4"]');assert.equal(await text('#routeTitle'),'日落港城')
  await click('#route')
@@ -270,7 +272,7 @@ async function mobile(browser){
    await touch('touchStart',origin.x+62)
    for(let i=0;i<7;i++)await touch('touchMove',origin.x+42-17*i)
    await touch('touchEnd');await play(9)
-   assert.equal(await text('#move'),move[1])
+   assert.equal(await text('#move'),move[6])
  }
  for(let i=0;i<8;i++){
     await click('.option[data-id="'+i+'"]');assert.equal(await text('#move'),move[i])
@@ -350,7 +352,7 @@ async function duel(browser){
  }
  const pause='#live-menu [data-action=pause]'
  const resume='#content [data-action=resume]'
- await scenario(149,5.5)
+ await scenario(9,5.5)
  await play(23,50)
  assert.match(await text('#alertName'),/夜隼.*裂空脉冲/)
  assert.equal(await text('#alertAction'),'正在瞄准')
@@ -368,9 +370,10 @@ async function duel(browser){
  await click('#controls [data-id="1"]');await play(2,30)
  assert.equal(await text('#alertName'),'脉冲反制')
  await check();await pics(p,'mobile-counter')
- await scenario(149,5.5)
+ await scenario(9,5.5)
  await play(65,50)
  assert.equal(await text('#alertName'),'车身重组')
+ assert.equal(await text('#deaths'),'1');assert.equal(await text('#kills'),'0')
  assert.equal(await p.locator('#armor').getAttribute('data-hp'),'0')
  assert.equal(await p.locator('.ability[aria-disabled=true]').count(),4)
  await check();await pics(p,'mobile-rebuild')
@@ -379,6 +382,7 @@ async function duel(browser){
  assert.equal(await text('#alertAction'),left)
  await click(resume);await p.keyboard.down('w');await play(22,50)
  assert.equal(await p.locator('#armor').getAttribute('data-hp'),'3')
+ assert.equal(await text('#deaths'),'1')
  assert(await shown('#armor.shielded'));assert.match(await text('#notice'),/复活/)
  await check();await pics(p,'mobile-revive')
  await scenario(151,1.33)
@@ -388,6 +392,8 @@ async function duel(browser){
  assert(await shown('#shot'))
  await play(3,50)
  assert.match(await text('#finishMove'),/合体气流/)
+ assert.equal(await text('#deaths'),'0');assert(Number(await text('#kills'))>0)
+ assert(await shown('#knockout'));assert(await shown('#scoreKD'))
  await pics(p,'mobile-hit')
  assert.equal(await p.locator('.ability label').first().evaluate(n=>getComputedStyle(n).visibility),'hidden')
  await layouts()
@@ -402,14 +408,151 @@ async function duel(browser){
  console.log('  Legacy kits, fresh records, warnings, touch counter, paused rebuild, revival and slow motion OK')
  await finish()
 }
+// Drive the same two physical bends with the keyboard and with two fingers.
+// A fixed seed keeps traffic, collisions and weather identical in both runs.
+async function corners(browser,phone){
+ const {p,ctx,click,play,start,text,shown,check,finish,center}=await setup(browser,phone)
+ await play(14)
+ await click('#roster [data-id="6"]');await play(9)
+ await click('#openKit');await play(14);await click('#buildKit');await play(72)
+ await click('#route');await click('[data-action=choose][data-id="4"]')
+ await start()
+ await p.evaluate(async()=>{
+    const a=(await import('mini4wd/src/main.js')).app
+    const g=a.g=new a.g.constructor({model:6,circuit:a.tr,course:4,weather:1,seed:29})
+    g.advance(3.6,{gas:true});g.events.length=0
+    a.world.setup(g);a.hud.load(6,g.road);a.goto('run')
+    a.world.follow(g,a.w,a.h,1,0,0);a.draw(0)
+ })
+ const frames=n=>play(n,1000/60)
+ let slide,release,stop
+ if(phone&&!safari){
+    const cdp=await ctx.newCDPSession(p)
+    const finger=(type,...touchPoints)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints})
+    const origin=await center('#stick'),width=(await p.locator('#stick').boundingBox()).width
+    const l={...origin,id:10,y:origin.y-width*.26},r={...await center('#handbrake'),id:11}
+    await finger('touchStart',l)
+    stop=()=>finger('touchEnd')
+    slide=async dir=>{
+       l.x=origin.x+dir*width*.32
+       await finger('touchMove',l)
+       await finger('touchStart',l,r)
+       assert.equal(await p.locator('#handbrake').getAttribute('aria-pressed'),'true')
+    }
+    release=async()=>{
+       await finger('touchEnd',r)
+       l.x=origin.x
+       await finger('touchMove',l)
+       assert.equal(await p.locator('#handbrake').getAttribute('aria-pressed'),'false')
+    }
+ }else{
+    await p.keyboard.down('w')
+    slide=async dir=>{await p.keyboard.down(dir<0?'a':'d');await p.keyboard.down(dir<0?'x':'j')}
+    release=async dir=>{await p.keyboard.up(dir<0?'x':'j');await p.keyboard.up(dir<0?'a':'d')}
+ }
+ const mark=phone?'mobile-':'desktop-'
+ await frames(83)
+ assert(await shown('#navigator'))
+ assert.match(await text('#turnName'),/左/)
+ assert(await shown('#slideCue'));assert.equal(await text('#slideCue'),phone?'左推 + 漂移':'按住 A + X')
+ await pics(p,mark+'prompt')
+ await slide(-1)
+ await frames(32);assert.match(await text('#driftLabel'),/蓝焰/)
+ await frames(16);assert.match(await text('#driftLabel'),/紫电/)
+ await check();await pics(p,mark+'drift')
+ await frames(27);assert.match(await text('#driftLabel'),/金焰/)
+ await pics(p,mark+'gold')
+ await frames(20);await release(-1)
+ await frames(14);assert.equal(await text('#driftLabel'),'金焰喷射')
+ await check();await pics(p,mark+'jet')
+ await frames(70);assert.match(await text('#turnName'),/右/);assert(!await shown('#slideCue'))
+ await slide(1)
+ await frames(115);assert.match(await text('#driftLabel'),/金焰/)
+ await frames(7);await release(1)
+ await frames(17);assert.equal(await text('#driftLabel'),'金焰喷射')
+ const stats=await p.evaluate(async()=>(await import('mini4wd/src/main.js')).app.g.stats)
+ assert.equal(stats.goldDrifts,2);assert.equal(stats.rails,0)
+ if(stop)await stop()
+ await check()
+ console.log('  '+(phone&&!safari?'Two-finger':'Keyboard')+' controls · 2 linked gold drifts · 0 rail impacts')
+ await finish()
+}
+// Generate a short test tone in memory. No media is copied into the game.
+function testTone(){
+ const pcm=Buffer.alloc(24000*2*2),header=Buffer.alloc(44)
+ for(let i=0;i<pcm.length/2;i++)pcm.writeInt16LE(Math.round(4100*Math.sin(i*Math.PI*.05)),i*2)
+ header.write('RIFF');header.writeUInt32LE(pcm.length+36,4);header.write('WAVEfmt ',8)
+ header.writeUInt32LE(16,16);header.writeUInt16LE(1,20);header.writeUInt16LE(1,22)
+ header.writeUInt32LE(24000,24);header.writeUInt32LE(48000,28)
+ header.writeUInt16LE(2,32);header.writeUInt16LE(16,34);header.write('data',36);header.writeUInt32LE(pcm.length,40)
+ return {name:'test.wav',mimeType:'audio/wav',buffer:Buffer.concat([header,pcm])}
+}
+async function clips(browser){
+ const {p,click,play,start,text,shown,check,ready,key,finish}=await setup(browser,false)
+ const val=async sel=>p.locator(sel).inputValue()
+ const choose=async id=>p.locator('#dubCar').evaluate((e,id)=>{e.value=id;e.dispatchEvent(new Event('change'))},id)
+ const edit=async (sel,n)=>p.locator(sel).evaluate((e,n)=>{e.value=n;e.dispatchEvent(new Event('change'))},n)
+ const tap=async s=>{
+   await p.locator(s).evaluate(b=>b.scrollIntoView({block:'center',behavior:'instant'}))
+   await click(s)
+ }
+ await play(12)
+ await click('#roster [data-id="6"]');await play(9)
+ await click('#nav [data-action=settings]');await tap('[data-action=voices]')
+ assert.equal(await val('#dubCar'),'6')
+ assert.match(await text('#dubSource'),/未导入/)
+ assert(await p.locator('#audition').isDisabled())
+ assert(!await shown('#restoreDub'))
+ await p.locator('#dubFile').setInputFiles(process.env.CLIP_TEST||testTone())
+ await p.waitForFunction(()=>!document.querySelector('#trimVoice').hidden||document.querySelector('#dubNote').textContent.includes('没读到'),null,{polling:40})
+ assert(await shown('#trimVoice'),await text('#dubNote'))
+ await edit('#fromExact',.25);await edit('#lenExact',1.43)
+ assert.equal(await val('#dubFrom'),'0.25');assert.equal(await val('#dubLen'),'1.43')
+ await check();await pics(p,'local-clip')
+ await tap('#testClip')
+ const active=()=>p.evaluate(async()=>{
+    const a=(await import('mini4wd/src/main.js')).app.audio.voices?.active
+    return a?[a.id,a.preview]:null
+ })
+ assert.deepEqual(await active(),[6,true])
+ await tap('#saveClip')
+ await p.waitForFunction(()=>!document.querySelector('#restoreDub').hidden,null,{polling:40})
+ assert.match(await text('#dubSource'),/已导入/)
+ await choose(7);assert.match(await text('#dubSource'),/未导入/)
+ await choose(6);assert.match(await text('#dubSource'),/已导入/)
+ const saved=()=>p.evaluate(()=>Object.keys(localStorage).filter(n=>n.includes('skill-voice')))
+ assert.deepEqual(await saved(),['mini4wd-skill-voice-v1-6'])
+ await p.reload({waitUntil:'load'});await ready();await play(8)
+ await click('#openKit');await play(14);await click('#buildKit');await play(72)
+ await start();await key('f');await play(2,20)
+ assert(await shown('#burst'))
+ assert.deepEqual(await active(),[6,false])
+ await key('m')
+ assert.equal(await active(),null)
+ await key('m')
+ await key('Escape');await click('#content [data-action=settings]');await tap('[data-action=voices]')
+ assert.match(await text('#dubSource'),/已导入/)
+ await p.setViewportSize({width:320,height:568});await p.evaluate(()=>window.natural());await play(1)
+ await check();await pics(p,'mobile-import')
+ await tap('#restoreDub')
+ assert.match(await text('#dubSource'),/未导入/)
+ assert.deepEqual(await saved(),[])
+ console.log('  No default voice · local cut, audition, per-car save, ultimate cue, mute and deletion OK')
+ await finish()
+}
 ;(async()=>{
  const browser=safari?await webkit.launch({headless:true}):await chromium.launch({headless:true,executablePath:envChrome||(fs.existsSync(macChrome)?macChrome:undefined),args:['--enable-unsafe-swiftshader']})
  try{
    console.log(browser.browserType().name(),offline?'offline':url)
-   if(!process.env.DUEL){
+   if(!process.env.DUEL&&!process.env.CORNERS&&!process.env.IMPORT){
       if(!process.env.PHONE)await desktop(browser)
       await mobile(browser)
    }
    if((details||process.env.DUEL)&&offline)await duel(browser)
+   if((details||process.env.IMPORT)&&offline)await clips(browser)
+   if((details||process.env.CORNERS)&&offline){
+      if(!process.env.PHONE)await corners(browser,false)
+      await corners(browser,true)
+   }
  }finally{await browser.close()}
 })().catch(e=>{console.error(String(e.stack).slice(0,1500));process.exitCode=1})

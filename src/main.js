@@ -4,10 +4,11 @@ import {skies} from './horizon.js'
 import {GrandPrix} from './race.js'
 import {advanceScene} from './impact.js'
 import {Circuit} from './track.js'
-import {CARS,BADGES,ORIGINS,SKILLS,ROUTES,WORLDS,LENGTH,clamp,pad,asset,timer} from './data.js'
+import {CARS,CAR_ORDER,ROUTE_ORDER,carNumber,BADGES,ORIGINS,SKILLS,ROUTES,WORLDS,LENGTH,clamp,pad,asset,timer} from './data.js'
 import {icons,icon} from './icons.js'
 import {Director} from './cinema.js'
 import {Dashboard,el,txt} from './hud.js'
+import {VoiceEditor} from './voice-editor.js'
 import {EngineAudio} from './audio.js'
 import {Workshop,COMPONENTS,STAGES} from './workshop.js'
 import {CLIMATES} from './conditions.js'
@@ -37,7 +38,7 @@ const load=()=>{
    model:featured<0?index(v?.model,CARS):featured,course:track<0?index(v?.course,ROUTES):track,records,
    weather:index(v?.weather,CLIMATES),
    built:CARS.map((_,i)=>v?.built?.[i]===true),
-   sound:v?.sound!==false,music:v?.music!==false,replay:v?.replay!==false,
+   sound:v?.sound!==false,voice:v?.voice!==false,music:v?.music!==false,replay:v?.replay!==false,
    reduced:v?.reduced??matchMedia('(prefers-reduced-motion:reduce)').matches,
    quality:index(v?.quality,[1,1,1]),camera:index(v?.camera,[1,1,1]),
    input:index(v?.input,[1,1,1])
@@ -47,7 +48,7 @@ const names=['跟车','远景','低视角'],qualities=['自适应','高清','流
 const action=(id,label,kind='secondary')=>'<button class="'+kind+'" data-action="'+id+'">'+label+'</button>'
 const select=id=>el('roster').querySelector('[data-id="'+id+'"]')
 const command=new Map([['ShiftLeft',0],['ShiftRight',0],['Digit1',0],['KeyE',1],['Digit2',1],['KeyQ',2],['Digit3',2],['KeyF',3],['Digit4',3]])
-const direction=['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','KeyA','KeyD','KeyW','KeyS']
+const direction=['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','KeyA','KeyD','KeyW','KeyS','KeyX','KeyJ']
 const click=e=>e.target.closest('button')
 const fixed=n=>Math.max(0,n).toFixed(2)
 const courseLength=i=>fixed(ROUTES[i].worlds.length*LENGTH/1000)+' KM'
@@ -63,6 +64,7 @@ export class Adventure{
     this.root=el('game')
     this.settings=load();this.audio=new EngineAudio(this.settings)
     this.hud=new Dashboard()
+    this.dubbing=new VoiceEditor(this.audio)
     this.keys=new Set();this.axis={x:0,y:0}
     this.state='boot';this.modal='';this.clock=0;this.last=0
     this.coarse=matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>0
@@ -97,17 +99,18 @@ export class Adventure{
  }
  tiles(){
    el('partNav').innerHTML=COMPONENTS.map(([title],i)=>'<button data-action="inspect" data-id="'+i+'" aria-label="'+title+'" title="'+title+'">'+String.fromCharCode(65+i)+'</button>').join('')
-   el('roster').innerHTML=CARS.map((m,i)=>'<button class="option" data-action="pick" aria-label="'+m.name+'" data-id="'+i+'"><span class="carId">'+pad(i+1)+'</span><img alt="" draggable="false" src="'+modelPic(i)+'"><b>'+m.name+'</b><span class="selected" data-ico="check"></span></button>').join('')
+   el('roster').innerHTML=CAR_ORDER.map(i=>'<button class="option" data-action="pick" aria-label="'+CARS[i].name+'" data-id="'+i+'"><span class="carId">'+carNumber(i)+'</span><img alt="" draggable="false" src="'+modelPic(i)+'"><b>'+CARS[i].name+'</b><span class="selected" data-ico="check"></span></button>').join('')
  }
  pick(id,initial=false,dir=0){
    const m=CARS[id]
    if(!m)return
-   this.shop.choose(id,dir||Math.sign(id-this.settings.model)||1)
+   this.shop.choose(id,dir||Math.sign(CAR_ORDER.indexOf(id)-CAR_ORDER.indexOf(this.settings.model))||1)
    this.settings.model=id;this.garage.pick(id)
+   this.audio.voices?.prepare(id)
    txt('country',ORIGINS[id]);el('maker').dataset.region=ORIGINS[id]
    this.refreshShelf()
    this.root.style.setProperty('--accent',m.colors[4])
-   txt('name',m.name);txt('carNo',pad(id+1));txt('english',m.english)
+   txt('name',m.name);txt('carNo',carNumber(id));txt('english',m.english)
    txt('move',m.skill);txt('cooldown','CD '+m.cd+'s');txt('detail',m.description)
    el('emblem').innerHTML=icon('s'+id)
    el('meters').innerHTML=[['极速',(m.speed-54)/9.6],['加速',m.thrust/38.3],['操控',m.grip/43]].map(([label,value])=>'<div class="metric"><small>'+label+'</small><i style="--score:'+Math.round(value*8)*12.5+'%"></i></div>').join('')
@@ -233,6 +236,7 @@ export class Adventure{
    const s=this.settings
    s[k]=typeof s[k]==='boolean'?!s[k]:(s[k]+1)%(k==='weather'?CLIMATES.length:3)
    if(k==='sound'){if(s.sound)this.audio.enable();else this.audio.mute();this.soundUI()}
+   if(k==='voice'&&!s.voice)this.audio.voices?.stop()
    if(k==='reduced'&&this.g)this.g.reduced=s.reduced
    if(this.g&&(s.reduced||!s.replay))this.g.focus=null
    if(k==='quality'){this.quality=1;this.resize()}
@@ -250,13 +254,15 @@ export class Adventure{
      await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))
      if(!await this.pending){this.illustrations();if(!await this.pending)throw this.problem}
      const {course,model,camera,reduced}=this.settings
+     this.audio.voices?.stop()
+     if(this.settings.sound&&this.settings.voice)this.audio.voices?.prepare(model)
      if(!this.world)this.world=new World(this.renderer,this.env,this.maps)
      if(this.tr?.id!==course)this.tr=new Circuit(course)
      this.world.mode=camera
      this.g=new GrandPrix({circuit:this.tr,course,model,weather:this.settings.weather,seed:Math.floor(Math.random()*0x10000000),reduced})
      this.world.setup(this.g)
      this.hud.load(model,this.tr)
-     this.audio.beat=0;this.audio.next=0
+     this.audio.beat=0;this.audio.next=0;this.audio.lastKO=-1;this.audio.highestKO=0
      this.finishTime=0;this.lastWreck=-3;this.grid=2.85;this.replayStart=0
      this.draw(0);this.audio.cue('count')
      this.last=0;this.secs=this.frames=0
@@ -266,7 +272,7 @@ export class Adventure{
    }catch(e){this.busy=false;fail(e)}
  }
  home(){
-   this.hidePanel();this.clear();this.director.hide()
+   this.hidePanel();this.clear();this.director.hide();this.audio.voices?.stop()
    this.g=null;this.root.classList.remove('in-cut')
    this.finishTime=0;this.grid=0;this.goto('home');this.setBench('ready')
    this.root.focus({preventScroll:true})
@@ -275,7 +281,7 @@ export class Adventure{
    if(e.ctrlKey||e.metaKey||e.altKey||this.busy)return
    const k=e.code
    if(k==='Tab'&&this.modal){
-      const btns=[...el('panel').querySelectorAll('button:not([hidden])')],first=btns[0],last=btns.at(-1)
+      const btns=[...el('panel').querySelectorAll('button:not([hidden]),input:not([hidden]),select')],first=btns[0],last=btns.at(-1)
       if(e.shiftKey&&[first,el('panel')].includes(document.activeElement)){last?.focus();e.preventDefault()}
       else if(!e.shiftKey&&document.activeElement===last){first?.focus();e.preventDefault()}
       return
@@ -314,11 +320,16 @@ export class Adventure{
  }
  clear(){
    this.keys.clear();this.pointer=null;this.axis={x:0,y:0}
+   this.releaseBrake()
    el('lever').style.transform=''
+ }
+ releaseBrake(){
+   this.braking=null
+   el('handbrake').setAttribute('aria-pressed','false')
  }
  input(){
    const held=(a,b)=>this.keys.has(a)||this.keys.has(b)
-   return {turn:clamp(this.axis.x+Number(held('KeyD','ArrowRight'))-Number(held('KeyA','ArrowLeft')),-1,1),gas:this.axis.y<-.21||held('KeyW','ArrowUp'),brake:this.axis.y>.38||held('KeyS','ArrowDown')}
+   return {turn:clamp(this.axis.x+Number(held('KeyD','ArrowRight'))-Number(held('KeyA','ArrowLeft')),-1,1),gas:this.axis.y<-.21||held('KeyW','ArrowUp'),drift:this.braking!=null||held('KeyX','KeyJ'),brake:this.axis.y>.46||held('KeyS','ArrowDown')}
  }
  stick(e){
     if(e.pointerId!==this.pointer)return
@@ -347,10 +358,20 @@ export class Adventure{
        if(this.busy)return
        if(e.target===el('modal')){this.back();return}
        const b=click(e)
-       if(!b||b.disabled)return
+       if(!b||b.disabled||!b.dataset.action)return
        const k=b.dataset.action
        if(['cast','jump','rescue'].includes(k)&&e.detail)return
        this.do(k,Number(b.dataset.id),b.dataset.setting)
+    })
+    const button=el('handbrake')
+    button.addEventListener('pointerdown',e=>{
+       if(this.modal||this.busy||this.braking!=null||this.state!=='run')return
+       e.preventDefault()
+       this.braking=e.pointerId;button.setPointerCapture(e.pointerId)
+       button.setAttribute('aria-pressed','true')
+    })
+    for(const k of ['lostpointercapture','pointerup','pointercancel'])button.addEventListener(k,e=>{
+       if(this.braking===e.pointerId)this.releaseBrake()
     })
     const stick=el('stick')
     stick.addEventListener('pointerdown',e=>{
@@ -392,7 +413,7 @@ export class Adventure{
     case 'pick':if(this.shop.mode==='box')this.pick(n);break
     case 'prev':case 'next':{
        const d=kind==='prev'?-1:1
-       if(this.shop.mode==='box')this.pick((this.settings.model+CARS.length+d)%CARS.length,false,d)
+       if(this.shop.mode==='box')this.pick(CAR_ORDER[(CAR_ORDER.indexOf(this.settings.model)+CARS.length+d)%CARS.length],false,d)
        break
     }
     case 'inspect':if(this.shop.mode==='tray')this.inspect(n);break
@@ -408,7 +429,7 @@ export class Adventure{
       else if(document.documentElement.requestFullscreen)document.documentElement.requestFullscreen().catch(()=>this.toast('当前窗口不支持全屏'))
       else document.documentElement.webkitRequestFullscreen?.()
       break
-    case 'settings':case 'tracks':case 'record':case 'help':this.openPanel(kind);break
+    case 'settings':case 'voices':case 'tracks':case 'record':case 'help':this.openPanel(kind);break
     case 'pause':if(this.state==='grid'||this.state==='run')this.openPanel('pause');break
     case 'close':this.back();break
     case 'resume':this.hidePanel();break
@@ -426,12 +447,13 @@ export class Adventure{
  openPanel(kind){
    const s=this.settings,g=this.g
    const prior=this.modal,old=document.activeElement?.dataset?.setting
-   if(!prior)this.cameFrom=document.activeElement
+   if(!prior){this.cameFrom=document.activeElement;this.audio.voices?.pause()}
+   if(prior==='voices')this.dubbing.close()
    this.modal=kind;this.clear();this.audio.stopEngine()
    el('home').inert=true;el('race').inert=true;el('modal').hidden=false;el('toast').hidden=true
    const extra=kind==='results'
    el('close').hidden=extra
-   const titles={pause:'比赛暂停',settings:'设置',help:'操作指南',record:'赛道纪录',tracks:'选择赛道',results:g?.p.rank===1?'夺得冠军':'比赛结束'}
+   const titles={pause:'比赛暂停',voices:'技能语音',settings:'设置',help:'操作指南',record:'赛道纪录',tracks:'选择赛道',results:g?.p.rank===1?'夺得冠军':'比赛结束'}
    txt('title',titles[kind])
    const data=el('content')
    el('panel').dataset.dialog=kind
@@ -440,24 +462,28 @@ export class Adventure{
      data.innerHTML='<p>'+ROUTES[s.course].title+'　'+g.spec.name+'　'+timer(g.time)+'</p><div class="menu-list">'+action('resume','继续比赛','primary')+'<div class="pair">'+action('help','操作指南')+action('settings','设置')+'</div>'+action('go','重新开始')+action('home','返回车库')+'</div>'
    }
    if(kind==='tracks'){
-     data.innerHTML='<div class="routes">'+ROUTES.map((route,i)=>{
+     data.innerHTML='<div class="routes">'+ROUTE_ORDER.map(i=>{
+        const route=ROUTES[i]
         return '<button data-action="choose" data-id="'+i+'" aria-pressed="'+(i===s.course)+'" class="'+(i===s.course?'chosen':'')+'"><span class="route-image">'+[...new Set(route.worlds)].map(n=>'<img alt="" src="'+asset(WORLDS[n].bg+(s.weather===3&&n!==3?'-winter':'')+'.webp')+'">').join('')+'</span><span class="route-text"><b>'+route.title+'</b><small>'+route.intro+'</small></span><span class="route-km">'+courseLength(i)+'</span></button>'
      }).join('')+'</div><p>天气 · '+CLIMATES[s.weather]+'　可在设置中切换。雨雪天注意提前转向。</p>'
    }
+   if(kind==='voices')this.dubbing.open(data,s.model)
    if(kind==='settings'){
       data.innerHTML='<div class="setting-list">'+[
-       ['sound','声音','引擎、碰撞与技能音效'],['music','背景音乐','随赛段切换节奏'],['camera','跟车镜头','赛中可按 C 切换',names],
+       ['sound','声音','引擎、碰撞与技能音效'],['voice','技能语音','仅播放自己导入的选段'],
+       ['music','背景音乐','随赛段切换节奏'],['camera','跟车镜头','赛中可按 C 切换',names],
        ['weather','天气','下一场生效，港城默认有阵雨',CLIMATES],
        ['replay','击毁慢放','特写跟拍对手解体，减弱动效时自动关闭'],
-       ['quality','画质','卡顿时可以切到流畅模式',qualities],['input','操作方式','触屏模式会显示摇杆和跳跃键',controls],
+       ['quality','画质','卡顿时可以切到流畅模式',qualities],['input','操作方式','触屏模式显示摇杆、漂移和跳跃键',controls],
        ['reduced','减弱动效','关闭震屏，缩短大招特写']
-      ].map(([id,label,note,options])=>'<div class="setting"><div><b>'+label+'</b><small>'+note+'</small></div><button data-action="option" data-setting="'+id+'" class="switch '+(s[id]&&!options?'on':'')+'">'+(options?options[s[id]]:s[id]?'开启':'关闭')+'</button></div>').join('')+'</div>'+action('close','完成','primary')
+      ].map(([id,label,note,options])=>'<div class="setting"><div><b>'+label+'</b><small>'+note+'</small></div><button data-action="option" data-setting="'+id+'" class="switch '+(s[id]&&!options?'on':'')+'">'+(options?options[s[id]]:s[id]?'开启':'关闭')+'</button></div>'+(id==='voice'?action('voices','导入与试听技能语音','voice-link'):'')).join('')+'</div>'+action('close','完成','primary')
    }
    if(kind==='help'){
-     data.innerHTML='<p class="help-keys">左右滑动选车，打开车盒，点选零件查看细节。一键组装后可拖动查看赛车，选好大奖赛再出发。已组装的车型下次可直接使用。<br><strong>自动前进，率先冲线获胜。</strong><br>'+(this.touch?'用左摇杆转向，上推加速，下拉刹车。双箭头跳跃，回转键复位。':'A / D 或左右方向键转向，W 加速，S 刹车。空格跳跃，R 复位，C 换镜头，P 暂停，M 静音。')+' 刹车转向积攒漂移，过半后松开刹车即可加速。</p><div class="skill-guide">'+[...SKILLS,car].map((k,i)=>'<div class="skill-row" style="--color:'+(k.tone||car.colors[4])+'">'+icon(k.id||'s'+s.model)+'<div><b>'+(k.skill||k.name)+'</b><kbd>'+(k.key||'F')+' / '+(i+1)+'</kbd>　'+k.cd+' 秒<p>'+(k.desc||k.description)+'</p></div></div>').join('')+'</div><p><strong>劲敌「夜隼」</strong>　紫黑赛车会追击并发射裂空脉冲。紫色瞄准带变红后，换道、跳跃，或开护盾格挡。用脉冲冲击可以打断蓄力。</p><p>耐久共 3 格。裂空脉冲扣 2 格，撞上机械障碍扣 1 格。耐久耗尽后，底盘保持滑行，1.35 秒后满耐久复活，附带护盾与加速。</p><p><strong>连环破坏</strong>　撞碎蓝玻璃加速，爆破红桶击飞车群，弹飞的轮胎能追击对手。击碎金色补给箱修复 1 格并缩短冷却。跳起或用技能击落悬浮靶机，大招冷却缩短 2 秒。</p><p>金色能量可缩短冷却。蓝色箭头加速，橙色跳台自动起跳。遇到局部断桥，尽早转向或开启磁力护航。</p>'+action('close','知道了','primary')
+     data.innerHTML='<p class="help-keys">左右滑动选车，打开车盒，点选零件查看细节。一键组装后可拖动查看赛车，选好大奖赛再出发。已组装的车型下次可直接使用。<br><strong>自动前进，率先冲线获胜。</strong><br>'+(this.touch?'用左摇杆转向，上推加速，下拉刹车。右手按住漂移，双箭头跳跃，回转键复位。':'A / D 或左右方向键转向，W 加速，S 刹车，X 或 J 漂移。空格跳跃，R 复位，C 换镜头，P 暂停，M 静音。')+'<br><strong>漂移喷射</strong>　留意弯道预告，向弯内转向时按住漂移键，或同时转向和刹车。轮圈依次变为蓝、紫、金色，松开漂移键立即喷射。保持弧线才能蓄到金色，撞墙会丢失蓄能。</p><div class="skill-guide">'+[...SKILLS,car].map((k,i)=>'<div class="skill-row" style="--color:'+(k.tone||car.colors[4])+'">'+icon(k.id||'s'+s.model)+'<div><b>'+(k.skill||k.name)+'</b><kbd>'+(k.key||'F')+' / '+(i+1)+'</kbd>　'+k.cd+' 秒<p>'+(k.desc||k.description)+'</p></div></div>').join('')+'</div><p><strong>劲敌「夜隼」</strong>　紫黑赛车会追击并发射裂空脉冲。紫色瞄准带变红后，换道、跳跃，或开护盾格挡。用脉冲冲击可以打断蓄力。</p><p>耐久共 3 格。裂空脉冲扣 2 格，撞上机械障碍扣 1 格。耐久耗尽后，底盘保持滑行，1.35 秒后满耐久复活，附带护盾与加速。</p><p><strong>击杀与死亡</strong>　只在对手的车被你击毁时计分。4 秒内接力击毁可触发连杀。自己耐久耗尽算一次死亡，连杀中断。掉下断桥和手动复位不计死亡。</p><p><strong>连环破坏</strong>　撞碎蓝玻璃加速，爆破红桶击飞车群，弹飞的轮胎能追击对手。击碎金色补给箱修复 1 格并缩短冷却。跳起或用技能击落悬浮靶机，大招冷却缩短 2 秒。</p><p>金色能量可缩短冷却。蓝色箭头加速，橙色跳台自动起跳。遇到局部断桥，尽早转向或开启磁力护航。</p>'+action('close','知道了','primary')
    }
    if(kind==='record'){
-      data.innerHTML='<table class="record-table"><thead><tr><th>赛道</th><th>赛车</th><th>最快时间</th><th>名次</th></tr></thead><tbody>'+ROUTES.map((route,i)=>{
+      data.innerHTML='<table class="record-table"><thead><tr><th>赛道</th><th>赛车</th><th>最快时间</th><th>名次</th></tr></thead><tbody>'+ROUTE_ORDER.map(i=>{
+        const route=ROUTES[i]
          const a=s.records[i]
          return '<tr><td>'+route.title+'</td><td>'+(a?CARS[a.car].name:'—')+'</td><td>'+(a?timer(a.time):'—')+'</td><td>'+(a?a.rank:'—')+'</td></tr>'
       }).join('')+'</tbody></table><p>每条赛道的最快完赛成绩保存在此浏览器。</p>'+action('close','返回车库','primary')
@@ -467,7 +493,7 @@ export class Adventure{
      const duelWin=g.p.rank<g.rival.rank
      data.innerHTML='<div class="summary"><div><b>'+g.p.rank+'</b><small> / 24</small><strong>'+car.name+'</strong></div><img alt="" src="'+modelPic(s.model)+'"></div>'+
        '<div class="item"><b>'+ROUTES[s.course].title+'　'+courseLength(s.course)+'</b><b style="color:var(--acid)">'+(this.record?'新纪录':'最快 '+timer(s.records[s.course].time))+'</b></div>'+
-       '<div class="results">'+[['完赛时间',timer(g.p.finish)],['最高时速',Math.round(stats.speed*3.6)+' KM/H'],['收集能量',stats.cells],['专属技次数',stats.casts[3]],['大招命中',stats.special],['漂移加速',stats.drifts],['击毁赛车',stats.wrecks],['摧毁障碍',stats.broken],['碎片追击',stats.ricochets],['最高连破',stats.bestChain],['击破夜隼',stats.aceKills],['复活次数',stats.revives]].map(([k,v])=>'<div><small>'+k+'</small><b>'+v+'</b></div>').join('')+'</div>'+
+       '<div class="results">'+[['完赛时间',timer(g.p.finish)],['最高时速',Math.round(stats.speed*3.6)+' KM/H'],['收集能量',stats.cells],['专属技次数',stats.casts[3]],['大招命中',stats.special],['漂移加速',stats.drifts],['击杀 / 死亡',stats.wrecks+' / '+stats.deaths],['最高连杀',stats.bestMulti],['单命最高击杀',stats.bestStreak],['金焰喷射',stats.goldDrifts],['摧毁障碍',stats.broken],['碎片追击',stats.ricochets],['最高连破',stats.bestChain],['击破夜隼',stats.aceKills],['复活次数',stats.revives]].map(([k,v])=>'<div><small>'+k+'</small><b>'+v+'</b></div>').join('')+'</div>'+
        '<div class="outcome"><b>'+(duelWin?'领先夜隼':'落后夜隼')+'</b><span>反制 '+stats.counters+'　闪避 '+stats.dodges+'　格挡 '+stats.parries+'</span></div>'+
        '<div class="pair">'+action('home','返回车库')+action('go','再来一场','primary')+'</div>'
    }
@@ -476,6 +502,8 @@ export class Adventure{
    focus?.focus({preventScroll:true})
  }
  hidePanel(){
+   if(this.modal==='voices')this.dubbing.close()
+   if(this.settings.sound&&this.settings.voice)this.audio.voices?.resume()
    this.modal='';el('modal').hidden=true
    el('home').inert=false;el('race').inert=false
    this.last=0;this.needs=true
@@ -483,6 +511,7 @@ export class Adventure{
    else this.root.focus({preventScroll:true})
  }
  back(){
+   if(this.modal==='voices'){this.openPanel('settings');return}
    if(this.modal==='results'){this.home();return}
    if(this.modal!=='pause'&&this.state!=='home'&&this.g){this.openPanel('pause');return}
    this.hidePanel()
@@ -500,7 +529,9 @@ export class Adventure{
  }
  dispatch(){
     const g=this.g
+    let confirmed
     for(const e of g.events){
+       if(e.kind==='wreck')confirmed=e
        this.world.event(e);this.hud.event(g,e)
        if(e.kind==='wreck'&&g.time-this.lastWreck>.32){
            this.lastWreck=g.time
@@ -509,6 +540,7 @@ export class Adventure{
        if(e.kind==='prop'&&e.byPlayer)this.audio.cue(e.object,g)
        else if(!e.id&&e.byPlayer!==false||e.kind==='volley')this.audio.cue(e.kind,g)
     }
+    if(confirmed)this.audio.knockout(confirmed)
     g.events.length=0
  }
  tick(dt){
@@ -551,7 +583,7 @@ export class Adventure{
     }else{
        this.director.hide()
        this.world.draw(g,this.w,this.h,dt,{start:this.grid,finish:this.finishTime,eco:this.eco})
-       this.hud.update(g,this.state,this.grid,this.finishTime)
+       this.hud.update(g,this.state,this.grid,this.finishTime,dt)
        const r=g.rival
        if(!r.wreck&&!r.finish&&!r.fall&&r.s>g.p.s-2.34&&r.s<g.p.s+95){
           const pos=new T.Vector3().copy(g.road.point(r.s,r.x,r.h+1.91)).project(this.world.camera)

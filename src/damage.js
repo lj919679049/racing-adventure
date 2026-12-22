@@ -35,7 +35,7 @@ export class Damage{
     if(!c.id||c.wreck||c.finish||c.fall||c.invul>.01)return false
     const g=this.g,f=this.rand,cols=CARS[c.type].colors
     const dir=Math.sign(c.x-g.p.x)||(c.id%2?1:-1)
-    g.emit('wreck',c,{style,model:c.type,side:dir,elite:!!c.elite,car:c.name,cast:g.special?.at})
+    g.emit('wreck',c,{style,model:c.type,side:dir,elite:!!c.elite,car:c.name,cast:g.special?.at,...g.scoreKill(c)})
     const place=detachAt(c)
     const detach=(kind,color,x,h,z,r,side=0)=>{
        const q=this.piece(c,kind,color,x,h,-z,r,1,style,c.type,side)
@@ -58,9 +58,7 @@ export class Damage{
           dx:hull.dx+side*3,dy:hull.dy+side*4.27,dz:side*11.32,life:hull.life-.16})
     }
     for(let i=0;i<5;i++)detach('shard',cols[i%4],f()-.5,.67,f()*3-1.5,.122+f()*.214)
-    g.stats.wrecks++
     if(g.special&&style>=0)g.special.wrecks++
-    if(c.elite)g.stats.aceKills++
     g.combo()
     Object.assign(c,{wreck:c.elite?1.56:2.04,knock:0,tumble:0,v:0,vx:0,vy:0,web:0,shock:0,ember:0,spin:0,loft:0,roll:0,shield:0})
     return true

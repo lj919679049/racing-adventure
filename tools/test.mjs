@@ -3,6 +3,9 @@ import {advanceScene,SPAN,HOLD,RATE} from '../src/impact.js'
 import {HP,REBUILD,LOCK,pursuit} from '../src/duel.js'
 import {Conditions} from '../src/conditions.js'
 import {blades,wingmen} from '../src/maneuvers.js'
+import {CAR_ORDER,ROUTE_ORDER,carNumber} from '../src/data.js'
+import {contact} from '../src/mounts.js'
+import {titleFor} from '../src/knockout.js'
 import {GrandPrix} from '../src/race.js'
 import {Circuit} from '../src/track.js'
 import {axles,radius,track,PANEL_X,GROUND_Y,ROLL_Y} from '../src/mounts.js'
@@ -44,6 +47,116 @@ test('Eight unique car/skill pairs, 24 racers, 5 courses',()=>{
  assert.equal(circuits[4].dusk(0),0)
  assert.equal(circuits[4].dusk(7999),1)
  assert(circuits[4].dusk(5142)>.24&&circuits[4].dusk(5142)<.99)
+})
+test('Shelf order is independent of permanent car and course IDs',()=>{
+ assert.deepEqual(CAR_ORDER.map(i=>CARS[i].name),['旋风冲锋','神剑号','铁狼号','飓风音速','新三角箭','疾速眼镜蛇','蜘蛛王','巨无霸'])
+ assert.deepEqual(ROUTE_ORDER.map(i=>ROUTES[i].title),['全境大奖赛','日落港城','蔚蓝海湾','赤岩峡谷','霓虹夜城'])
+ assert.equal(carNumber(6),'02');assert.equal(carNumber(7),'03')
+ assert.deepEqual(ROUTE_ORDER.slice().sort(),[0,1,2,3,4])
+})
+test('All 105 marked corners use the physical heading, avoiding jump landings',()=>{
+ for(const tr of circuits){
+   assert.equal(tr.corners.length,21)
+   assert(tr.corners.some(c=>c.link))
+   assert(tr.corners.some(c=>c.degrees>=119))
+   const apex=tr.path.filter(f=>Math.abs(f.bend)>.01).length
+   assert(apex>840&&apex<1200)
+   for(const c of tr.corners){
+      const angle=(tr.frame(c.end).angle-tr.frame(c.start).angle)*180/Math.PI
+      assert(Math.abs(angle-c.degrees*c.dir)<.61)
+      assert.equal(tr.turnAt(c.start-20),c)
+      assert(!tr.seams.some(h=>h.a<c.end+16&&h.b>c.start-16))
+      for(let s=c.start;s<c.end;s+=4){
+         const f=tr.frame(s)
+         assert(Math.abs(f.bend)<.025)
+         assert(Math.cos(f.angle)>.28)
+      }
+   }
+ }
+})
+test('No input runs wide. Steering and slip hold a tighter line in a real bend',()=>{
+ const tr=new Circuit(4),bend=tr.corners[0]
+ tr.near=()=>[]
+ const trial=(turn,weather=1)=>{
+   const g=new GrandPrix({model:6,circuit:tr,weather})
+   const p=g.p
+   g.cars=[p];g.rival.finish=1
+   Object.assign(p,{s:bend.start-12,v:g.spec.speed,x:0})
+   let yaw=0
+   while(p.s<bend.end+30&&g.time<5){
+     const steer=turn&&p.s>bend.start+11&&p.s<bend.end-22
+     g.advance(STEP,{turn:steer?turn:0,drift:!!steer,gas:true})
+     yaw=Math.max(yaw,Math.abs(p.yaw))
+   }
+   return {p,stats:g.stats,t:g.time,yaw,events:g.events}
+ }
+ const inertia=trial(0)
+ assert(inertia.p.x>9);assert(inertia.stats.rails)
+ for(const w of [1,2,3]){
+    const line=trial(-1,w)
+    assert.equal(line.stats.rails,0);assert(line.p.x<5)
+    assert.equal(line.stats.drifts,1);assert.equal(line.stats.goldDrifts,1)
+    assert(line.yaw>.95&&line.yaw<1.3)
+    assert.deepEqual(line.events.filter(e=>e.kind==='charge').map(e=>e.tier),[1,2,3])
+    assert(line.t<inertia.t&&line.p.v>85)
+ }
+ const outside=trial(1)
+ assert.equal(outside.stats.goldDrifts,0);assert(outside.stats.rails>0)
+})
+test('Linked powerslides charge and release independently at 30, 60 and 120 Hz',()=>{
+ const play=hz=>{
+    const g=start(6,4,{weather:1,seed:29})
+    g.advance(3.6,{gas:true})
+    for(const [frames,turn] of [[83,0],[95,-1],[84,0],[122,1],[45,0]]){
+       let left=frames/60
+       while(left>1e-8){
+          const dt=Math.min(left,1/hz)
+          g.advance(dt,{turn,drift:!!turn,gas:true})
+          left-=dt
+       }
+    }
+    assert.equal(g.stats.rails,0)
+    assert.equal(g.stats.goldDrifts,2)
+    assert.deepEqual(g.events.filter(e=>e.kind==='drift').map(e=>e.tier),[3,3])
+    assert(g.p.turbo>0)
+    return freeze(g)
+ }
+ assert.equal(play(30),play(60));assert.equal(play(120),play(60))
+ const g=solo(),p=g.p
+ g.advance(.54,{turn:1,drift:true})
+ assert(p.skid&&p.drift>=.28&&p.drift<.6)
+ const a=contact(p,1),b=contact(p,-1)
+ assert(Math.abs(Math.hypot(a.s-b.s,a.x-b.x)-2*track[p.type])<.00001)
+ assert(Math.abs(a.s-b.s)>.9)
+ g.rescue()
+ assert(!p.drift&&!p.skid&&!p.sliding&&!p.turbo)
+ g.advance(.1);assert.equal(g.stats.drifts,0)
+})
+test('Confirmed car kills, timed multikills and core deaths have separate counters',()=>{
+ const g=solo()
+ g.damage.break(g.road.objects.find(o=>o.type==='block'))
+ assert.equal(g.stats.broken,1);assert.equal(g.stats.wrecks,0)
+ const names=[]
+ for(const c of g.cars.slice(1,7)){
+    assert(g.damage.wreck(c,0));assert(!g.damage.wreck(c,0))
+    const e=g.events.filter(e=>e.kind==='wreck').at(-1)
+    names.push(titleFor(e)[0]);assert.equal(e.total,names.length)
+ }
+ assert.deepEqual(names,['首杀','双杀','三杀','四杀','五杀','6 连杀'])
+ assert.equal(g.stats.bestStreak,6);assert.equal(g.stats.bestMulti,6)
+ g.time+=4.01
+ assert(g.damage.wreck(g.cars[9],6))
+ assert.equal(g.multi,1);assert.equal(g.streak,7)
+ assert.equal(g.stats.wrecks,7);assert.equal(g.stats.deaths,0)
+ assert(g.duel.harm(3,'rival'));assert(!g.duel.harm(3,'rival'))
+ assert.equal(g.stats.deaths,1);assert.equal(g.stats.revives,0)
+ assert.equal(g.multi,0);assert.equal(g.streak,0);assert.equal(g.stats.bestStreak,7)
+ for(let n=0;n<Math.ceil(REBUILD/STEP);n++)g.duel.assemble()
+ assert.equal(g.stats.deaths,1);assert.equal(g.stats.revives,1)
+ g.rescue();assert.equal(g.stats.deaths,1)
+ assert(g.damage.wreck(g.cars[10],7));assert.equal(g.multi,1)
+ const fresh=solo()
+ assert.equal(fresh.stats.deaths+fresh.stats.wrecks+fresh.stats.bestStreak,0)
 })
 test('Fixed-step results identical at 20, 60, 90 and 144 Hz',()=>{
  const run=hz=>{

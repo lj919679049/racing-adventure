@@ -10,7 +10,7 @@ const {pathToFileURL}=require('node:url')
 const folder=path.resolve(process.env.OUT||fs.mkdtempSync(path.join(require('node:os').tmpdir(),'mini4wd-film-')))
 console.log('Output',folder)
 const prep=0,rate=60
-const n=98*60-1
+const n=101*60-1
 const duration=(prep+n+1)/rate
 const sampling=44100
 const totalSamples=Math.ceil(sampling*duration)
@@ -130,8 +130,8 @@ async function film(){
   }
   await page.waitForFunction(()=>!!window.viewer.shop.lid,null,{polling:20})
   await step(0)
-  // The workshop contact sheet is separate from the race highlights.
-  if(!clip){
+  chapter('车库选车 · 一键组装')
+  {
     await take(68,{54:'garage'})
     await select(6);await take(52,{39:'diospada-box'})
     await select(7);await take(71,{52:'bergkaiser-box'})
@@ -194,7 +194,27 @@ async function film(){
     console.log('shot',key,JSON.stringify(shot))
     if(!shot.casts||!shot.hits)throw Error('Missed cast '+key)
   }
-  chapter('日落港城 · 冲锋龙卷风')
+  const nightSlide=async(id,seed,start,dir,begin,end,count,marks)=>{
+    await boot(id,3,1,seed,start)
+    const before=await page.evaluate(()=>viewer.g.stats.rails)
+    for(let j=0;j<count;j++){
+       const keys=j===begin?[[dir,1],['KeyJ',1]]:j===end?[[dir,0],['KeyJ',0]]:[]
+       await capture(marks[j]||'',keys)
+    }
+    if(!await page.evaluate(n=>viewer.g.stats.goldDrifts===1&&viewer.g.stats.rails===n,before))throw Error('Missed drift in night race')
+  }
+  chapter('铁狼号 · 霓虹夜城内线过弯')
+  await nightSlide(7,36,929,'KeyD',30,102,149,{20:'neon-entry',61:'neon-blue',77:'neon-purple',92:'neon-gold',123:'neon-jet'})
+  chapter('日落港城 · 左右连弯与金焰喷射')
+  await boot(6,4,1,29,3.6)
+  const keys=new Map([[83,[['KeyA',1],['KeyX',1]]],[178,[['KeyX',0],['KeyA',0]]],
+     [262,[['KeyD',1],['KeyX',1]]],[384,[['KeyX',0],['KeyD',0]]]])
+  const turns={18:'approach',80:'entry',100:'drift-in',115:'drift-blue',130:'drift-purple',137:'drift-violet',
+     146:'drift-gold',155:'drift-left',168:'drift-alert',192:'drift-jet',222:'drift-exit',273:'link',
+     314:'drift-right',335:'drift-right-blue',358:'drift-right-purple',376:'drift-right-gold',401:'drift-right-jet'}
+  for(let j=0;j<429;j++)await capture(turns[j]||'',keys.get(j)||[])
+  if(!await page.evaluate(()=>viewer.g.stats.goldDrifts===2&&!viewer.g.stats.rails))throw Error('Missed linked drift boost')
+  chapter('日落港城 · 冲锋龙卷风与连杀')
   await boot(0,4,1,150,0,true,true)
   for(let j=0;j<180;j++){
     const result=await capture(j===11?'start':'')
@@ -207,7 +227,7 @@ async function film(){
   await take(47,{27:'death-dance-intro'})
   await burst('death-dance',381)
   chapter('夜隼来袭 · 车身重组与复活')
-  await boot(7,4,1,149,5.5)
+  await boot(7,4,1,9,5.5)
   await take(351,{5:'port',83:'find',123:'lock',146:'volley',158:'attack',169:'wound',184:'dismantle',201:'rebuild',221:'return',237:'rejoin',258:'revive',294:'shield',337:'recovery'})
   if(!await page.evaluate(()=>viewer.g.stats.revives===1&&!viewer.g.p.rebuild))throw Error('Missed rebuild')
   chapter('打断蓄力 · 脉冲反制')
@@ -218,11 +238,13 @@ async function film(){
   if(!await page.evaluate(()=>viewer.g.stats.counters))throw Error('Missed counter')
   // Take out a passing supply drone with an ordinary jump on the bridge.
   chapter('跨海公路 · 跳跃击落靶机')
-  await boot(0,4,1,149,808)
-  await take(99,{9:'bridge',63:'drone',93:'approach'})
+  await boot(4,4,1,149,808)
+  await take(72,{9:'bridge',43:'drone',67:'take-aim'})
   await capture('hop',[['Space',2]])
   await take(72,{10:'air',16:'crush',24:'rotor',36:'gain',58:'landing'})
   if(!await page.evaluate(()=>viewer.g.stats.drones===1))throw Error('Missed the drone')
+  chapter('神剑号 · 长弯三段蓄能')
+  await nightSlide(6,1,1197,'KeyA',36,157,207,{20:'night-entry',67:'night-blue',83:'night-purple',96:'night-slide',117:'night-arc',147:'night-gold',178:'night-jet'})
   // Alternate the player's slow-motion preference between race clips.
   for(const [id,course,weather,start,count,key,replay] of [
      [1,2,1,.75,331,'sonic',false],
@@ -268,7 +290,7 @@ async function film(){
       '-f','s16le','-ar','44100','-ac','2','-i',folder+'/mix.pcm',
       '-f','ffmetadata','-i',folder+'/chapters.txt','-map','0:v:0','-map','1:a:0','-map_chapters','2',
       '-c:v','copy','-c:a','aac','-b:a','192k','-movflags','+faststart',
-      '-metadata','title=赛车大冒险 · 劲敌对决与击毁慢放实机演示',folder+'/gameplay.mp4'],{stdio:'inherit'})
+      '-metadata','title=赛车大冒险 · 弯道漂移与连杀实机演示',folder+'/gameplay.mp4'],{stdio:'inherit'})
     const [mux]=await once(audio,'close')
     if(mux!==0)throw Error('audio mix exit '+mux)
   }

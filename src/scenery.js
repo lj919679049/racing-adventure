@@ -76,14 +76,58 @@ function roadBoard(direction){
    }
  })
 }
-function citysign(){
- return texture(384,768,(g,w,h)=>{
-   g.fillStyle='#202253';g.fillRect(0,0,w,h)
-   g.strokeStyle='#ff37b2';g.lineWidth=14;g.strokeRect(8,8,w-16,h-16)
-   g.shadowColor='#fc1e96';g.shadowBlur=12
-   g.fillStyle='#ffcae1'
-   g.textAlign='center';g.font='900 218px Race, sans-serif'
-   for(let i=0;i<3;i++)g.fillText('极速街'[i],187,232+i*235)
+function guidance(){
+ return texture(160,128,(g,w,h)=>{
+   g.beginPath();g.moveTo(8,76);g.lineTo(80,16);g.lineTo(152,76);g.lineTo(152,112)
+   g.lineTo(80,62);g.lineTo(8,112);g.closePath()
+   g.shadowBlur=12;g.shadowColor='#0effec';g.fillStyle='#0decd3';g.fill()
+   g.lineWidth=4;g.strokeStyle='#bdfff8';g.stroke()
+ })
+}
+// Small street-level signs are spaced along the actual route, independently
+// from the skyline. The lime / black chevrons stay reserved for the road.
+const marquees=[
+ ['极速街','NIGHT RUN','#fe268e','#fff3e4'],
+ ['星港','STAR PORT','#02dfec','#c7fffc'],
+ ['北环','NORTH LOOP','#b963ff','#f1f1ff'],
+ ['夜航','FM 88.4','#ff6970','#ffebaf']
+]
+function citysign(n){
+ const [line,sub,neon,face]=marquees[n]
+ return texture(256,512,(g,w,h)=>{
+   const bg=g.createLinearGradient(0,0,w,h)
+   bg.addColorStop(0,'#090d24');bg.addColorStop(.52,'#1f2055');bg.addColorStop(1,'#0a1432')
+   g.fillStyle=bg;g.fillRect(0,0,w,h)
+   g.strokeStyle=g.shadowColor=neon;g.lineWidth=6;g.shadowBlur=11
+   g.strokeRect(8,8,w-16,h-16)
+   g.lineWidth=2;g.strokeRect(15,15,w-30,h-30)
+   g.textAlign='center';g.textBaseline='middle'
+   g.save();g.translate(128,88)
+   g.lineWidth=8;g.lineCap='round'
+   const ring=(x,y,rx,ry,a=0)=>{g.beginPath();g.ellipse(x,y,rx,ry,a,0,TAU);g.stroke()}
+   if(n===1){
+      ring(0,0,42,42)
+      g.strokeStyle=face;ring(0,0,87,18,-.43)
+      g.fillStyle=face;g.fillRect(43,-50,13,13);g.fillRect(-66,-33,8,8)
+   }else if(n===2){
+      ring(-28,0,57,32,-.68)
+      g.strokeStyle=face;ring(28,0,57,32,-.68)
+   }else if(n===3){
+      for(let i=-7;i<=7;i++){
+         const v=6+Math.pow(Math.cos(i*.8),2)*(45-Math.abs(i)*3)
+         g.strokeStyle=i%3===0?face:neon
+         g.beginPath();g.moveTo(i*12,-v);g.lineTo(i*12,v);g.stroke()
+      }
+   }
+   g.restore()
+   g.font='900 '+(n?125:116)+'px Race, sans-serif'
+   g.fillStyle=face;g.shadowBlur=13
+   for(let i=0;i<line.length;i++)g.fillText(line[i],128,(n?221:102)+i*132)
+   g.fillStyle=neon;g.fillRect(18,h-78,w-36,55)
+   g.shadowBlur=0;g.fillStyle='#081332';g.font='900 29px sans-serif'
+   g.fillText(sub,128,h-49,208)
+   g.fillStyle='#0b11201c'
+   for(let y=0;y<h;y+=5)g.fillRect(0,y,w,1)
  })
 }
 function truss(b,dir){
@@ -126,14 +170,17 @@ export class Scenery{
    p.add('snowbank','rock',raw,236,true)
    const image=map=>shaded(new T.MeshBasicMaterial({map,side:T.DoubleSide}))
    p.add('building','box',image(windows()),135,true)
-   p.add('ad','plane',image(citysign()),30)
+   marquees.forEach((_,i)=>p.add('ad'+i,'plane',image(citysign(i)),12))
    p.add('left','plane',image(roadBoard(-1)),70)
    p.add('right','plane',image(roadBoard(1)),70)
+   const arrow=new T.MeshBasicMaterial({map:guidance(),transparent:true,opacity:.73,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-1})
+   p.add('line','plane',arrow,42,true)
    this.tmp=new T.Object3D()
    this.a=new T.Vector3();this.b=new T.Vector3();this.up=new T.Vector3(0,1,0)
  }
  setTrack(tr){
    this.track=tr
+   this.tint=new T.Color()
    this.list=[]
    const f=rng(4778)
    const add=(s,kind,x=0,h=0,w=1,dir=1,rot=0,extra={})=>{
@@ -152,7 +199,7 @@ export class Scenery{
    for(let s=-52;s<tr.length+156;s+=8){
      const a=tr.frame(s),tunnel=tr.tunnel(s),w=tr.world(s),u=s%LENGTH
      const bridge=w===0&&u>351&&u<952
-     add(s,'hardware',0,0,1,1,0,{tunnel,bridge,lamp:(s+52)%32===0,sign:Math.abs(a.bend)>.0042&&(s+52)%16===0})
+     add(s,'hardware',0,0,1,1,0,{tunnel,bridge,lamp:(s+52)%32===0,sign:Math.abs(a.bend)>.0082&&(s+52)%16===0})
      if(tunnel||s>tr.length+90)continue
      for(const dir of [-1,1]){
        const side=a.w+2.2+f()*4
@@ -178,6 +225,15 @@ export class Scenery{
          if(f()<.16&&clear(s,dir*24,6))add(s,'close',dir*24,19+f()*38,8,dir)
        }
      }
+   }
+   for(const c of tr.corners){
+      for(let s=c.start-46;s<c.end+7;s+=8){
+         const progress=clamp((s-c.start+47)/(c.end-c.start+61))
+         const x=c.dir*(8.9*Math.sin(Math.PI*progress)**2-2.51)
+         if(tr.hole(s,x)||tr.near(s).some(o=>Math.abs(o.s-s)<(o.len||3)*.57+1.81&&Math.abs(o.x-x)<(o.width||1)*.5+1.68))continue
+         const dx=8.9*c.dir*Math.PI*Math.sin(2*Math.PI*progress)/(c.end-c.start+61)
+         add(s,'line',x,.058,1,c.dir,-Math.atan(dx))
+      }
    }
    tr.map.forEach((id,i)=>{
      const base=i*LENGTH
@@ -211,7 +267,27 @@ export class Scenery{
      if(o.kind==='close'&&room<10.1)o.w=0
      if(o.kind==='palm')o.crown=Math.min(o.w,(room-.52)/9.42)
    }
-   this.list=this.list.filter(o=>o.w>.16).sort((a,b)=>a.s-b.s)
+   this.list=this.list.filter(o=>o.w>.16&&(!o.end||this.clearCable(o))).sort((a,b)=>a.s-b.s)
+   const last={1:-99,'-1':-99}
+   let next=0,previous=-99
+   for(const o of this.list){
+      if(o.kind!=='close'||o.s-last[o.dir]<49||o.s-previous<19)continue
+      o.ad=next++%marquees.length
+      last[o.dir]=previous=o.s
+   }
+ }
+ // On a banked bend the chord from the pylon to an outside anchor can
+ // cross the road at head height. Keep only stays clearing the whole deck.
+ clearCable(o){
+   const tr=this.track,a=tr.point(o.s,o.x,o.h),b=o.end
+   for(let j=0;j<=32;j++){
+      const t=j/32,x=a.x+(b.x-a.x)*t,y=a.y+(b.y-a.y)*t,z=a.z+(b.z-a.z)*t
+      for(let u=o.s-104;u<=o.s+104;u+=3){
+         const f=tr.at(u),r=f.w+1.34
+         if(y<f.y+13.7&&(x-f.x)**2+(z-f.z)**2<r*r)return false
+      }
+   }
+   return true
  }
  clearance(o){
    const tr=this.track
@@ -296,6 +372,13 @@ export class Scenery{
         continue
       }
       if(world===3&&renderMarina(this,o,t,d,eco,weather,dusk))continue
+      if(kind==='line'){
+         if(d<2||d>97)continue
+         p.at(f,x,h)
+         const v=clamp(1-Math.abs(d-25)/79,.04,1)
+         p.put('line',this.tint.setRGB(v,v,v),0,0,0,1.96,2.68,1,-PI2,rot)
+         continue
+      }
       if(kind==='cable'){
          const shoe=tr.point(o.s,x,h)
          this.beam(o.end,shoe,.174,0xffb993)
@@ -356,7 +439,10 @@ export class Scenery{
          p.put('light',c,-dir*w*.54,h*.5-9,0,.22,h+18,.37)
          p.put('light',red,dir*w*.24,h+5.3,0,.26,.43,.26)
          p.put('pillar',shale,dir*w*.24,h+2.53,0,.16,5,.16)
-         if(a)p.put('ad',undefined,-dir*w*.69,10.82,1,6.8,14.4,1,0,-dir*1.07)
+         if(o.ad!=null){
+            const size=[5.62,6.1,4.8,5.48][o.ad]
+            p.put('ad'+o.ad,undefined,-dir*w*.69,9.4+(o.ad%3)*2.51,1,size,size*2,1,0,-dir*1.07)
+         }
       }else{
          p[kind](p.transform(0,h+(kind==='balloon'?Math.sin(t*.72+o.s)*2:0),0,w,w,w,0,rot))
       }

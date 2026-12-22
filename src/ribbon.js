@@ -216,6 +216,12 @@ export class Ribbon{
      for(const dir of [-1,1]){
         const x=dir*a.w,y=dir*b.w
         wall.quad(a.p(x,-.61),b.p(y,-.61),a.p(x,1.35),b.p(y,1.35),a.s/10,b.s/10,0,1)
+        if(!hole&&Math.abs(a.f.bend)>.0068){
+           const inner=dir===Math.sign(a.f.bend)
+           const k=(inner?1.31:.87)*dir,tint=Math.floor(a.s/4)%2?0xe52b30:0xf3f5fa
+           line(trim,a,b,x,.056,x-k,.04,y,.056,y-k,.04,tint)
+           line(trim,a,b,x-k,.041,x-k-.11*dir,.041,y-k,.041,y-k-.11*dir,.041,0xe9f9ff)
+        }
         const w=.52*dir
         line(trim,a,b,x,1.35,x+w,1.35,y,1.35,y+w,1.35,material===2?0x808dff:0xf0fcff)
         line(trim,a,b,x,1.365,x+w*.39,1.365,y,1.365,y+w*.39,1.365,material===2?(dir>0?0x58fcff:0xff469e):accents[material])

@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {spear} from './maneuvers.js'
-import {CARS,BADGES,TAU,pad,lerp,clamp} from './data.js'
+import {CARS,BADGES,TAU,carNumber,lerp,clamp} from './data.js'
 import {radius,track,axles,PANEL_X,WING_H,WING_Z,SHELL_H} from './mounts.js'
 import {Parts,span,slab,meshes,texture,radial,PI2} from './mesh.js'
 
@@ -457,7 +457,7 @@ function numberBadge(i){
    c.save();c.translate(128,85);c.transform(1,0,-.186,1,0,0)
    c.fillStyle=i===1?'#fff8dc':'#111623'
    c.textAlign='center';c.textBaseline='middle'
-   c.font='1000 140px Arial, sans-serif';c.fillText(pad(i+1),0,1,171);c.restore()
+   c.font='1000 140px Arial, sans-serif';c.fillText(carNumber(i),0,1,171);c.restore()
  })
  const m=new T.MeshBasicMaterial({map,transparent:true,alphaTest:.22,depthWrite:false})
  labels.set(key,m);return m
@@ -619,7 +619,7 @@ function livery(i,pieces){
      c.fillStyle=col[3];c.fillRect(36,4,472,7);c.fillRect(1,117,475,7)
      c.fillStyle='#fff';c.textBaseline='middle';c.font='italic 1000 76px Arial, sans-serif'
      c.fillText(BADGES[i],45,68,338)
-     c.fillStyle=col[3];c.font='italic 1000 63px Arial, sans-serif';c.fillText(pad(i+1),396,68,73)
+     c.fillStyle=col[3];c.font='italic 1000 63px Arial, sans-serif';c.fillText(carNumber(i),396,68,73)
    })
    labels.set(key,new T.MeshBasicMaterial({map,transparent:true,alphaTest:.3,depthWrite:false,side:T.DoubleSide,toneMapped:false}))
  }

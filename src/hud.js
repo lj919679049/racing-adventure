@@ -1,4 +1,6 @@
 import {CARS,SKILLS,ROUTES,WORLDS,SECTOR,TAU,clamp,pad,timer,ease,rng} from './data.js'
+import {Knockout} from './knockout.js'
+import {Navigator} from './navigator.js'
 import {LOCK,REBUILD,HP,RIVAL,SIGNATURE} from './duel.js'
 import {SKY_IDS,CLIMATES} from './conditions.js'
 import {icon} from './icons.js'
@@ -14,10 +16,13 @@ export class Dashboard{
    const f=rng(8127)
    this.lines=Array.from({length:106},(_,i)=>[f()*TAU,f(),f()*.41+.41,.62+f()*.59,f()])
    this.confetti=Array.from({length:340},()=>[f(),f(),f(),f(),f()])
+   this.nav=new Navigator()
+   this.ko=new Knockout(el('knockout'))
    this.segments=Array.from(el('armor').querySelectorAll('i'))
    this.reset()
  }
  reset(){
+   this.nav.reset();this.ko.reset()
    this.message='';this.until=0;this.priority=0;this.tint='';this.flash=0
    this.weather=-1;this.takedowns=0;this.lastImpact=-5;this.objectHits=0
    el('impactCount').hidden=true
@@ -50,6 +55,7 @@ export class Dashboard{
        if(e.kind==='wreck')this.takedowns++
        else this.objectHits++
     }
+    this.ko.hit(e)
     if(e.id||e.byPlayer===false)return
     const t=g.time
     if(e.kind==='special'){this.flash=t+.34;this.tint=g.spec.colors[4]}
@@ -64,7 +70,6 @@ export class Dashboard{
        const title=g.road.title(e.index)
        this.say(g,pad(e.index+1)+'   '+title,1.62,2)
     }else if(e.kind==='pulse')this.say(g,'脉冲冲击'+(e.count?'  × '+e.count:''),1,1)
-    else if(e.kind==='drift')this.say(g,'漂移加速',.83)
     else if(e.kind==='slip')this.say(g,'磁力护航',.87)
     else if(e.kind==='fall')this.say(g,'即将回到赛道',.72,4)
     else if(e.kind==='rescue')this.say(g,'已回到赛道',.82,4)
@@ -108,9 +113,15 @@ export class Dashboard{
     }
     alert.style.setProperty('--fill',String(healing?1-p.rebuild/REBUILD:threat?1-d.lock/LOCK:0))
  }
- update(g,state,countdown,finishTime){
+ update(g,state,countdown,finishTime,dt=0){
    const p=g.p,tr=g.road,t=g.time
    this.battle(g,state)
+   for(const [id,n] of [['kills',g.stats.wrecks],['deaths',g.stats.deaths]]){
+      if(el(id).textContent===String(n))continue
+      txt(id,n)
+      if(n&&!g.reduced)el(id).animate?.([{transform:'scale(1.52)',filter:'brightness(1.75)'},{transform:'none',filter:'none'}],{duration:320})
+   }
+   const banner=this.ko.update(g,dt,state==='run'&&el('alert').hidden&&p.returning<1.65)
    const r=clamp(p.s/tr.length),sector=tr.section(p.s),world=WORLDS[tr.world(p.s)]
    txt('rank',p.rank)
    txt('clock',timer(p.finish||t))
@@ -133,12 +144,13 @@ export class Dashboard{
    el('band').style.strokeDashoffset=String(100-clamp(p.v/111)*100)
    el('band').style.stroke=g.powers[3].active?'var(--accent)':p.pad||g.powers[0].active?'#41ffff':'var(--acid)'
    el('drift').style.transform='scaleX('+p.drift+')'
+   this.nav.update(g,state)
    txt('stage',world.title)
    if(this.weather!==g.weather.type){
       this.weather=g.weather.type
       el('skyTag').innerHTML=icon(SKY_IDS[this.weather])+' '+CLIMATES[this.weather+1]
    }
-   const showDamage=t-this.lastImpact<1.45&&state==='run'
+   const showDamage=t-this.lastImpact<1.45&&state==='run'&&!g.focus
    el('impactCount').hidden=!showDamage
    if(showDamage){
       const badge=el('impactCount')
@@ -174,7 +186,7 @@ export class Dashboard{
       el('castTime').style.transform='scaleX('+main.active/main.duration+')'
       txt('castName',g.spec.skill+(g.special?.hit.size?' ×'+g.special.hit.size:''))
    }
-   const count=state==='grid'?String(Math.max(1,Math.ceil(countdown/.95))):state==='finish'?'FINISH':t<.62?'GO!':''
+   const count=state==='grid'?String(Math.max(1,Math.ceil(countdown/.95))):state==='finish'?'FINISH':t<.62&&!g.focus&&!g.powers[3].active?'GO!':''
    el('count').hidden=!count
    if(count){
       txt('count',count)
@@ -183,7 +195,7 @@ export class Dashboard{
       el('count').style.scale=g.reduced?'1':String(1.04-.17*ease(f))
       el('count').style.fontSize=state==='finish'?'min(18vw,17vh)':''
    }
-   const show=t<this.until&&state==='run'&&t>.62&&el('alert').hidden&&!g.focus
+   const show=!banner&&t<this.until&&state==='run'&&t>.62&&el('alert').hidden&&!g.focus
    el('notice').hidden=!show
    if(show){
       txt('notice',this.message)
@@ -197,6 +209,7 @@ export class Dashboard{
        else if(p.x>seam.left-.65&&p.x<seam.right+.65)forecast=seam.left===-20?'左侧断桥  ·  靠右行驶':seam.right===20?'右侧断桥  ·  靠左行驶':'前方断桥  ·  从两侧通过'
      }
    }
+   el('knockout').classList.toggle('with-warning',!!forecast)
    el('forecast').hidden=!forecast
    if(forecast)txt('forecast',forecast)
    this.wind(g,finishTime)

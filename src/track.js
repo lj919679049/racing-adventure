@@ -1,12 +1,14 @@
 import {clamp,lerp,ease,rng,ROUTES,WORLDS,LAP_GROUPS,LENGTH,SECTOR,TAU} from './data.js'
 
-// Heading in degrees, longitudinal slope in percent, and half-width in metres.
+import {roadBook} from './corners.js'
+
+// Longitudinal slope in percent and half-width in metres, every 125 m.
 // A continuous centre line drives both car movement and the rendered circuit.
 const maps=[
- [[0,0,14],[0,-7,14],[23,-11,13],[51,-3,12],[22,9,12],[-31,3,12],[-45,-11,11.7],[8,-6,12],[38,1,14],[12,9,13],[-29,-2,11.9],[-51,-13,11.6],[-26,-5,12],[25,11,12.6],[48,4,12],[4,-6,12],[0,0,14]],
- [[0,0,14],[-12,-12,13],[-44,-21,12],[-13,-5,11],[34,9,12.5],[58,7,11.6],[26,-10,12],[-38,-18,12.7],[-26,-12,14],[32,4,13],[47,15,12.5],[9,-8,12],[-32,-14,12],[-51,-3,11.5],[-11,7,12],[13,-2,12.4],[0,0,14]],
- [[0,0,14],[11,-6,12],[44,-12,12.8],[9,-4,12],[-43,4,11.3],[-19,10,12],[34,3,11.6],[48,-12,13],[9,-9,14],[-52,0,12],[-27,8,11.8],[33,-3,12],[47,-14,12.7],[-28,-11,12.8],[-43,2,11.8],[0,5,12.5],[0,0,14]],
- [[0,0,14],[0,-4,14],[19,-7,13.5],[34,1,12.7],[8,7,12.5],[-18,6,12.5],[-36,-1,12.8],[-28,-7,13],[2,-5,13.5],[38,-1,13],[42,4,12],[17,7,12.8],[-24,1,13.7],[-32,-8,12.9],[-1,-4,12.2],[23,2,12.2],[0,0,14]]
+ [[0,14],[-7,14],[-11,13],[-3,12],[9,12],[3,12],[-11,11.7],[-6,12],[1,14],[9,13],[-2,11.9],[-13,11.6],[-5,12],[11,12.6],[4,12],[-6,12],[0,14]],
+ [[0,14],[-12,13],[-21,12],[-5,11],[9,12.5],[7,11.6],[-10,12],[-18,12.7],[-12,14],[4,13],[15,12.5],[-8,12],[-14,12],[-3,11.5],[7,12],[-2,12.4],[0,14]],
+ [[0,14],[-6,12],[-12,12.8],[-4,12],[4,11.3],[10,12],[3,11.6],[-12,13],[-9,14],[0,12],[8,11.8],[-3,12],[-14,12.7],[-11,12.8],[2,11.8],[5,12.5],[0,14]],
+ [[0,14],[-4,14],[-7,13.5],[1,12.7],[7,12.5],[6,12.5],[-1,12.8],[-7,13],[-5,13.5],[-1,13],[4,12],[7,12.8],[1,13.7],[-8,12.9],[-4,12.2],[2,12.2],[0,14]]
 ]
 function sequence(w,leg){
  if(!leg)return maps[w]
@@ -14,9 +16,8 @@ function sequence(w,leg){
  return m.map((v,j)=>{
     if(j===0||j===16)return v
     const r=n[leg===2?16-j:j]
-    const a=v[0]*(leg===2?.339:-.5)+r[0]*(leg===2?-.712:.573)+Math.sin(j*.84+leg)*11.6
-    const slope=v[1]*.44+r[1]*(leg===3?-.69:.571)
-    return [clamp(a,-56,56),clamp(slope,w===3?-12:-22,w===3?11:16),lerp(v[2],r[2],.573)]
+    const slope=v[0]*.44+r[0]*(leg===3?-.69:.571)
+    return [clamp(slope,w===3?-12:-22,w===3?11:16),lerp(v[1],r[1],.573)]
  })
 }
 export class Circuit{
@@ -28,15 +29,17 @@ export class Circuit{
    this.path=[]
    this.min=-96
    const splines=this.map.map((w,i)=>sequence(w,this.id?i:0))
+   const {corners,heading}=roadBook(this.map,this.id)
+   this.corners=corners
    let x=0,y=0,z=96,prev=0
    for(let s=this.min;s<=this.length+276;s+=2){
      const sector=this.zone(s)
      const u=clamp((s-LENGTH*sector)/(LENGTH/16),0,16),n=Math.min(15,Math.floor(u))
      const seq=splines[sector]
      const blend=i=>lerp(seq[n][i],seq[n+1][i],ease(u-n))
-     const angle=blend(0)*Math.PI/180,grade=blend(1)*.01,w=blend(2)
+     const angle=heading(s,sector),grade=blend(0)*.01,w=blend(1)
      const flat=1/Math.sqrt(1+grade*grade)
-     const bend=(angle-prev)*.5,bank=clamp(-bend*13,-.178,.178)
+     const bend=(angle-prev)*.5,bank=-.176*Math.tanh(bend*62)
      this.path.push({x,y,z,angle,grade,w,bank,bend,sn:Math.sin(angle),cs:Math.cos(angle)})
      x+=Math.sin(angle)*2*flat;z-=Math.cos(angle)*2*flat;y+=grade*2*flat
      prev=angle
@@ -51,6 +54,11 @@ export class Circuit{
    this.objects.forEach((o,id)=>o.id=id)
    this.bins=[]
    for(let s=this.min;s<=this.length+150;s+=32)this.bins.push(this.objects.filter(o=>o.s>=s-45&&o.s<=s+156))
+ }
+ // The navigator and the simulation share the very same road book.
+ turnAt(s,look=126){
+   const c=this.corners.find(c=>c.end>=s)
+   return c&&c.start<=s+look?c:null
  }
  zone(s){return clamp(Math.floor(s/LENGTH),0,this.map.length-1)}
  world(s){return this.map[this.zone(s)]}

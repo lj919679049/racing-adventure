@@ -1,4 +1,6 @@
 import * as T from 'three'
+import {DriftFX} from './drift-fx.js'
+import {DRIFT_COLORS} from './driving.js'
 import {bindDuel,duelFx,propFx} from './duel-fx.js'
 import {Pool} from './pool.js'
 import {Airflow} from './airflow.js'
@@ -70,6 +72,7 @@ export class Effects{
     this.ink=new Strokes(scene,false)
     const p=this.pool=new Pool(scene)
     bindDuel(p)
+    this.drift=new DriftFX(p)
     const energy=(opt={})=>new T.MeshBasicMaterial({transparent:true,blending:T.AdditiveBlending,depthWrite:false,fog:false,...opt})
     const map=radial([[0,1],[.17,.62],[.37,.27],[.7,.075],[1,0]])
     p.add('glare','plane',energy({map}),730,true).renderOrder=2
@@ -84,7 +87,7 @@ export class Effects{
     this.reset()
  }
  reset(){
-    this.tail=[];this.list=[];this.shards=[];this.rand=rng(33)
+    this.drift.reset();this.tail=[];this.list=[];this.shards=[];this.rand=rng(33)
  }
  event(e){
    if(e.id&&Math.abs(e.s-this.lastS)>65)return
@@ -102,7 +105,8 @@ export class Effects{
      case 'energy':count=10;color=0xffef42;break
      case 'pulse':case 'slam':duration=.76;count=53;break
      case 'hit':count=15;color=CARS[e.style].colors[4];break
-     case 'land':case 'drift':color=0xfab88b;count=e.id?3:11;break
+     case 'drift':case 'charge':color=DRIFT_COLORS[e.tier];count=e.kind==='drift'?25:10;duration=.31;break
+     case 'land':color=0xfab88b;count=e.id?3:11;break
      case 'special':case 'boost':case 'pad':case 'slip':
        color=e.kind==='special'?this.color||ice:ice;count=21;break
      case 'slice':duration=.82;break
@@ -191,14 +195,14 @@ export class Effects{
    const q=g.p,t=g.time,p=this.pool,k=g.powers
    const power=k[3].active>0,nitro=!!(q.pad||k[0].active)
    const slip=!!k[2].active
-   const color=power?this.color:slip?0xce80ff:q.drift>.4?warm:ice
+   const color=power?this.color:slip?0xce80ff:ice
    const width=power?.61:nitro?.33:.118
    const length=power?.58:nitro?.35:.19
    const front={x:q.x,s:q.s,h:q.h,yaw:q.yaw,roll:q.roll,time:t}
    if(q.restore>1.16||q.fall)this.tail=[]
    this.tail=this.tail.filter(a=>t-a.time<length)
    if(!this.tail.length||t-this.tail[0].time>.008)this.tail.unshift(front)
-   if(q.v<16||q.fall)return
+   if(q.v<16||q.fall||q.skid||q.turbo||q.rebuild)return
    for(const side of [-1,1]){
       const lines=this.tail.map(a=>{
         const pt=this.point(a.s-1.04,a.x+side*.87+a.yaw,a.h+.43+side*.7*Math.sin(a.roll))
@@ -207,7 +211,7 @@ export class Effects{
       })
       this.laser(lines,color,width,nitro||power?.91:.5)
    }
-   if(nitro||power||q.drift>.25){
+   if(nitro||power){
      p.at(this.tr.frame(q.s),q.x,q.h)
      for(const side of [-1,1]){
        const x=side*.74+q.yaw*1.81,u=sin(t*24+side)*.21
@@ -338,7 +342,7 @@ export class Effects{
     if(e.kind==='pad'||e.kind==='boost'||e.kind==='drift'||e.kind==='special'){
        if(e.id||g.powers[3].active&&e.kind!=='special')return
        p.at(this.tr.frame(g.p.s),g.p.x,g.p.h+1)
-       const col=e.kind==='special'?this.color:ice
+       const col=e.kind==='special'?this.color:e.kind==='drift'?DRIFT_COLORS[e.tier]:ice
        for(let i=0;i<5;i++){
           const path=[]
           for(let j=0;j<12;j++){
@@ -603,6 +607,7 @@ export class Effects{
    p.reset()
    for(const k of [this.ink,this.light]){k.eye=camera.position;k.n=0}
    this.wake(g)
+   this.drift.update(this,g)
    this.shearing(g)
    duelFx(this,g)
    if(g.powers[3].active){

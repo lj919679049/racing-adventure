@@ -1,5 +1,6 @@
 import {CARS,NAMES,STEP,CUT_TIME,SKILLS,SECTOR,clamp,rng,lerp,TAU,ease,follow} from './data.js'
 import {Circuit} from './track.js'
+import {clearSlip,handbrake,cornerForce,faceTurn} from './driving.js'
 import {Duel,pursuit} from './duel.js'
 import {Conditions} from './conditions.js'
 import {Damage} from './damage.js'
@@ -16,7 +17,7 @@ export class GrandPrix{
    this.powers=[...SKILLS,this.spec].map(k=>({duration:k.life,cd:k.cd,active:0,left:0}))
    this.climate=new Conditions(this.road,seed,weather);this.weather=this.climate.current
    this.damage=new Damage(this,seed);this.surface={}
-   this.stats={drones:0,barrels:0,duel:0,rushes:0,revives:0,rivalHits:0,dodges:0,parries:0,counters:0,aceKills:0,props:0,bestChain:0,supplies:0,wrecks:0,broken:0,ricochets:0,cells:0,casts:[0,0,0,0],hits:0,special:0,speed:0,air:0,falls:0,drifts:0,boosts:0}
+   this.stats={drones:0,barrels:0,duel:0,rushes:0,revives:0,rivalHits:0,dodges:0,parries:0,counters:0,aceKills:0,props:0,bestChain:0,supplies:0,deaths:0,bestMulti:0,bestStreak:0,wrecks:0,broken:0,ricochets:0,cells:0,casts:[0,0,0,0],hits:0,special:0,speed:0,air:0,falls:0,drifts:0,goldDrifts:0,bestDrift:0,rails:0,boosts:0}
    this.lock=0;this.jumpBuffer=0;this.special=null;this.wallSide=1;this.slide=0
    let j=0
    const names=NAMES.slice()
@@ -34,13 +35,14 @@ export class GrandPrix{
        talent,think:0,target:x,hop:0,pace:53.4+talent*9.8,rotation:0,impact:0,seed:this.random()*TAU
      }
    }
-   this.p=this.cars[0];this.order=this.cars.slice();this.rank()
+   this.p=this.cars[0];clearSlip(this.p);this.order=this.cars.slice();this.rank()
    this.cruise=64;this.rival=this.cars[5];this.duel=new Duel(this,this.rival)
    this.focus=null
    this.chain=0;this.chainAt=-20
+   this.multi=0;this.lastKill=-20;this.streak=0
  }
  emit(kind,b=this.p,data={}){
-   if(!b.id||Math.abs(b.s-this.p.s)<93)this.events.push({kind,id:b.id,s:b.s,x:b.x,h:b.h,time:this.time,...data})
+   if(!b.id||kind==='wreck'||Math.abs(b.s-this.p.s)<93)this.events.push({kind,id:b.id,s:b.s,x:b.x,h:b.h,time:this.time,...data})
  }
  rank(){
    this.order.sort((a,b)=>{
@@ -49,6 +51,21 @@ export class GrandPrix{
      return b.s-a.s||a.id-b.id
    })
    this.order.forEach((c,i)=>c.rank=i+1)
+ }
+ // Only confirmed enemy wrecks enter this chain. Props use the separate
+ // breakage counter. The four-second window follows simulation time.
+ scoreKill(c){
+   this.multi=this.time-this.lastKill<=4?this.multi+1:1
+   this.lastKill=this.time;this.streak++
+   const totals=this.stats
+   totals.wrecks++
+   totals.bestMulti=Math.max(totals.bestMulti,this.multi)
+   totals.bestStreak=Math.max(totals.bestStreak,this.streak)
+   if(c.elite)totals.aceKills++
+   return {total:totals.wrecks,multi:this.multi,streak:this.streak}
+ }
+ scoreDeath(){
+   this.stats.deaths++;this.lastKill=-20;this.streak=0;this.multi=0
  }
  combo(){
    this.chain=this.time-this.chainAt<1.45?this.chain+1:1
@@ -114,6 +131,7 @@ export class GrandPrix{
    k.active=k.duration;k.left=k.cd;this.lock=.16
    this.stats.casts[3]++
    this.wallSide=Math.sign(input.turn||p.x||-this.road.at(p.s).bend||1)
+   clearSlip(p)
    this.special={s:p.s,x:p.x,at:this.time,side:this.wallSide,hit:new Set(),wave:-1,wrecks:0,pulse:-1}
    p.knock=0;p.v=Math.max(p.v,this.spec.power*.97)
    p.shield=Math.max(p.shield,k.duration+.31)
@@ -269,7 +287,7 @@ export class GrandPrix{
    Object.assign(c,{s,x:lane,v:39,vx:0,vy:0,h:.21,fall:false,knock:0,invul:1.48,
      lastPad:-1,lastHit:-1,roll:0,pitch:0,spin:0,impact:0,web:0,shock:0,ember:0,
      shield:1.1,loft:0,turnover:0,tumble:0,restore:1.21,drift:0,stuck:0,target:lane,think:0})
-   if(!c.id){this.jumpBuffer=0;this.emit('rescue')}
+   if(!c.id){clearSlip(c);this.jumpBuffer=0;this.emit('rescue')}
  }
  pilot(c,frame){
    c.think-=STEP
@@ -334,21 +352,13 @@ export class GrandPrix{
    const skill=special?this.model:-1,remaining=this.powers[3].active
    const specialFlight=special&&[0,2,3,5].includes(skill)
    const surface=this.climate.sample(c.s,this.surface)
-   const brake=human&&input.brake&&!special&&!boost
+   const brake=human&&(input.brake||input.drift&&(c.skid||Math.abs(input.turn)>.24))&&!special&&(!boost||input.drift)&&!mag
    const style=CARS[c.type]
    const turn=human?clamp(input.turn||0,-1,1):this.pilot(c,f)
-   c.steer=follow(c.steer,turn,14,dt)
+   c.steer=follow(c.steer,turn,human?(Math.sign(turn)!==Math.sign(c.steer)?20:12.8):14,dt)
    const air=c.h>.045
-   const drift=brake&&Math.abs(turn)>.32&&c.v>26&&!air
+   const drift=human&&handbrake(this,c,turn,brake,!air&&!c.knock&&!special&&!mag&&!c.fall,f)
    if(human){
-     if(drift)c.drift=Math.min(1,c.drift+dt*1.55)
-     else if(c.drift>.02){
-       if(c.drift>=.56){
-         c.pad=.62+.62*c.drift;c.v=Math.max(70,c.v);this.stats.drifts++
-         this.emit('drift')
-       }
-       c.drift=0
-     }
      if(!mag&&!specialFlight&&this.jumpBuffer>0&&!c.lastJump&&c.h<.05){
        this.leap(c,16.2);this.jumpBuffer=0
      }
@@ -357,23 +367,26 @@ export class GrandPrix{
    let cruise=human?(input.gas?style.speed:style.speed-4.7):pursuit(this,c)
    if(c.pad>0)cruise+=human?15:9.5
    if(c.returning)cruise=Math.max(cruise,98.4)
-   if(brake)cruise=drift?44:19
-   if(boost)cruise=Math.max(91,cruise+21)
+   if(c.turbo>0)cruise=Math.max(cruise,64+9*c.tier)
+   if(brake)cruise=drift?style.speed*.903:19
+   if(boost&&!brake)cruise=Math.max(91,cruise+21)
    if(mag)cruise+=3.5
    if(special)cruise=Math.max(this.spec.power+(boost?7:0)+(skill===7?7*(this.formation?.close||0):0),cruise)
    if(c.knock)cruise*=.23
    if(c.web)cruise*=.27
    if(c.shock)cruise*=.43
    if(c.ember)cruise*=.71
-   const gain=brake?3.38*surface.grip:c.v>cruise?1.13:human?1.35:c.elite?2.46:1.73
+   const gain=brake?(drift?2.39:3.38)*surface.grip:c.v>cruise?1.13:human?1.35:c.elite?2.46:1.73
    const thrust=human?style.thrust:c.elite?65:35+c.talent*9+(this.p.s-c.s>22?13:0)
    c.v=clamp(c.v+(clamp((cruise-c.v)*gain,-67,boost||special?65:thrust)-f.grade*(air?12:35))*dt,0,111)
    const limit=f.w-1.46
-   const grip=human?style.grip:33.5
-   const turnRate=(air&&!c.shield?.67:1)*(drift?1.27:1)*(c.knock?.45:1)
-   const pull=clamp(-f.bend*c.v*c.v*(drift?.25:.61)-bank*33,-16,16)
    const gripScale=(special||mag||air)?1:surface.grip
-   c.vx+=(c.steer*grip*turnRate*3.29*gripScale+pull-c.vx*(drift?4.07:5.83)*gripScale*gripScale)*dt
+   if(human)cornerForce(c,f,drift,gripScale,style.grip,air,special||mag||c.returning)
+   else{
+     const turnRate=(air&&!c.shield?.67:1)*(c.knock?.45:1)
+     const pull=clamp(-f.bend*c.v*c.v*.61-bank*33,-16,16)
+     c.vx+=(c.steer*33.5*turnRate*3.29*gripScale+pull-c.vx*5.83*gripScale*gripScale)*dt
+   }
    if(c.web>0)c.vx+=((c.wire-c.x)*27-c.vx*6.36)*dt
    if(c.loft){
       c.loft=dec(c.loft,dt)
@@ -386,9 +399,9 @@ export class GrandPrix{
    c.x+=dt*c.vx
    c.s+=dt*c.v/clamp(1-f.bend*c.x,.84,1.18)
    c.rotation+=dt*c.v*2.78
-   c.sliding=follow(c.sliding,drift?turn:0,8,dt)
    c.spin*=Math.exp(-dt*2.9)
-   c.yaw=follow(c.yaw,-c.vx*.019-c.sliding*.35,10.4,dt)
+   if(human)faceTurn(c,f,drift,turn)
+   else c.yaw=follow(c.yaw,-c.vx*.019-clamp(f.bend*5,-.12,.12),10.4,dt)
    const stage=ease(Math.min(elapsed*2.7,remaining*2.12))
    let targetRoll=clamp(c.vx*.004,-.12,.12)
    if(skill===2){
@@ -408,7 +421,14 @@ export class GrandPrix{
      if(c.vx*side>0){
        if(Math.abs(c.vx)>7.2&&!c.impact){
          c.impact=.27
-         if(!c.shield&&!c.invul)c.v*=boost?.99:.96
+         if(!c.shield&&!c.invul){
+           if(human){
+             this.stats.rails++
+             c.v*=boost?.95:1-clamp(.07+Math.abs(c.vx)*.006,.08,.215)
+             c.drift*=.34;c.turbo=0
+             if(c.skid){c.skid=0;c.drift=0;c.driftLock=.17}
+           }else c.v*=.96
+         }
          if(c.id&&c.ember>1.21&&Math.abs(c.vx)>14&&this.special&&this.damage.wreck(c,2))return
          this.emit('rail',c)
        }
@@ -431,7 +451,7 @@ export class GrandPrix{
        c.vy=0;c.h=0
      }else if(hole&&c.h<-.68){
        c.fall=true;c.reset=this.time+.58
-       if(human){this.stats.falls++;this.emit('fall')}
+       if(human){clearSlip(c);this.stats.falls++;this.emit('fall')}
        return
      }
    }
@@ -457,6 +477,7 @@ export class GrandPrix{
        this.duel.harm(1,'barrier')
        if(c.rebuild)return
     }
+    if(!c.id)clearSlip(c)
     c.flash=.27;c.knock=.32;c.impact=.65;c.invul=.67
     c.v=Math.max(16,c.v*(o.type==='block'?.58:.46))
     c.vx=dir*(o.type==='blade'?21:12)

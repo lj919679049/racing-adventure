@@ -17,7 +17,8 @@ if(!process.env.CAPTURES){
 }
 const folder=root+'/final/movie60/', check=root+'/chromium/'
 const files={
- 'garage':'bergkaiser-box','diospada-box':'diospada-box','tray':'tray',
+ 'garage':'garage','bergkaiser-box':'bergkaiser-box','diospada-box':'diospada-box','tray':'tray',
+ 'gold':'night-arc','night-jet':'night-jet','knockout':'cyclone-burst','approach':'approach',
  'exploded':'exploded','assembled':'assembled','courses':'courses','start':'start','race':'race',
  'union':'union-trail','death-dance':'death-dance-rush','destruction':'death-dance-burst',
  'cyclone':'cyclone-wave','sonic':'sonic-close','blaze':'blaze-action','cobra':'cobra-strike',
@@ -29,7 +30,7 @@ const result=name=>'preview/'+name+'.jpg'
 fs.mkdirSync('preview',{recursive:true})
 for(const [file,screen] of Object.entries(files))fs.copyFileSync(folder+screen+'.jpg',result(file))
 for(const name of ['mobile-menu','mobile-racing','mobile-skill','mobile-assembly','mobile-tray','paused',
-   'section-03','section-07','section-11','touch-landscape'])fs.copyFileSync(check+name+'.jpg',result(name))
+   'section-03','section-07','section-11','touch-landscape','mobile-drift','mobile-hit','mobile-prompt'])fs.copyFileSync(check+name+'.jpg',result(name))
 
 async function sheet(name,cols,w,h,paths){
    const layers=await Promise.all(paths.map(async(input,i)=>({
@@ -40,7 +41,10 @@ async function sheet(name,cols,w,h,paths){
    await sharp({create}).composite(layers).jpeg({quality:92,chromaSubsampling:'4:4:4'}).toFile(result(name))
 }
 ;(async()=>{
- const lineup=['cyclone','sonic','blaze','cobra','spider','gigant','death-dance','union']
+ const lineup=['cyclone','death-dance','union','sonic','blaze','cobra','spider','gigant']
+ await sheet('drift',2,896,504,['neon-blue','night-purple','night-arc','night-jet'].map(k=>folder+k+'.jpg'))
+ await sheet('drift-mobile',4,390,844,['prompt','drift','gold','jet'].map(k=>check+'mobile-'+k+'.jpg'))
+ await sheet('multikill',2,896,504,['spider-shatter','death-dance-burst','cyclone-burst','union-trail'].map(k=>folder+k+'.jpg'))
  await sheet('lineup',2,800,450,lineup.map(result))
  await sheet('cut-ins',2,808,303,lineup.map(k=>folder+k+'-cut.jpg'))
  await sheet('workshop',2,800,450,['garage','tray','exploded','assembled'].map(result))

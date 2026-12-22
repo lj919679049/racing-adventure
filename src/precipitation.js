@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {contact} from './mounts.js'
 import {Pool} from './pool.js'
 import {rng,clamp,ease,TAU} from './data.js'
 import {radial,PI2} from './mesh.js'
@@ -108,21 +109,25 @@ class Tracks{
        const list=this.paths[c.id]||(this.paths[c.id]=[])
        const active=(!eco||c.id<10)&&!c.wreck&&!c.fall&&c.h<.175&&c.s>g.p.s-24&&c.s<g.p.s+86&&(w.ice>.08||w.wet>.08||Math.abs(c.sliding)>.12||c.knock>0)
        while(list.length>0&&(t-list[0].t>1.72||list[0].s<g.p.s-29||list.length>48))list.shift()
-       const s=c.s-1.166
-       if(active&&c.v>4&&!tr.hole(s,c.x)){
+       if(active&&c.v>4){
          const prev=list.at(-1)
-         if(!prev||s-prev.s>.544){
-           const f=tr.frame(s),x=c.x-c.yaw*1.2
-           list.push({x:f.x+x*f.cs,y:f.y+x*f.bank+.052,z:f.z+x*f.sn,s,cs:f.cs,sn:f.sn,bank:f.bank,t})
+         if(!prev||c.s-prev.s>.5){
+            const wheels=[]
+            for(const side of [-1,1]){
+               const {s,x}=contact(c,side),f=tr.frame(s)
+               if(tr.hole(s,x)||Math.abs(x)>f.w)continue
+               wheels.push({x:f.x+x*f.cs,y:f.y+x*f.bank+.045,z:f.z+x*f.sn,s,cs:f.cs,sn:f.sn,bank:f.bank,t})
+            }
+            if(wheels.length===2)list.push({wheels,s:c.s,t,slip:Math.abs(c.sliding)})
+            else if(prev)prev.cut=true
          }
-       }
-       if(!active&&list.length)list.at(-1).cut=true
-       const opacity=w.ice*.54+w.wet*.278+Math.abs(c.sliding)*.42+.031
+       }else if(list.length)list.at(-1).cut=true
        for(let j=1;j<list.length&&this.n+12<=this.v.count;j++){
          const a=list[j-1],b=list[j]
          if(a.cut||b.s-a.s>10.51||b.t-a.t>.24)continue
-         for(const side of [-.967,.967]){
-            for(const k of [0,1,2,2,1,3])this.add(k>1?b:a,side,k%2?1:-1,t,.179+c.sliding**2*.08,tint,opacity)
+         const opacity=clamp(w.ice*.54+w.wet*.278+b.slip*.79+.031)
+         for(const i of [0,1]){
+            for(const k of [0,1,2,2,1,3])this.add((k>1?b:a).wheels[i],0,k%2?1:-1,t,.177+b.slip*.071,tint,opacity)
          }
        }
     }

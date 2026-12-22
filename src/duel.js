@@ -1,5 +1,7 @@
 import {clamp,follow,STEP} from './data.js'
 
+import {clearSlip} from './driving.js'
+
 export const RIVAL='夜隼'
 export const SIGNATURE='裂空脉冲'
 export const REBUILD=1.35
@@ -77,9 +79,10 @@ export class Duel{
        // wings separate, then are re-seated in the same world position.
        p.rebuild=REBUILD;p.shield=REBUILD+.01;p.invul=REBUILD+.01
        p.vx=0;p.knock=0;p.v=Math.max(35,p.v*.63);p.vy=0;p.flash=0
-       p.spin=0;p.sliding=0;p.fall=false;p.drift=0;p.pad=0
+       p.spin=0;p.fall=false;p.pad=0;clearSlip(p)
        g.jumpBuffer=0
-       g.emit('rebuild',p,{reason});g.stats.revives++
+       g.scoreDeath()
+       g.emit('rebuild',p,{reason})
     }else{
        g.emit('dent',p,{reason});p.flash=.311
     }
@@ -97,6 +100,7 @@ export class Duel{
     // Treat subtraction residue as zero on the 162nd physics tick.
     if(p.rebuild<1e-9||p.s>=g.road.length){
        Object.assign(p,{hp:HP,v:97,shield:2.94,invul:2.94,returning:2.22,h:.65,pad:2.1,rebuild:0,hurt:0,knock:0})
+       g.stats.revives++
        g.emit('revive')
     }
  }

@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {CARS,BADGES,pad,rng} from './data.js'
+import {CARS,BADGES,carNumber,rng} from './data.js'
 import {texture,PI2} from './mesh.js'
 
 // The printing plates are generated from a high-resolution studio photograph
@@ -43,7 +43,7 @@ function barcode(g,x,y,w,h,i){
    rect(g,ink,n,0,b,h-21)
    n+=b+1+Math.ceil(rnd()*3)
  }
- letters(g,'4  921807  3200'+pad(i+1),0,h-1,22,ink,w,500);g.restore()
+ letters(g,'4  921807  3200'+carNumber(i),0,h-1,22,ink,w,500);g.restore()
 }
 function portrait(g,img,x,y,w,h){
  // Transparent margin in studio renders includes the antenna rollers.
@@ -58,7 +58,7 @@ function grain(g,w,h,i){
 }
 function cover(i,img){
  return texture(1760,1100,(g,w,h)=>{
-   const spec=CARS[i],color=print[i],no=pad(i+1)
+   const spec=CARS[i],color=print[i],no=carNumber(i)
    rect(g,gradient(g,['#fffef9','#faf8ef','#e9e6d8','#fdfbf5']),0,0,w,h)
    // A stripe of hand-set halftone, two-colour offset and perspective lines.
    g.save()
@@ -124,11 +124,11 @@ function spine(i,img,end){
     if(end){
       crest(g,29,59,1.22)
       letters(g,BADGES[i],288,142,98,ink,699,950,true)
-      letters(g,'AW  /  SERIES '+pad(i+1)+'   ·   1:32',277,201,34,c,650,850,true)
+      letters(g,'AW  /  SERIES '+carNumber(i)+'   ·   1:32',277,201,34,c,650,850,true)
       return
     }
     poly(g,ink,0,18,248,18,173,245,0,245)
-    letters(g,pad(i+1),29,179,157,paper,161,900,true)
+    letters(g,carNumber(i),29,179,157,paper,161,900,true)
     if(img)g.drawImage(img,213,12,383,228)
     letters(g,name,605,119,89,ink,774,950,true)
     letters(g,'1:32   MINI 4WD    /    '+CARS[i].move,595,180,37,c,738,850,true)

@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
   <meta name="theme-color" content="#080e1c">
-  <meta name="description" content="开盒组装八款迷你四驱车，在 5 条 8 公里赛道上与劲敌较量。击碎路障，反击追袭，冲过日落港城。">
+  <meta name="description" content="开盒组装八款迷你四驱车，在 5 条 8 公里赛道上与劲敌较量。入弯漂移，蓄满金焰，释放专属技击毁对手。">
   <title>赛车大冒险 · MINI 4WD</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' fill='%2308101d' rx='10'/%3E%3Cpath d='M4 33 17 12h23L26 34h-9l9-14h-4L13 33z' fill='%23dcff22'/%3E%3C/svg%3E">
   <script id="file-launch">if(location.protocol==='file:')location.replace(new URL('赛车大冒险.html',location.href))</script>
@@ -89,6 +89,11 @@
       <button data-action="camera" data-ico="camera" title="切换镜头 C" aria-label="切换镜头"></button>
       <button data-action="pause" data-ico="pause" title="暂停 P" aria-label="暂停"></button>
     </nav>
+    <div id="scoreKD" role="group" aria-label="本局战绩">
+      <div class="victories"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M1 1l6 1 11 12 2-2 2 2-3 3 4 4-2 2-4-4-3 3-2-2 2-2L2 7zM23 1l-1 6-6 6-4-4 5-7zM8 12l4 4-2 2 2 2-2 2-3-3-4 4-2-2 4-4-3-3 2-2 2 2z"/></svg>击杀 <b id="kills">0</b></div>
+      <div class="losses"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M12 1C5 1 2 5 2 11q0 5 5 6v5h3v-3h1v3h2v-3h1v3h3v-5q5-1 5-6C22 5 19 1 12 1m-7 8q6 0 6 4-6 3-6-4m14 0q0 7-6 4 0-4 6-4"/></svg>死亡 <b id="deaths">0</b></div>
+    </div>
+    <canvas id="knockout" width="1200" height="380" role="status" aria-live="polite" hidden></canvas>
     <div id="battle">
       <div id="armor" aria-label="车身耐久">
         <svg viewBox="0 0 24 26" aria-hidden="true"><path d="m12 1 10 4v8q-1 7-10 12Q3 20 2 13V5z" fill="currentColor"/><path d="M10 6h4v5h4v4h-4v4h-4v-4H6v-4h4z" fill="#061420"/></svg>
@@ -113,13 +118,33 @@
        </svg>
        <div class="digits"><b id="speed">000</b><span>KM/H</span><div class="charge"><i id="drift"></i></div></div>
     </div>
+    <div id="navigator" hidden aria-label="前方弯道">
+       <canvas width="328" height="238" id="turnMap" aria-hidden="true"></canvas>
+       <div><b id="turnName"></b><small id="turnDistance"></small></div>
+       <span id="slideCue" hidden></span>
+    </div>
+    <div id="driftGauge" hidden>
+       <svg viewBox="0 0 256 60" aria-hidden="true">
+         <path d="M9 7 Q128 89 247 7" class="gaugeBack"/>
+         <path d="M9 7 Q128 89 247 7" id="slipArc" pathLength="100"/>
+         <path d="m70 31 -3 11 M155 41 l2 12" class="gaugeTicks"/>
+       </svg>
+       <b id="driftLabel"></b><span id="driftTip"></span>
+    </div>
     <div id="controls"></div>
     <div id="drive" hidden>
        <div class="stick" id="stick" aria-label="左右转向，上推加速，下拉刹车"><div id="lever"></div></div>
+       <button type="button" id="handbrake" aria-pressed="false" aria-label="转向时按住漂移，松开喷射">
+          <svg viewBox="0 0 52 36" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true">
+            <path d="M4 33Q29 31 20 20T16 2M12 35Q41 30 29 16Q20 7 28 3" stroke-dasharray="7 2.2"/>
+            <g transform="rotate(36 34 15)"><path d="M23 10 26 4H42L45 10V22H23Z" fill="currentColor" stroke-linejoin="round"/>
+            <path d="M26 11H42M25 17H30M38 17H43" stroke="#102142"/></g>
+          </svg><b>漂移</b>
+       </button>
        <button data-action="jump" id="jump" data-ico="jump" title="跳跃" aria-label="跳跃"></button>
        <button data-action="rescue" id="rescue" data-ico="reset" title="回到赛道" aria-label="回到赛道"></button>
     </div>
-    <div class="key-help"><kbd>A</kbd><kbd>D</kbd> 转向　<kbd>W</kbd> 加速　<kbd>S</kbd> 刹车漂移　<kbd>空格</kbd> 跳跃　<kbd>R</kbd> 复位</div>
+    <div class="key-help"><kbd>A</kbd><kbd>D</kbd> 转向　<kbd>W</kbd> 加速　<kbd>S</kbd> 刹车　<kbd>X</kbd> 漂移　<kbd>空格</kbd> 跳跃　<kbd>R</kbd> 复位</div>
     <div class="power-time" hidden><span id="castName"></span><i id="castTime"></i></div>
   </section>
   <canvas id="burst" aria-hidden="true" hidden></canvas>

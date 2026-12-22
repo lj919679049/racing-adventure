@@ -1,7 +1,9 @@
+import {VoiceBank} from './voices.js'
+import {levelOf} from './driving.js'
 import {clamp,lerp} from './data.js'
 const hz=n=>440*2**((n-69)/12)
 const pattern=[0,7,12,15,14,12,7,10,12,19,7,10,14,15,19,12]
-// All sound is synthesized locally, including the two rotating motor voices.
+// Engine, soundtrack and effects are synthesized here. The callouts have a separate bus.
 export class EngineAudio{
  constructor(settings){
     this.settings=settings;this.beat=0;this.next=0
@@ -17,7 +19,10 @@ export class EngineAudio{
        this.master.gain.value=.68
        const comp=a.createDynamicsCompressor()
        comp.threshold.value=-14;comp.ratio.value=4;comp.attack.value=.004;comp.release.value=.19
-       this.master.connect(comp);comp.connect(a.destination)
+       this.effects=a.createGain()
+       this.master.connect(this.effects);this.effects.connect(comp);comp.connect(a.destination)
+       this.voices=new VoiceBank(a,comp,this.effects)
+       this.voices.prepare(this.settings.model)
        this.music=a.createGain();this.music.gain.value=.62;this.music.connect(this.master)
        this.motor=a.createGain();this.motor.gain.value=.00001;this.motor.connect(this.master)
        this.parts=['sawtooth','triangle','sine'].map((type,i)=>{
@@ -34,6 +39,7 @@ export class EngineAudio{
    }catch(e){this.ctx=null}
  }
  mute(){
+   this.voices?.stop()
    if(this.ctx)this.master.gain.setTargetAtTime(.00001,this.ctx.currentTime,.03)
  }
  stopEngine(){
@@ -65,6 +71,22 @@ export class EngineAudio{
     source.connect(filter);filter.connect(gain);gain.connect(music?this.music:this.master)
     source.start(start);source.stop(start+duration+.024)
  }
+ // A rising metallic chord identifies a confirmed KO. Multiple pieces
+ // or impacts in one tick never trigger a stack of identical sounds.
+ knockout(e){
+    if(!this.ctx||!this.settings.sound)return
+    const t=this.ctx.currentTime,n=Math.min(5,e.multi)
+    if(t-(this.lastKO??-2)<.28&&n<=(this.highestKO||0)+1)return
+    this.highestKO=n;this.lastKO=t
+    const root=[0,62,65,67,69,74][n]
+    this.noise(6506,1843,.277,.368)
+    this.note(148,39,.481,.34,.015)
+    for(const [j,k] of [0,7,12,16,19].slice(0,2+Math.ceil(n/2)).entries()){
+       const f=hz(root+k),offset=.044+j*.046
+       this.note(f*.961,f,.517,.152,offset,'triangle')
+       this.note(f*2,f*2.014,.635,.056,offset+.007)
+    }
+ }
  cue(name,g){
    if(!this.ctx||!this.settings.sound)return
    switch(name){
@@ -82,7 +104,17 @@ export class EngineAudio{
      case 'pick':this.note(547,1211,.11,.16);this.noise(710,260,.2,.16);break
      case 'count':this.note(391,391,.24,.16,0,'square');break
      case 'go':this.note(851,1110,.53,.19,0,'square');this.noise(2700,280,.67,.25);break
-     case 'boost':case 'pad':case 'drift':
+     case 'slide':
+       this.noise(234,2614,.24,.28);this.note(476,918,.235,.059,0,'triangle');break
+     case 'charge':{
+       const f=hz([0,73,78,85][levelOf(g.p.drift)]||78)
+       this.note(f*.7,f,.21,.092);this.note(f*1.26,f*1.46,.28,.063,.041);break
+     }
+     case 'drift':
+       this.noise(129,370,.46,.71);this.note(121,38,.39,.31)
+       this.note(225,541+g.p.tier*113,.67,.112,.03,'triangle')
+       this.noise(4731,236,.81,.428,.044);break
+     case 'boost':case 'pad':
        this.note(94,675,.62,.19,0,'triangle')
        this.noise(580,5700,.52,.42);this.noise(7600,791,.27,.18,.1);break
      case 'pulse':this.note(171,38,.63,.39);this.noise(2317,88,.66,.61);break
@@ -94,6 +126,7 @@ export class EngineAudio{
      }
      case 'cut':
        this.stopEngine()
+       if(this.settings.voice)this.voices.say(g.model)
        this.note(900,54,.26,.27,0,'triangle');this.noise(5301,301,.34,.41)
        this.note(81,47,.98,.48,.06);this.note(271,1081,.29,.14,.11,'sawtooth')
        this.note(782,2350,.82,.092,.07,'sine')
@@ -218,6 +251,13 @@ export class EngineAudio{
     if(!this.ctx||!this.settings.sound)return
     if(!g||!run||g.cut){this.stopEngine();return}
     const p=g.p,t=this.ctx.currentTime,s=p.v
+    if(p.skid&&t>=(this.rubber||0)){
+       this.rubber=t+.102
+       const squeal=625+2.3*s+159*p.drift+Math.sin(t*33)*52
+       this.noise(2231,squeal*1.7,.194,.234)
+       this.note(squeal,squeal*.96,.189,.039,0,'triangle')
+       this.note(squeal*1.495,squeal*1.52,.178,.022,.025)
+    }
     if(t>=(this.drizzle||0)){
        this.drizzle=t+.335
        if(g.weather.wet>.08)this.noise(2862,1606,.51,.141*g.weather.wet)

@@ -26,3 +26,11 @@ export function detachAt(c){
     return q
  }
 }
+
+// Project a tyre contact onto the banked road, taking the rotated axle into
+// account. Each wheel traces its own path even when the tail steps out.
+export function contact(c,side,front=false){
+ const a=c.yaw+c.spin,cs=Math.cos(a),sn=Math.sin(a)
+ const x=side*track[c.type],z=axles[c.type][front?0:1]
+ return {s:c.s+x*sn-z*cs,x:c.x+x*cs+z*sn}
+}

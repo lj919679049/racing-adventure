@@ -24,6 +24,10 @@ export const CARS=[
  {name:'神剑号',english:'DIOSPADA',skill:'死亡之舞',move:'DANCE OF DEATH',type:'强袭型',tag:'五刃突刺',description:'五刃展开突刺，卷起赤色旋风，绞碎近身赛车和机械障碍。',colors:['#dd1028','#191622','#fff5db','#fff4dc','#ff425b'],speed:63.2,grip:37,thrust:33,cd:29,life:5.15,power:96},
  {name:'铁狼号',english:'BERGKAISER',skill:'合体气流',move:'SLIPSTREAM UNION',type:'编队型',tag:'狼群合流',description:'召唤双翼僚车，三股金色气流汇合。排开车群，击穿路障。',colors:['#151625','#efaa24','#ffdc72','#ffba1c','#ffcc57'],speed:64,grip:35,thrust:32,cd:27,life:5.6,power:99}
 ]
+// Presentation order is independent of save keys, artwork IDs and race powers.
+export const CAR_ORDER=[0,6,7,1,2,3,4,5]
+export const carNumber=id=>pad(CAR_ORDER.indexOf(id)+1)
+export const ROUTE_ORDER=[0,4,1,2,3]
 export const ORIGINS=['日本','日本','日本','日本','日本','德国','意大利','德国']
 export const BADGES=['CYCLONE','SONIC','ZMC','COBRA','SPIDER','GIGANT','DIOSPADA','BERGKAISER']
 export const SKILLS=[

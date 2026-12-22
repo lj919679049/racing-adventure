@@ -39,4 +39,4 @@ const page=read('index.html')
 if(/src="src\/|href="game.css"/.test(page))throw Error('Unresolved external file')
 const filename='赛车大冒险.html'
 fs.writeFileSync(filename,page)
-console.log(filename,Buffer.byteLength(page),'bytes,',Object.keys(imports).length,'modules,',Object.keys(assets).length,'illustrations and textures')
+console.log(filename,Buffer.byteLength(page),'bytes,',Object.keys(imports).length,'modules,',Object.keys(assets).length,'embedded media files')

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {bindRims,lightRims} from './drift-fx.js'
 import {impactCamera} from './impact.js'
 import {Garage,environment} from './garage.js'
 import {Horizon} from './horizon.js'
@@ -20,6 +21,7 @@ class Pack{
    this.scene=scene
    const p=this.pool=new Pool(scene)
    this.mat=finishes(false)
+   bindRims(p)
    const mat=new T.MeshPhongMaterial({vertexColors:true,specular:0x787e98,shininess:36,side:T.DoubleSide})
    // Only a car between the camera and the driver can become translucent.
    // Draw these few separately so the pack keeps the opaque depth pass.
@@ -125,6 +127,7 @@ class Pack{
         for(const mesh of car.userData.wheels)mesh.rotation.x=-c.rotation
       }
       p.base.matrix.copy(matrix)
+      if(!c.id&&!active)lightRims(p,c,t)
       const vivid=c.elite?0xfa3aff:CARS[c.type].colors[4]
       if(d<55&&c.v>7&&coverage>.711){
          if(c.elite){
@@ -170,7 +173,7 @@ export class World{
    }
    this.sky.sun.target.layers.enable(1)
    this.weather=new Precipitation(this.scene)
-   this.root=new T.Object3D();this.aim=new T.Vector3();this.goal=new T.Vector3()
+   this.root=new T.Object3D();this.aim=new T.Vector3();this.goal=new T.Vector3();this.inverse=new T.Quaternion()
    this.shake=0;this.mode=0
  }
  setup(g){
@@ -212,22 +215,27 @@ export class World{
     const red=g.model===6?ease(elapsed/.19)*ease(active/.517)*(subtle?.6:1):0,gold=g.model===7?raised:0
     const swordIntro=red*ease((1.23-elapsed)/.82)
     const bump=(subtle?0:ease(this.impact/.416))
+    const slide=g.reduced?0:Math.abs(p.sliding)
+    const jet=g.reduced?0:clamp(p.turbo*4)
+    const next=tr.at(p.s+clamp(p.v*.48,16,39))
+    const curve=clamp(next.angle-f.angle,-.62,.62)
+    this.sway=follow(this.sway,curve*(far?2.22:1.67)*(subtle?.34:1),6.9,dt)
     const back=range+pace*.34+stage*4.1+finish*1.71+(portrait?4.22:0)
-      +red*(.74-swordIntro*.61)+gold*(portrait?3.9:1.36)+bump*.277
+      +red*(.74-swordIntro*.61)+gold*(portrait?3.9:1.36)+bump*.277+slide*.46+jet*.43
     const h0=height+(portrait&&!far?1.37:0)+stage*3.38+finish*1.77
-      +red*(far?.21:2.72+.836*Math.sin(elapsed*2.16))+swordIntro*1.18+gold*1.197
+      +red*(far?.21:2.72+.836*Math.sin(elapsed*2.16))+swordIntro*1.18+gold*1.197+slide*.27
     this.camX=follow(this.camX,p.x,alter?11.9:9.8,dt)
     this.camHeight=follow(this.camHeight,clamp(p.h,-.92,6.1),p.h>this.camHeight?7:9.6,dt)
     this.camX=clamp(this.camX,p.x-3.83,p.x+3.83)
     const cx=clamp(this.camX*(onWall?.72:.91),-f.w+3,f.w-3)
-    const x=clamp(cx+(stage*-1.85)+(finish*3.28)+rumble*Math.sin(t*98)+swordIntro*(portrait?1.6:3.29)+bump*this.kick*.673,-f.w+1.76,f.w-1.76)
+    const x=clamp(cx-this.sway*.38+(stage*-1.85)+(finish*3.28)+rumble*Math.sin(t*98)+swordIntro*(portrait?1.6:3.29)+bump*this.kick*.673,-f.w+1.76,f.w-1.76)
     // Let the car rise into the frame rather than following a jump through
     // the lamp arms, tunnel braces or a checkpoint's crossbar.
     const y=h0+Math.min(this.camHeight*.68,Math.max(.24,7.92-height-(portrait&&!far?1.37:0)))+rumble*Math.cos(t*82)
     const eye=tr.point(p.s-back,x,y)
     cam.position.copy(eye)
     const ahead=(low?8.6:far?13.8:11.5)-red*7.45-gold*4.52
-    const look=tr.point(p.s+ahead,p.x*(alter?.39:.68)+p.vx*.032,Math.max(0,p.h)*.23+.52+stage*2.27)
+    const look=tr.point(p.s+ahead,p.x*(alter?.39:.68)+p.vx*.032+this.sway*1.81,Math.max(0,p.h)*.23+.52+stage*2.27)
     const since=!!(p.fall||p.restore>.97)
     if(since)look.y-=.93
     this.aim.copy(look)
@@ -242,8 +250,20 @@ export class World{
     cam.lookAt(this.aim)
     this.roll=follow(this.roll,(f.bank*.61+.037*p.sliding)*speed,6.1,dt)
     cam.rotateZ((1-shot)*this.roll+(g.focus?.side||1)*shot*.086+rumble*.013*Math.sin(t*119)-swordIntro*.078+bump*this.kick*.014)
-    const fov=(low?62:far?54:57.5)+(portrait?7:0)+(pace*6.9+this.zoom*6.44)*speed-stage*3.4-finish*4.48-bump*4.36-red*4.12
+    const fov=(low?62:far?54:57.5)+(portrait?7:0)+(pace*6.9+this.zoom*6.44+jet*3.49-slide*1.48)*speed-stage*3.4-finish*4.48-bump*4.36-red*4.12
     cam.aspect=w/h;cam.fov=lerp(fov,portrait?59:48.4,shot);cam.updateProjectionMatrix()
+    // Anticipate the exit without losing a sideways car at the narrow
+    // edge of a phone. Correct in camera space, including the bank angle.
+    if(!p.fall&&!p.rebuild&&shot<1){
+       const local=this.goal.copy(tr.point(p.s,p.x,p.h+.74)).sub(cam.position)
+       local.applyQuaternion(this.inverse.copy(cam.quaternion).invert())
+       const weight=(1-shot)*(1-stage)*(1-finish)
+       const angle=Math.atan2(local.x,-local.z)
+       cam.rotateY(-angle*(portrait?.911:.49+.21*slide)*weight)
+       const slope=Math.atan2(local.y,Math.hypot(local.x,local.z))
+       const lowest=Math.atan((portrait?-.236:-.38+slide*.073)*Math.tan(cam.fov*Math.PI/360))
+       cam.rotateX(Math.min(0,slope-lowest)*weight)
+    }
     cam.updateMatrixWorld()
  }
  draw(g,w,h,dt,{start=0,finish=0,eco=false}={}){
