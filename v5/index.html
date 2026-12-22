@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+  <meta name="theme-color" content="#080e1c">
+  <meta name="description" content="开盒组装八款迷你四驱车，在 5 条 8 公里赛道上与劲敌较量。入弯漂移，蓄满金焰，释放专属技击毁对手。">
+  <title>四驱大冒险 · Gene</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' fill='%2308101d' rx='10'/%3E%3Cpath d='M4 33 17 12h23L26 34h-9l9-14h-4L13 33z' fill='%23dcff22'/%3E%3C/svg%3E">
+  <script id="file-launch">if(location.protocol==='file:')location.replace(new URL('四驱大冒险.html',location.href))</script>
+  <link rel="stylesheet" href="game.css">
+  <script type="importmap">{"imports":{"three":"./lib/three.module.js"}}</script>
+</head>
+<body>
+<main id="game" data-screen="boot" tabindex="-1">
+  <div id="backdrop"></div>
+  <canvas id="view" aria-label="三维车库和四驱竞速赛道"></canvas>
+  <canvas id="wind" aria-hidden="true" hidden></canvas>
+  <section id="home" data-mode="box" aria-label="四驱车工坊" hidden>
+    <header class="brand">
+      <h1>四驱<span>大冒险</span></h1>
+      <div class="brandline"><b>GENE</b><i></i> RACING ADVENTURE</div>
+    </header>
+    <nav id="nav" aria-label="游戏菜单">
+      <button data-action="record" aria-label="赛道纪录" title="赛道纪录" data-ico="cup"></button>
+      <button data-action="help" aria-label="操作指南" title="操作指南" data-ico="help"></button>
+      <button data-action="sound" aria-label="声音" title="声音 M"></button>
+      <button data-action="settings" aria-label="设置" title="设置" data-ico="gear"></button>
+      <button data-action="full" aria-label="全屏" title="全屏" data-ico="expand"></button>
+    </nav>
+    <div id="spin" role="img" aria-label="左右滑动选择车盒，点击打开"></div>
+    <div id="browse">
+      <button data-action="prev" data-ico="prev" aria-label="上一款"></button>
+      <button data-action="next" data-ico="next" aria-label="下一款"></button>
+    </div>
+    <div class="spin-hint" id="hint"></div>
+    <button id="returnKit" data-action="returnKit" hidden><span data-ico="back"></span>重新选车</button>
+    <div id="info">
+      <article id="model" aria-live="polite">
+        <div class="ident"><b id="carNo">01</b><span id="english"></span></div>
+        <div class="title-line"><h2 id="name"></h2><span id="maker"><i></i><span id="country"></span></span></div>
+        <div id="specs">
+          <div class="telemetry" id="meters"></div>
+          <div class="special">
+            <div id="emblem"></div>
+            <div class="move-info"><div class="skill-name"><h3 id="move"></h3><b>专属技</b><span id="cooldown"></span><kbd class="garage-key">按 <strong>F</strong> 释放</kbd></div>
+              <p id="detail"></p><small id="linkSpec"></small>
+            </div>
+          </div>
+        </div>
+        <div id="partsInfo" hidden>
+          <div class="part-label"><span id="partId">A</span><b id="partName">车身整流罩</b></div>
+          <p id="partDetail"></p>
+          <div id="partNav" role="group" aria-label="查看零件"></div>
+        </div>
+        <div id="assembly" hidden>
+          <div><b id="step">展开组件</b><span id="fraction">0%</span></div>
+          <div class="buildBar"><i id="built"></i></div>
+        </div>
+      </article>
+      <div id="actions">
+        <button class="primary" data-action="unbox" id="openKit"><span data-ico="box"></span>打开车盒<span data-ico="next"></span></button>
+        <button class="primary" data-action="assemble" id="buildKit" hidden><span data-ico="tools"></span>一键组装<span data-ico="next"></span></button>
+        <button data-action="useKit" id="useKit" hidden><span data-ico="check"></span>使用已组装赛车</button>
+        <button data-action="skipBuild" id="skipBuild" hidden>跳过动画<span data-ico="next"></span></button>
+      </div>
+    </div>
+    <section id="pit" aria-label="改装盒" hidden>
+      <div id="pitCar"><div><em>04</em><b id="pitName"></b><small id="pitLivery"></small></div><p id="pitSkill"></p></div>
+      <div id="pitDials"></div>
+      <button id="armory" data-action="armory" aria-haspopup="dialog">
+        <span id="weaponView" aria-hidden="true"></span>
+        <span class="item-label"><small id="weaponLabel">第二绝招</small><b id="weaponName"></b></span>
+        <strong id="weaponState"></strong><span data-ico="next"></span>
+      </button>
+      <div id="pitHeading"><b>改装盒</b><small>点选零件，或拖到赛车上</small></div>
+      <div id="pitCase" role="group" aria-label="选择马达、轮胎和传动齿轮"><div id="sockets"></div></div>
+      <div id="fittingNote" role="status"></div>
+      <div id="pitButtons">
+        <button id="tuneCar" data-action="challenges"><span data-ico="cup"></span>专属挑战 <small id="kitGrade"></small></button>
+        <button id="paintCar" data-action="edition"><span data-ico="paint"></span>涂装</button>
+        <button class="primary" data-action="entry" id="start"><span data-ico="flag"></span>参赛<span data-ico="next"></span></button>
+      </div>
+    </section>
+    <div id="collection"><b>赛车图鉴</b><span id="collected"></span><i></i><small id="shelfSeries">GENE RACING SERIES</small><button id="cupResume" data-action="cup" hidden>继续锦标赛</button></div>
+    <div id="roster" role="group" aria-label="选择赛车"></div>
+    <div id="benchFoot" hidden><span>01　选车</span><i></i><span>02　开盒</span><i></i><span>03　组装</span><i></i><span>04　改装</span><i></i><span>05　参赛</span></div>
+  </section>
+  <section id="race" hidden aria-label="比赛">
+    <div class="race-dim"></div>
+    <div id="place"><strong id="rank">15</strong><small>/ 24</small><b>名次</b></div>
+    <div id="tally"><span data-ico="cell"></span><b id="cells">00</b><span id="gap" hidden></span></div>
+    <div id="lap">
+      <div class="split"><b id="stage"></b><span id="skyTag"></span><small id="distance"></small></div>
+      <div class="stripe"><div id="progress"></div><div id="pursuit"></div><i id="retryMark" hidden></i><i id="ghostMark" hidden></i><i id="mark"></i></div>
+      <div id="lapNote"><span id="remaining"></span><span id="lapText"></span></div>
+    </div>
+    <nav id="live-menu" aria-label="赛中操作">
+      <time id="clock">00:00.00</time>
+      <button data-action="camera" data-ico="camera" title="切换镜头 C" aria-label="切换镜头"></button>
+      <button data-action="pause" data-ico="pause" title="暂停 P" aria-label="暂停"></button>
+    </nav>
+    <div id="scoreKD" role="group" aria-label="本局战绩">
+      <div class="victories"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M1 1l6 1 11 12 2-2 2 2-3 3 4 4-2 2-4-4-3 3-2-2 2-2L2 7zM23 1l-1 6-6 6-4-4 5-7zM8 12l4 4-2 2 2 2-2 2-3-3-4 4-2-2 4-4-3-3 2-2 2 2z"/></svg>击杀 <b id="kills">0</b></div>
+      <div class="losses"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M12 1C5 1 2 5 2 11q0 5 5 6v5h3v-3h1v3h2v-3h1v3h3v-5q5-1 5-6C22 5 19 1 12 1m-7 8q6 0 6 4-6 3-6-4m14 0q0 7-6 4 0-4 6-4"/></svg>死亡 <b id="deaths">0</b></div>
+    </div>
+    <canvas id="knockout" width="1200" height="380" role="status" aria-live="polite" hidden></canvas>
+    <div id="battle">
+      <div id="armor" aria-label="车身耐久">
+        <svg viewBox="0 0 24 26" aria-hidden="true"><path d="m12 1 10 4v8q-1 7-10 12Q3 20 2 13V5z" fill="currentColor"/><path d="M10 6h4v5h4v4h-4v4h-4v-4H6v-4h4z" fill="#061420"/></svg>
+        <i></i><i></i><i></i>
+      </div>
+      <div id="competitor"><strong id="aceName">劲敌</strong><span id="versus"></span></div>
+    </div>
+    <div id="alert" role="status" hidden><b id="alertName"></b><span id="alertAction"></span><i></i></div>
+    <div id="shot" hidden>
+       <div id="moment"><em>击毁瞬间</em><span id="slowRate"></span></div>
+       <div id="finishMove"></div>
+    </div>
+    <div id="impactCount" hidden></div>
+    <div id="notice" role="status" hidden></div>
+    <div id="forecast" hidden></div>
+    <div id="count" hidden></div>
+    <div id="meter">
+       <svg viewBox="0 0 210 160" class="dial" aria-hidden="true">
+          <path class="band-base" d="M 24 143 A 91 91 0 1 1 186 143" pathLength="100"/>
+          <path id="band" d="M 24 143 A 91 91 0 1 1 186 143" pathLength="100"/>
+          <path class="ticks" d="M 36 137 A 78 78 0 1 1 174 137" pathLength="100"/>
+       </svg>
+       <div class="digits"><b id="speed">000</b><span>KM/H</span><div class="charge"><i id="drift"></i></div></div>
+    </div>
+    <div id="navigator" hidden aria-label="前方弯道">
+       <canvas width="328" height="238" id="turnMap" aria-hidden="true"></canvas>
+       <div><b id="turnName"></b><small id="turnDistance"></small></div>
+       <span id="slideCue" hidden></span>
+    </div>
+    <div id="driftGauge" hidden>
+       <svg viewBox="0 0 256 60" aria-hidden="true">
+         <path d="M9 7 Q128 89 247 7" class="gaugeBack"/>
+         <path d="M9 7 Q128 89 247 7" id="slipArc" pathLength="100"/>
+         <path d="m70 31 -3 11 M155 41 l2 12" class="gaugeTicks"/>
+       </svg>
+       <b id="driftLabel"></b><span id="driftTip"></span>
+    </div>
+    <div id="controls" role="group" aria-label="赛车技能"></div>
+    <button type="button" id="skillCue" data-action="cast" data-id="3" hidden>
+       <span id="cueVerb">按</span><kbd id="cueKey">F</kbd><b id="cueText"></b><i></i>
+    </button>
+    <button type="button" id="linkPrompt" data-action="cast" data-id="3" hidden><kbd id="linkKey">F</kbd><b id="linkName"></b><span id="linkMove"></span><em id="linkClock"></em><i></i></button>
+    <div id="drive" hidden>
+       <div class="stick" id="stick" aria-label="左右转向，上推加速，下拉刹车"><div id="lever"></div></div>
+       <button type="button" id="handbrake" aria-keyshortcuts="E J" aria-pressed="false" aria-label="转向时按住漂移，松开喷射">
+          <svg viewBox="0 0 52 36" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true">
+            <path d="M4 33Q29 31 20 20T16 2M12 35Q41 30 29 16Q20 7 28 3" stroke-dasharray="7 2.2"/>
+            <g transform="rotate(36 34 15)"><path d="M23 10 26 4H42L45 10V22H23Z" fill="currentColor" stroke-linejoin="round"/>
+            <path d="M26 11H42M25 17H30M38 17H43" stroke="#102142"/></g>
+          </svg><b>漂移</b>
+       </button>
+       <button data-action="jump" id="jump" data-ico="jump" title="跳跃" aria-label="跳跃"></button>
+       <button data-action="rescue" id="rescue" data-ico="reset" title="回到赛道" aria-label="回到赛道"></button>
+    </div>
+    <div class="key-help"><span><kbd>A</kbd><kbd>D</kbd> 转向</span><span><kbd>W</kbd> 加速</span><span><kbd>S</kbd> 刹车</span><span><kbd>空格</kbd> 跳跃</span><span class="drift-shortcut" id="driftKey"><kbd>E</kbd> 漂移</span><span><kbd>R</kbd> 复位</span></div>
+    <div class="power-time" hidden><span id="castName"></span><i id="castTime"></i></div>
+  </section>
+  <canvas id="burst" aria-hidden="true" hidden></canvas>
+  <div id="modal" hidden>
+    <section id="panel" role="dialog" aria-modal="true" aria-labelledby="title" tabindex="-1">
+      <header><h2 id="title"></h2><button data-ico="close" data-action="close" title="关闭" aria-label="关闭" id="close"></button></header>
+      <div id="content"></div>
+    </section>
+  </div>
+  <aside id="toast" role="status" hidden></aside>
+  <div id="boot" role="status">
+    <article id="firstLoad">
+      <div class="launch-lockup">
+        <span class="gene-avatar" role="img" aria-label="Gene 的头像"></span>
+        <section><small>RACING ADVENTURE</small><h2>四驱<strong>大冒险</strong></h2><p>Gene</p></section>
+      </div>
+      <aside class="loading-strip"><span id="garageNote">正在进入车库</span><i><b></b></i></aside>
+    </article>
+    <article id="raceLoad" hidden>
+      <img id="entryScene" alt=""><img id="entryCar" alt="">
+      <header><em id="entryEvent"></em><small id="entryDistance"></small><span class="gene-pass"><span class="gene-avatar" role="img" aria-label="Gene 的头像"></span>Gene</span></header>
+      <section>
+        <small id="entryCode"></small>
+        <h2 id="entryCourse"></h2>
+        <p id="entryName"></p><p id="entryRival"></p>
+      </section>
+      <footer>
+        <small id="entryMove"></small>
+        <h3 id="entryLink"></h3>
+        <p id="entryHelp"></p>
+        <aside class="loading-strip"><span id="loadNote"></span><i><b></b></i></aside>
+      </footer>
+    </article>
+  </div>
+  <noscript>请开启 JavaScript 后载入四驱大冒险。</noscript>
+</main>
+<!--personal-score-->
+<script type="module" src="src/main.js"></script>
+</body>
+</html>

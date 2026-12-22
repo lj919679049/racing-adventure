@@ -1,4 +1,14 @@
-# 赛车大冒险
+# 四驱大冒险
+
+## v5.1.0 · 五大劲敌
+
+**[打开单人版](https://lj919679049.github.io/racing-adventure/v5/)**　·　[旋风冲锋对战原始战神](https://lj919679049.github.io/racing-adventure/v5/?car=cyclone&course=marina)　·　[源码与操作说明](https://github.com/lj919679049/racing-adventure/tree/v5.1.0)　·　[离线版与完整项目](https://github.com/lj919679049/racing-adventure/releases/tag/v5.1.0)
+
+五条赛道各有一位会主动攻击的劲敌。用旋风冲锋挑战日落港城，留意原始战神先超车再开火的尾部空气炮。按 **F** 开启冲锋龙卷风，主招持续 4.75 秒，身后气流会挡住追兵。穿过两道风圈可以二次起跳。
+
+方向键配合 **E** 漂移，松开喷射。**Q** 格挡，**空格** 起跳。用同一辆车拿到两颗星后，在「04 改装」装上专属武器，按 **X** 使用第二绝招。
+
+![五位劲敌与赛道交锋](https://raw.githubusercontent.com/lj919679049/racing-adventure/v5.1.0/preview/rivals.jpg)
 
 ## v4.0.0 · 弯道漂移与连杀
 
