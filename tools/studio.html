@@ -9,9 +9,9 @@ const renderer=new T.WebGLRenderer({canvas:document.querySelector('canvas'),anti
 renderer.setPixelRatio(1);renderer.setClearColor(0,0)
 renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.21
 const garage=new Garage(renderer,environment(renderer))
-window.photo=(n=0,az=-.815,el=.53,w=1024,h=614,size=1.39)=>{
+window.photo=(n=0,az=-.815,el=.53,w=1024,h=614,size=1.39,finish=0)=>{
  renderer.setSize(w,h,false)
- garage.pick(n);garage.photo(w,h,az,el,size)
+ garage.pick(n,finish);garage.photo(w,h,az,el,size)
  return renderer.domElement.toDataURL()
 }
 window.photo()

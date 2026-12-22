@@ -104,6 +104,7 @@ for(const id of CAR_ORDER){
  assert(plan.start.ticks+2400<=g.ticks)
  assert(plan.mark!==id)
  assert(plan.incident>=0&&plan.incident<=20)
+ assert(plan.start.cars[0].s+20*111/.84<g.road.length)
  assert(pointAt(plan.tape,plan.from))
  assert.equal(plan,g.recorder.finish(g))
  const a=replaySegment(plan,plan.mark,g.road),b=replaySegment(plan,plan.mark,g.road)
@@ -123,8 +124,8 @@ for(const id of CAR_ORDER){
     game.advance(.299)
     assert.equal(before,freeze(checkpoint(game)))
     game.advance(25,{gas:true})
-    assert(game.ended&&trialScore(game).elapsed<=20)
-    assert(game.p.finish||game.ticks-plan.start.ticks===2400)
+    assert(game.ended&&trialScore(game).elapsed===20)
+    assert.equal(game.ticks-plan.start.ticks,2400)
     assert(!keepGhost(game,store))
  }
  assert.equal(freeze(checkpoint(a)),freeze(checkpoint(b)))

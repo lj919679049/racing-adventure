@@ -3,7 +3,7 @@ import {makeRenderer,World} from './world.js'
 import {skies} from './horizon.js'
 import {CUP,stars,careerFrom,install,tune,grant,newCup,scoreHeat} from './career.js'
 import {RunTape,replaySegment,trialScore,keepGhost,readGhost} from './telemetry.js'
-import {tuneView,cupView,loansView,raceView,trialView,ghostButtons} from './paddock.js'
+import {tuneView,editionView,cupView,loansView,raceView,trialView,ghostButtons} from './paddock.js'
 import {LINKS} from './follow-up.js'
 import {GrandPrix} from './race.js'
 import {advanceScene} from './impact.js'
@@ -175,6 +175,7 @@ export class Adventure{
    el('hint').innerHTML=(ready?icon('rotate'):box?'<i></i>':'')+hint+(box?'<i></i>':'')
    el('spin').setAttribute('aria-label',hint||'组装赛车')
    if(tray)this.inspect(0)
+   if(ready||tray)this.schedulePrep()
    if(ready&&!s.built[s.model]){
       s.built[s.model]=true;this.save()
    }
@@ -265,6 +266,50 @@ export class Adventure{
    if(k==='camera'&&this.world)this.world.mode=s.camera
    this.save()
  }
+ schedulePrep(){
+   if(this.warming||this.world||this.queuedPrep)return
+   this.queuedPrep=setTimeout(()=>{
+      this.queuedPrep=0
+      if(this.state!=='home'||this.busy||this.world||!this.maps||
+         !['tray','ready'].includes(this.shop.mode))return
+      this.warming=this.primeTrack().catch(e=>{this.preloadError=e}).finally(()=>{this.warming=null})
+   },365)
+ }
+ async primeTrack(){
+   const {model,course,career}=this.settings
+   const world=new World(this.renderer,this.env,this.maps)
+   this.tr=new Circuit(course)
+   world.setup({road:this.tr,model,paint:career.garage[model].paint,p:{x:0}})
+   this.world=world
+   await this.warmRenderer()
+ }
+ async warmRenderer(){
+   this.renderer.toneMapping=T.ACESFilmicToneMapping
+   const studio=this.renderer.compileAsync(this.garage.scene,this.garage.camera)
+   const pending=this.world.prepare(this.eco)
+   this.renderer.toneMapping=T.ACESFilmicToneMapping
+   await Promise.all([studio,pending])
+ }
+ briefing(model,course,mode,heat,weather){
+   const data=ROUTES[course],car=CARS[model],link=LINKS[model]
+   const trial=mode==='trial',route=WORLDS[data.worlds[trial?this.plan.start.splits.length>>2:0]]||WORLDS[data.worlds[0]]
+   const art=route.bg+(weather===3&&route.bg!=='marina'?'-winter':'')
+   const d=el('raceLoad')
+   el('firstLoad').hidden=true;d.hidden=false
+   el('boot').hidden=false
+   el('entryScene').src=asset(art+'.webp')
+   el('entryCar').src=!trial&&this.settings.career.garage[model].paint?asset('edition-'+model+'.webp'):modelPic(model)
+   d.style.setProperty('--tone',link.tone)
+   txt('entryEvent',trial?'换车试驾':heat?heat.tag:mode==='ghost'?'挑战个人幽灵':'大奖赛')
+   txt('entryCode',heat?'CHAMPIONSHIP   /   0'+(CUP.indexOf(heat)+1)+'   OF   03':trial?'TIME TRIAL   /   '+this.plan.reason:mode==='ghost'?'PERSONAL BEST':'GRAND PRIX   /   '+(data.id||'WORLD TOUR'))
+   txt('entryCourse',data.title)
+   txt('entryDistance',trial?'20 SEC   /   '+(this.plan.at/1000).toFixed(2)+' KM':courseLength(course)+'   /   '+CLIMATES[weather])
+   txt('entryName',car.name+'   /   '+car.english)
+   txt('entryMove',(this.touch?'点亮起的大招键':'按 F 或 4')+'释放「'+car.skill+'」')
+   txt('entryLink','追击 · '+link.name)
+   txt('entryHelp',link.hint)
+   txt('loadNote',trial?'正在还原车阵':'正在准备赛道')
+ }
  async begin(mode='single',choice){
    const s=this.settings,trial=mode==='trial',cup=mode==='cup'?s.career.cup:null
    if(this.busy||trial&&(!this.plan||!CARS[choice]||choice===this.plan.model))return
@@ -280,19 +325,20 @@ export class Adventure{
    else{this.plan=this.savedRace=this.heatResult=this.loan=null}
    this.busy=true;this.hidePanel()
    this.clear()
-   this.goto('grid');el('boot').hidden=false
-   txt('loadNote',trial?'换车试驾 · '+CARS[model].name:'准备赛道  ·  '+ROUTES[course].title)
+   this.goto('grid')
+   const weather=trial?this.plan.start.conditions:heat?heat.weather:mode==='ghost'?best.weather:s.weather
    try{
+     this.briefing(model,course,mode,heat,weather)
      await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))
      if(!await this.pending){this.illustrations();if(!await this.pending)throw this.problem}
      const {camera,reduced}=this.settings
      this.audio.voices?.stop()
      if(this.settings.sound&&this.settings.voice)this.audio.voices?.prepare(model)
+     if(this.warming)await this.warming
      if(!this.world)this.world=new World(this.renderer,this.env,this.maps)
      if(this.tr?.id!==course)this.tr=new Circuit(course)
      this.world.mode=camera;this.world.keyboard=!this.touch
      const seed=cup?cup.seed:mode==='ghost'?best.seed:Math.floor(Math.random()*0x10000000)
-     const weather=heat?heat.weather:mode==='ghost'?best.weather:s.weather
      const g=this.g=trial?replaySegment(this.plan,model,this.tr,reduced):
         new GrandPrix({circuit:this.tr,course,model,weather,seed,reduced})
      if(!trial){
@@ -306,6 +352,11 @@ export class Adventure{
      this.garage.pick(model,g.paint)
      this.root.style.setProperty('--accent',g.spec.colors[4])
      this.world.setup(this.g)
+     if(!this.world.prepared){
+        txt('loadNote','正在准备光影和特效')
+        await this.warmRenderer()
+     }
+     txt('loadNote','赛车就位')
      this.hud.load(model,this.tr)
      this.audio.beat=0;this.audio.next=0;this.audio.lastKO=-1;this.audio.highestKO=0
      this.finishTime=0;this.lastWreck=-3;this.grid=trial?1.9:2.85;this.replayStart=0
@@ -461,7 +512,13 @@ export class Adventure{
        else this.begin(this.mode==='ghost'?'ghost':'single')
        break
     }
-    case 'tuning':case 'cup':case 'loans':this.openPanel(kind);break
+    case 'tuning':case 'cup':case 'loans':case 'edition':this.openPanel(kind);break
+    case 'fitEdition':
+       if(this.modal==='edition'){
+          this.openPanel('tuning')
+          this.do('paint',n)
+       }
+       break
     case 'part':case 'paint':{
        if(this.modal!=='tuning')break
        const s=this.settings,kit=s.career.garage[s.model]
@@ -585,12 +642,13 @@ export class Adventure{
    el('home').inert=true;el('race').inert=true;el('modal').hidden=false;el('toast').hidden=true
    const extra=kind==='results'||kind==='trialResult'
    el('close').hidden=extra
-   const titles={cup:'三站锦标赛',table:'车手积分榜',loans:'挑一辆试驾车',tuning:'改装与挑战',trialResult:kind==='trialResult'?(trialScore(g).won?'挑战成功':trialScore(g).tie?'平分秋色':'再战这段路'):'试驾结果',mix:'配乐与音量',pause:'比赛暂停',voices:'技能语音',settings:'设置',help:'操作指南',record:'赛道纪录',tracks:'选择赛道',results:g?.p.rank===1?'夺得冠军':'比赛结束'}
+   const titles={edition:'稀有涂装',cup:'三站锦标赛',table:'车手积分榜',loans:'挑一辆试驾车',tuning:'改装与挑战',trialResult:kind==='trialResult'?(trialScore(g).won?'挑战成功':trialScore(g).tie?'平分秋色':'再战这段路'):'试驾结果',mix:'配乐与音量',pause:'比赛暂停',voices:'技能语音',settings:'设置',help:'操作指南',record:'赛道纪录',tracks:'选择赛道',results:g?.p.rank===1?'夺得冠军':'比赛结束'}
    txt('title',kind==='results'&&this.heatResult?.final?(this.heatResult.me.rank===1?'锦标赛总冠军':'锦标赛完赛'):titles[kind])
    const data=el('content')
    el('panel').dataset.dialog=kind
    const car=CARS[g?.model??s.model]
    if(kind==='tuning')data.innerHTML=tuneView(this)
+   if(kind==='edition')data.innerHTML=editionView(this)
    if(kind==='cup'||kind==='table')data.innerHTML=cupView(this,kind==='table')
    if(kind==='loans')data.innerHTML=loansView(this)
    if(kind==='trialResult')data.innerHTML=trialView(this)
@@ -651,6 +709,7 @@ export class Adventure{
    else this.root.focus({preventScroll:true})
  }
  back(){
+   if(this.modal==='edition'){this.openPanel('tuning');return}
    if(this.modal==='voices'||this.modal==='mix'){this.openPanel('settings');return}
    if(this.modal==='table'){this.openPanel(this.tableFrom||'cup');return}
    if(this.modal==='loans'){this.openPanel(this.g?.trial?'trialResult':'results');return}

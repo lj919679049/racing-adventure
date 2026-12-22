@@ -17,13 +17,14 @@ function foliage(pine){
       const a=pine?20:12
       const n=.36+f()*.64
       const col=pine?'rgb('+Math.round(12+n*26)+','+Math.round(41+n*52)+','+Math.round(61+n*47)+')':
-         'rgb('+Math.round(18+n*68)+','+Math.round(91+n*82)+','+Math.round(32+n*41)+')'
-      g.beginPath();g.moveTo(-s*3,y+11)
+         'rgb('+Math.round(35+n*90)+','+Math.round(72+n*72)+','+Math.round(47+n*31)+')'
+      if(!pine&&f()>.906)continue
+      g.beginPath();g.moveTo(-s*3,y+(pine?11:5))
       g.quadraticCurveTo(x*.52,y-dy*.165,x,y-dy)
-      g.quadraticCurveTo(x*.61,y-dy*.535,-s*3,y-a)
+      g.quadraticCurveTo(x*.61,y-dy*(pine?.535:.428),-s*3,y-a)
       g.closePath();g.fillStyle=col;g.fill()
       if(!pine){
-         g.strokeStyle='#b2df5049';g.lineWidth=1.76;g.beginPath()
+         g.strokeStyle=f()<.3?'#fbe18858':'#181f203d';g.lineWidth=.84+f()*1.87;g.beginPath()
          g.moveTo(0,y);g.quadraticCurveTo(x*.62,y-dy*.32,x,y-dy);g.stroke()
          continue
       }
@@ -42,9 +43,9 @@ function foliage(pine){
          g.beginPath();g.ellipse(X,Y-10,size*.893,size*.51,-s*.64,0,TAU);g.fill()
       }
    }
-   const col=pine?'#d6eaff':'#8dc84b'
+   const col=pine?'#d6eaff':'#afa565'
    g.beginPath();g.moveTo(0,0);point(-6,h);point(1,h);g.fillStyle=col;g.fill()
-   point(8,h);g.fillStyle=pine?'#96b2d0':'#306e32';g.fill()
+   point(8,h);g.fillStyle=pine?'#96b2d0':'#5c6130';g.fill()
  })
 }
 function branch(n){
@@ -97,9 +98,9 @@ function palm(){
     const a=j*2.399963
     const t=j/22
     const len=4.82+1.43*Math.sin(t*Math.PI)+f()*1.14
-    const pitch=.594-1.64*t
-    const tint=new T.Color(0x549b51).lerp(new T.Color(0xf1ffb6),t*.753+f()*.158)
-    b.add(leaf,'frond',tint,1.36,9+.17*t,0,len*(.354+.142*f()),6.37,len,pitch,a,.661*(f()-.5))
+    const pitch=.658-1.691*t+(f()-.5)*.337
+    const tint=new T.Color(0x8b724b).lerp(new T.Color(0xb7dfa1),Math.min(1,t*1.91+f()*.35))
+    b.add(leaf,'frond',tint,1.36,9+.17*t,0,len*(.238+.113*f()),6.64,len,pitch,a,1.12*(f()-.5))
  }
  return b.build()
 }
@@ -107,12 +108,42 @@ function bush(){
  const b=new Parts(),f=rng(93),leaf=branch(3)
  for(let j=0;j<46;j++){
     const a=j*2.4,t=j/46,len=1.68+f()*1.33
-    b.add(leaf,'frond',j%3?0xe1f994:0x80b368,.35*Math.sin(a),0,.35*Math.cos(a),len*.53,2,len,.039-1.3*t,a,.91*(f()-.5))
+    b.add(leaf,'frond',j%3?0xc8d791:0x83987b,.35*Math.sin(a),0,.35*Math.cos(a),len*.53,2,len,.039-1.3*t,a,.91*(f()-.5))
  }
  return b.build()
 }
 export function plants(p,sky,solid){
- const cut=map=>sky.shade(new T.MeshLambertMaterial({map,vertexColors:true,side:T.DoubleSide,alphaTest:.34,alphaToCoverage:true}))
+ const cut=map=>{
+   const m=sky.shade(new T.MeshLambertMaterial({map,vertexColors:true,side:T.DoubleSide,alphaTest:.27,alphaToCoverage:true}))
+   const fog=m.onBeforeCompile
+   m.customProgramCacheKey=()=>'wind-and-transmission'
+   m.onBeforeCompile=shader=>{
+     fog(shader)
+     shader.vertexShader='uniform float tide,storm; varying float leafLight;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+       #include <begin_vertex>
+       vec3 pWorld=(instanceMatrix*vec4(position,1.)).xyz;
+       float phase=dot(pWorld,vec3(.216,.173,.085));
+       float gust=sin(tide*1.91+phase)+.39*sin(3.6*tide+phase*2.7);
+       float wave=gust*(.117+.173*storm)*uv.y*uv.y;
+       transformed.xz+=vec2(wave,-.332*wave);
+       transformed.y+=.31*wave;
+       leafLight=.69+.235*cos(phase*1.632)+.076*gust;`)
+     shader.fragmentShader='varying float leafLight;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+       float tip=smoothstep(.22,.91,vMapUv.y);
+       float day=(1.-night*.76)*(1.-storm*.72);
+       vec3 toward=normalize(skyRay);
+       float sunDot=clamp(dot(toward,normalize(vec3(sin(yawSky-.51),.212,-cos(yawSky-.51)))),.0,1.);
+       float back=pow(sunDot,6.)*day*harborLevel;
+       vec3 transmitted=vec3(1.,.628,.202)*diffuseColor.g;
+       outgoingLight*=.572+.21*tip+.277*leafLight;
+       outgoingLight*=mix(vec3(.866,.853,.967),vec3(.66,.62,.843),harborLevel);
+       outgoingLight+=transmitted*(.083+tip*.25)*day*leafLight;
+       outgoingLight+=vec3(.219,.077,.017)*back*(.32+tip)*leafLight;
+       outgoingLight+=vec3(.005,.011,.016)*(1.-night*.67);
+       #include <opaque_fragment>`)
+   }
+   return m
+ }
  const mats={solid,bough:cut(foliage(true)),frond:cut(foliage(false))}
  p.bind('palm',palm(),mats,88)
  p.bind('bush',bush(),mats,128)
@@ -176,11 +207,21 @@ export function cliffs(p,sky,aggregate){
       vec2 a=vec2(pRock.x*.41+pRock.z*.29,pRock.y);
       vec3 grain=texture2D(strataNoise,a*vec2(.072,.188)).rgb;
       vec3 fold=texture2D(strataNoise,pRock.xz*.059).rgb;
+      vec2 loc=vec2(pRock.x*.071-pRock.z*.126,pRock.y*.27);
+      vec3 crust=texture2D(strataNoise,loc*vec2(.431,1.481)+fold.r*.053).rgb;
+      vec3 stria=texture2D(strataNoise,a*vec2(.017,.091)).rgb;
+      float erosion=texture2D(strataNoise,pRock.xz*.032+grain.br*.015).r;
+      float veil=abs(fract(erosion*2.03+.24*grain.r+.07*stria.g)-.5);
+      float fissure=1.-smoothstep(.002,.067,veil);
       float vein=sin(a.y*4.17+grain.r*2.+fold.r*3.8);
       float edge=.43*smoothstep(.861,1.,vein)+.124*abs(vein);
       float faces=grain.r*.44+fold.r*.56;
       outgoingLight*=.51+faces*.762+(grain.b-.46)*.916+edge*.284;
-      outgoingLight*=vec3(1.,.861+.248*faces,.83+.344*fold.b);
+      outgoingLight*=vec3(.964,.812+.266*faces,.87+.39*fold.b);
+      outgoingLight*=.598+.474*crust.r+.331*stria.r-.218*fissure+.261*(crust.g-.49);
+      float rust=smoothstep(.28,.772,stria.r+crust.r*.25);
+      outgoingLight*=mix(vec3(.721,.737,.799),vec3(1.,.984,.948),rust);
+      outgoingLight+=vec3(.025,.014,.019)*(1.-.4*rust);
       outgoingLight=mix(outgoingLight,outgoingLight*vec3(.577,.711,.78),storm*.808+cold*.151);
       float drift=smoothstep(.179,.581,topRock+faces*.592-.346+grain.g*.13);
       vec3 cap=vec3(.631,.735,.874)*(.616+grain.b*.581+fold.r*.21);

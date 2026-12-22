@@ -8,6 +8,9 @@ const HZ=10,INTERVAL=Math.round(1/STEP/HZ)
 const WIDTH=8,PERIOD=60
 export const TRIAL_SECONDS=20
 const TRIAL_TICKS=Math.round(TRIAL_SECONDS/STEP)
+// Even a loaner held at the speed cap along the inside of every corner
+// needs a complete 20 s of track. Leave extra room for contact impulses.
+const RUNWAY=Math.ceil(TRIAL_SECONDS*111/.84)+80
 const copyDuel=d=>{
  const {g,car,shot,...rest}=d
  return {...rest,shot:shot?{...shot,seen:new Set(shot.seen)}:null}
@@ -47,6 +50,7 @@ export function pointAt(t,time,out={}){
 export class RunTape{
  constructor(g){
    this.tape=entryFor(g)
+   this.limit=g.road.length-RUNWAY
    this.last={};this.recent=[];this.best=null
    this.personal=g.ghost||null
    this.sample(g)
@@ -62,14 +66,14 @@ export class RunTape{
    }
    const m=this.last,age=g.time
    if(age>.35){
-      // A late pass in the finishing straight outranks an early scrape.
+      // Prefer late setbacks when a complete replay still fits around them.
       const late=clamp((p.s-g.road.length*.74)/(g.road.length*.26))
       const rankDrop=p.rank-m.rank,elapsed=g.ticks
       const event=(kind,severity,reason,model)=>{
          const impact=severity+late*1.62+clamp(age/300)
          if(this.best&&impact<=this.best.impact)return
          const target=elapsed-6/STEP
-         const start=this.nearest(target,elapsed-1)
+         const start=this.nearest(target,elapsed-1,elapsed-TRIAL_TICKS+Math.ceil(.8/STEP))
          if(start)this.best={kind,impact,reason,model,start,tick:elapsed,at:p.s}
       }
       if(a.deaths>m.deaths)event('recover',9,'车身被击毁',4)
@@ -85,10 +89,10 @@ export class RunTape{
    Object.assign(m,{rank:p.rank,rails:a.rails,knock:p.knock,falls:a.falls,deaths:a.deaths,rivalHits:a.rivalHits,ahead:p.rank<g.rival.rank})
    if(g.ended)this.tape.time=p.finish||age
  }
- nearest(target,max){
+ nearest(target,max,min=0){
     let dist=Infinity,found=null
     for(const q of this.recent){
-       if(q.ticks>max)continue
+       if(q.ticks>max||q.ticks<min||q.cars[0].s>this.limit)continue
        const d=Math.abs(q.ticks-target)+(q.performing?120:0)
        if(d<dist){dist=d;found=q}
     }
@@ -97,7 +101,7 @@ export class RunTape{
  finish(g){
     if(this.done)return this.done
     if(g.ticks<TRIAL_TICKS||!this.tape.data.length)return null
-    const a=this.best||{reason:'最后冲刺',model:7,tick:g.ticks,at:g.p.s}
+    const a=this.best||{reason:'冲刺赛段',model:7,tick:g.ticks,at:g.p.s}
     const latest=g.ticks-TRIAL_TICKS
     let start=a.start
     if(!start||start.ticks>latest)start=this.nearest(latest,latest)
@@ -133,7 +137,9 @@ export function replaySegment(plan,model,circuit,reduced=false){
    g.climate.sample(g.p.s,g.weather)
    g.rank()
    g.ghost=plan.tape
-   g.trial={plan,from:g.time,start:g.ticks,end:g.ticks+TRIAL_TICKS}
+   const startS=g.p.s
+   const target=Math.max(plan.point.s,plan.at,startS+360)
+   g.trial={plan,from:g.time,start:g.ticks,end:g.ticks+TRIAL_TICKS,startS,span:(target-startS)*1.13}
    return g
 }
 export function trialScore(g){

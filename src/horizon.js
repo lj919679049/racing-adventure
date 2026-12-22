@@ -118,12 +118,17 @@ export class Horizon{
    this.ambient.groundColor.set(0x8a8496).lerp(this.b.set(0x9858db),dark)
    this.ambient.color.lerp(this.b.set(0xb6ceeb),rain*.67+snow*.291)
    this.ambient.intensity=1.731+.259*dark-.382*shade-.203*rain+flash
-   this.sun.color.copy(lookup('key'))
-   this.sun.intensity=(2.34-1.07*dark-1.231*shade)*(1-.71*rain-.312*snow)+flash*2.6
+   this.sun.color.copy(lookup('key')).lerp(this.b.set(0xcbdff5),rain*.93+snow*.517)
+   this.ambient.groundColor.lerp(this.b.set(0x526678),rain*.83).lerp(this.b.set(0xc5dcf7),snow*.792)
+   this.ambient.color.lerp(this.b.set(0xa8c7f0),rain*.68)
+   this.ambient.intensity+=.291*snow+.076*rain-.235*harbor*(1-dark)*(1-rain)
+   this.sun.shadow.intensity=.81-.338*rain-.155*snow
+   this.sun.intensity=(2.465-1.155*dark-1.231*shade)*(1-.868*rain-.429*snow)+flash*2.6
    this.rim.color.set(0xc5eaff).lerp(this.b.set(0xff8be7),dark)
-   this.rim.intensity=lerp(.82,2.095,dark)+shade*.65+snow*.19+flash*2
+   this.rim.color.lerp(this.b.set(0x9acaff),rain*.77)
+   this.rim.intensity=lerp(.83,1.837,dark)+shade*.65+snow*.19+rain*.185+flash*2
    this.scene.fog.color.copy(lookup('air')).lerp(this.b.set(0x9657a2),dusk).lerp(this.b.set(0x356490),shade)
-   this.scene.fog.color.lerp(this.b.set(dark>.56?0x284571:0x7295af),rain*.82).lerp(this.b.set(dark>.56?0x7491bb:0xd3e8fa),snow*.79)
+   this.scene.fog.color.lerp(this.b.set(dark>.56?0x284571:0x6585a3),rain*.82).lerp(this.b.set(dark>.56?0x7491bb:0xd3e8fa),snow*.79)
    this.scene.fog.near=(economy?49:67)-rain*25-snow*31
    this.scene.fog.far=(economy?193:252)-rain*48-snow*53
    this.scene.environmentIntensity=.951-.218*dark-.127*rain+.105*snow

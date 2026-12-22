@@ -383,6 +383,7 @@ export class GrandPrix{
    if(c.pad>0)cruise+=human?15:9.5
    if(c.returning)cruise=Math.max(cruise,98.4)
    if(c.turbo>0)cruise=Math.max(cruise,64+9*c.tier)
+   c.braking=!!brake
    if(brake)cruise=drift?style.speed*.903:19
    if(boost&&!brake)cruise=Math.max(91,cruise+21)
    if(mag)cruise+=3.5

@@ -3,6 +3,8 @@ import {bindRims,lightRims} from './drift-fx.js'
 import {impactCamera} from './impact.js'
 import {GhostCar} from './ghost.js'
 import {Garage,environment} from './garage.js'
+import {RaceReflections} from './reflections.js'
+import {Optics} from './optics.js'
 import {Horizon} from './horizon.js'
 import {Ribbon} from './ribbon.js'
 import {Scenery} from './scenery.js'
@@ -12,9 +14,9 @@ import {Pool,align} from './pool.js'
 import {Precipitation} from './precipitation.js'
 import {Breakup} from './breakup.js'
 import {repairPose} from './repair.js'
-import {GROUND_Y,ROLL_Y} from './mounts.js'
+import {GROUND_Y,ROLL_Y,track as gauge,axles} from './mounts.js'
 import {finishes,carGeometry,racingCar,deploySwords,falconGeometry} from './models.js'
-import {radial,PI2} from './mesh.js'
+import {radial,texture,PI2} from './mesh.js'
 import {follow,ease,clamp,lerp,CARS,TAU} from './data.js'
 
 class Pack{
@@ -22,6 +24,9 @@ class Pack{
    this.scene=scene
    const p=this.pool=new Pool(scene)
    this.mat=finishes(false)
+   this.mat.bright.color.setScalar(1.71)
+   this.mat.paint.roughness=.318
+   this.tail=new T.Color();this.emitter=new T.Color()
    bindRims(p)
    const mat=new T.MeshPhongMaterial({vertexColors:true,specular:0x787e98,shininess:36,side:T.DoubleSide})
    // Only a car between the camera and the driver can become translucent.
@@ -57,7 +62,19 @@ class Pack{
    p.add('wingman',lead,ghost,2)
    p.add('wingmate',mirror,ghost,2)
    const map=radial([[0,1],[.29,.97],[.61,.76],[.85,.27],[1,0]])
-   p.add('shadow','plane',new T.MeshBasicMaterial({map,transparent:true,depthWrite:false,color:0x040815,opacity:.83}),64)
+   p.add('shadow','plane',new T.MeshBasicMaterial({map,transparent:true,depthWrite:false,color:0x020511,opacity:.819}),164)
+   // Light pools live on the banked road, including at very low camera angles.
+   const trail=texture(96,256,(c,w,h)=>{
+     for(let y=0;y<h;y++){
+        const d=y/h,v=Math.pow(1-d,2.34)*Math.min(1,d/.126)
+        const r=w*(.154+.347*d),g=c.createLinearGradient(w*.5-r,0,w*.5+r,0)
+        for(const [u,k] of [[0,0],[.29,.34],[.5,1],[.71,.34],[1,0]]){
+           g.addColorStop(u,'rgba(255,255,255,'+v*k+')')
+        }
+        c.fillStyle=g;c.fillRect(0,y,w,1)
+     }
+   })
+   p.add('stop','plane',new T.MeshBasicMaterial({map:trail,blending:T.AdditiveBlending,transparent:true,depthWrite:false}),104,true)
    p.add('light','plane',new T.MeshBasicMaterial({map:radial([[0,1],[.17,.45],[.66,.096],[1,0]]),blending:T.AdditiveBlending,transparent:true,depthWrite:false}),142,true)
    this.cars=new Map();this.node=new T.Object3D();this.extra=new T.Object3D()
  }
@@ -65,6 +82,11 @@ class Pack{
     const cache=id+(paint?100:0)
     if(this.current===id&&this.paint===paint)return
     if(this.player)this.scene.remove(this.player)
+    for(const i of [this.current,id]){
+       if(i===undefined)continue
+       const shape=carGeometry(i,true,i===id?2:0).body.lite
+       for(const prefix of ['racer','veilracer'])this.pool.table[prefix+i].geometry=shape
+    }
     if(!this.cars.has(cache))this.cars.set(cache,racingCar(id,this.mat,true,paint))
     this.player=this.cars.get(cache)
     this.player.traverse(m=>m.layers.enable(1))
@@ -79,6 +101,8 @@ class Pack{
    const rayLength=ray.lengthSq()
    repairPose(this.player,g)
    const active=g.powers[3].active
+   const w=g.weather,night=tr.world(g.p.s)===2?1:tr.dusk(g.p.s)
+   const dusk=clamp(.1+.61*night+.372*w.wet+.19*w.ice+.681*w.roof)
    const team=active?g.formation:g.link.team
    if(g.model===7&&team){
       for(const wing of [team.left,team.right]){
@@ -112,7 +136,22 @@ class Pack{
       if(!tr.hole(c.s,c.x)&&!c.fall){
          const w=clamp(1-c.h*.076,.43,1)
          p.put('shadow',undefined,0,.049,.06,4.21*w,6.8*w,1,-PI2,c.yaw)
-         if(!c.id)p.put('shadow',undefined,0,.036,0,3.41*w,5.28*w,1,-PI2,c.yaw)
+         if(!c.id)p.put('shadow',undefined,0,.036,0,3.43*w,5.38*w,1,-PI2,c.yaw)
+         if(c.h<.39&&d<28&&coverage>.69){
+            const a=c.yaw+c.spin,cs=Math.cos(a),sn=Math.sin(a)
+            const size=1-ease(c.h/.39)
+            const wet=g.weather.wet,stop=c.braking||c.knock>.041
+            const length=.886+wet*2.21+night*.513+(stop?.74:0)
+            const tail=this.tail.set(c.elite?0xf5119a:0xff190c).multiplyScalar((stop?.731:.103)*dusk*(.463+wet)*size)
+            for(const dir of [-1,1]){
+               const tx=dir*gauge[c.type]
+               for(const z of axles[c.type]){
+                  p.put('shadow',undefined,cs*tx+sn*z,.069,cs*z-sn*tx,.847*size,1.045*size,1,-PI2,a)
+               }
+               const x=dir*.813,z=1.47+length*.5
+               p.put('stop',tail,x*cs+sn*z,.079,z*cs-sn*x,1.271*size,length,1,-PI2,a)
+            }
+         }
       }
       const roll=!c.id&&active&&g.model===0?TAU*5*ease((t-g.special.at)/g.spec.life):0
       const root=this.node
@@ -146,8 +185,11 @@ class Pack{
          if(c.id&&c.shield)p.put('light',0x7aeaff,0,.71,.5,4.62,2.193,1)
          const strong=!c.id&&(active||c.pad||g.powers[0].active)
          for(const side of [-1,1]){
-            const x=side*.68
-            p.put('light',strong?vivid:0xff2a1c,x,.51,1.86,strong?1.53:.69,strong?1.16:.44,1)
+            const x=side*.802
+            const bright=(c.braking||c.knock>.041)?1.72:.218+.556*dusk
+            this.emitter.set(c.elite?0xff328d:0xff1c12).multiplyScalar(bright)
+            p.put('light',this.emitter,x,.467,1.946,.884+bright*.274,.324+bright*.161,1)
+            if(strong)p.put('light',vivid,side*.48,.399,2.062,1.315,.966,1)
          }
          if(!c.id)p.put('light',c.flash?0xff2311:vivid,0,.32,0,2.87,4.14,1,-PI2)
       }
@@ -161,6 +203,7 @@ export class World{
    this.scene.environment=env.texture
    this.camera=new T.PerspectiveCamera(61,1,.17,500)
    this.sky=new Horizon(this.scene,art)
+   this.optics=new Optics(renderer)
    this.track=new Ribbon(this.scene,this.sky)
    this.scenery=new Scenery(this.scene,this.sky,this.track.surface.uniforms.aggregateMap.value)
    this.hazards=new Hazards(this.scene,this.sky)
@@ -182,9 +225,60 @@ export class World{
       if(key==='block'||key.startsWith('case')||key.startsWith('blade'))obj.castShadow=true
    }
    this.sky.sun.target.layers.enable(1)
+   this.reflections=new RaceReflections(this)
    this.weather=new Precipitation(this.scene)
    this.root=new T.Object3D();this.aim=new T.Vector3();this.goal=new T.Vector3();this.inverse=new T.Quaternion()
    this.shake=0;this.mode=0
+ }
+ async prepare(eco){
+   // Compile particles, breakaway panels and weather variants during
+   // loading. First use may be a frame-critical impact in the opening pack.
+   if(this.prepared)return
+   const r=this.renderer,to=r.getRenderTarget()
+   const o=this.optics,size=r.getDrawingBufferSize(o.size)
+   o.resize(size.x,size.y,eco)
+   r.toneMapping=T.NoToneMapping
+   r.shadowMap.enabled=true
+   this.sky.sun.castShadow=true
+   let tasks
+   try{
+      r.setRenderTarget(o.frame)
+      tasks=[r.compileAsync(this.scene,this.camera)]
+      if(!eco)tasks.push(r.compileAsync(o.lights,o.camera),r.compileAsync(o.reduce,o.camera))
+      r.setRenderTarget(to)
+      tasks.push(r.compileAsync(o.quick,o.camera))
+      if(!eco)tasks.push(r.compileAsync(o.screen,o.camera))
+   }finally{r.setRenderTarget(to)}
+   await Promise.all(tasks)
+   const tone=r.toneMapping
+   r.toneMapping=T.NoToneMapping
+   try{this.prime(o.frame)}finally{r.toneMapping=tone}
+   this.prepared=true
+ }
+ prime(target){
+   // Metal can defer the first buffer upload and pipeline creation to a
+   // draw. Touch one instance per effect while the loading page is up.
+   const r=this.renderer,dest=r.getRenderTarget(),keep=r.shadowMap.autoUpdate
+   const region=target.viewport.clone(),saved=[]
+   try{
+      r.shadowMap.autoUpdate=false
+      target.viewport.set(0,0,4,4)
+      r.setRenderTarget(target)
+      for(const m of this.scene.children){
+         if(!m.isMesh)continue
+         saved.push([m,m.visible,m.count,m.frustumCulled])
+         m.visible=true;m.frustumCulled=false
+         if(m.isInstancedMesh)m.count=1
+      }
+      r.render(this.scene,this.camera)
+   }finally{
+      for(const [m,visible,count,culled] of saved){
+         m.visible=visible;m.frustumCulled=culled
+         if(m.isInstancedMesh)m.count=count
+      }
+      target.viewport.copy(region)
+      r.setRenderTarget(dest);r.shadowMap.autoUpdate=keep
+   }
  }
  setup(g){
    if(g.road!==this.road){
@@ -194,7 +288,7 @@ export class World{
    }
    this.pack.pick(g.model,g.paint)
    this.shake=0;this.impact=0;this.kick=0;this.sway=0;this.camHeight=0;this.camX=g.p.x;this.roll=0;this.zoom=0
-   this.fx?.reset();this.weather.reset()
+   this.fx?.reset();this.weather.reset();this.optics.reset();this.reflections.reset()
  }
  event(e){
    if(['special','rebuild','revive','struck','slam','linkFire','linkLand'].includes(e.kind))this.shake=.45
@@ -281,8 +375,9 @@ export class World{
    this.follow(g,w,h,dt,start,finish)
    const s=g.p.s
    this.sky.update(this.camera,g.road,s,eco,g)
-   this.renderer.shadowMap.enabled=!eco
-   this.sky.sun.castShadow=!eco
+   this.renderer.shadowMap.enabled=true
+   this.sky.sun.shadow.autoUpdate=!eco
+   if(eco)this.sky.sun.shadow.intensity=0
    this.track.update(s,eco)
    this.scenery.update(s,g.time,eco,g.weather)
    this.hazards.update(g)
@@ -292,8 +387,9 @@ export class World{
    this.fx?.update(g,this.camera,dt,eco)
    this.weather.update(g,this.camera,start,eco)
    this.renderer.toneMapping=T.NoToneMapping
+   this.reflections.update(this,g,eco)
    this.track.surface.update(g,this,eco)
-   this.renderer.render(this.scene,this.camera)
+   this.optics.draw(this,g,eco)
  }
 }
 export function makeRenderer(canvas){

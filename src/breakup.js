@@ -44,6 +44,14 @@ export class Breakup{
  }
  update(g,camera,eco){
    const p=this.pool,tr=g.road
+   if(this.model!==g.model){
+      for(const i of [this.model,g.model]){
+        if(i===undefined)continue
+        const parts=shellGeometry(i,false,i===g.model)
+        for(const [key,geo] of Object.entries(parts))p.table['shell'+i+key].geometry=geo
+      }
+      this.model=g.model
+   }
    p.reset()
    for(const q of g.damage.items){
      const d=q.s-g.p.s

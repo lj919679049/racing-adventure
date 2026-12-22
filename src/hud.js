@@ -145,7 +145,9 @@ export class Dashboard{
       if(n&&!g.reduced)el(id).animate?.([{transform:'scale(1.52)',filter:'brightness(1.75)'},{transform:'none',filter:'none'}],{duration:320})
    }
    const banner=this.ko.update(g,dt,state==='run'&&el('alert').hidden&&p.returning<1.65)
-   const r=clamp(p.s/tr.length),sector=tr.section(p.s),world=WORLDS[tr.world(p.s)]
+   const trial=g.trial,plan=trial?.plan
+   const start=trial?.startS||0,span=trial?.span||tr.length
+   const r=clamp((p.s-start)/span),sector=tr.section(p.s),world=WORLDS[tr.world(p.s)]
    txt('rank',p.rank)
    txt('clock',g.trial?timer(TRIAL_SECONDS-(t-g.trial.from)):timer(p.finish||t))
    el('clock').classList.toggle('timed',!!g.trial)
@@ -161,7 +163,7 @@ export class Dashboard{
    for(const opponent of g.order){
      if(!opponent.id)continue
      const d=this.dots[shown++]
-     d.style.left=clamp(opponent.s/tr.length)*100+'%'
+     d.style.left=clamp((opponent.s-start)/span)*100+'%'
      if(shown===3)break
    }
    txt('speed',String(Math.round(p.v*3.6)).padStart(3,'0'))
@@ -188,14 +190,24 @@ export class Dashboard{
         if(!g.reduced)badge.animate?.([{transform:'scale(1.14) skew(-7deg)'},{transform:'scale(1) skew(-7deg)'}],{duration:220})
       }
    }
-   txt('distance',pad(sector+1)+' / '+pad(tr.gates.length))
-   txt('remaining',(Math.max(0,p.s)/1000).toFixed(2)+' / '+(tr.length/1000).toFixed(2)+' KM')
+   el('lap').classList.toggle('in-trial',!!trial)
+   el('pursuit').hidden=!!trial
+   el('retryMark').hidden=!trial
+   if(trial){
+      const delta=Math.round(plan.at-p.s)
+      el('retryMark').style.left=clamp((plan.at-start)/span)*100+'%'
+      txt('distance','TRIAL  /  '+TRIAL_SECONDS+' S')
+      txt('remaining',delta>0?plan.reason+' · '+delta+' m':'已通过 '+(plan.at/1000).toFixed(2)+' km')
+   }else{
+      txt('distance',pad(sector+1)+' / '+pad(tr.gates.length))
+      txt('remaining',(Math.max(0,p.s)/1000).toFixed(2)+' / '+(tr.length/1000).toFixed(2)+' KM')
+   }
    const ghost=pointAt(g.ghost,t)
    el('ghostMark').hidden=!ghost
    if(ghost){
-      el('ghostMark').style.left=clamp(ghost.s/tr.length)*100+'%'
+      el('ghostMark').style.left=clamp((ghost.s-start)/span)*100+'%'
       const gap=Math.round(p.s-ghost.s)
-      txt('lapText',(g.trial?'试驾 · 原车':'个人幽灵')+' '+(gap<0?'落后 ':'领先 ')+Math.abs(gap)+' m')
+      txt('lapText',(gap===0?'并驾':(gap<0?'落后':'领先'))+(g.trial?'原车':'幽灵')+(gap===0?'':' '+Math.abs(gap)+' m'))
       el('lapText').dataset.ahead=String(gap>=0)
    }else{
       txt('lapText',g.heat?'锦标赛 · 第 '+g.heat+' 站':tr.title(sector))

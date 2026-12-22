@@ -86,6 +86,29 @@ function asphalt(id){
       for(const x of [0,993])fill(x,0,31,h,'#595354')
       for(const x of [32,987])fill(x,0,5,h,'#fff0c6')
    }
+   // Embedded glass reflectors, paint chips and old tar seams.
+   for(let i=0;i<3;i++){
+      const x=291+i*221
+      for(let j=0;j<129;j++){
+         fill(x+(f()-.5)*9,f()*h,.5+2*f(),.38+3.1*f(),f()>.5?'#3c3a4659':'#16132250')
+      }
+      for(const y of [323,835]){
+         fill(x-5,y,10,8,'#12171e')
+         fill(x-4,y,8,6,'#65707c');fill(x-4,y+4,8,2,'#d3dcec')
+         fill(x-3,y+1,6,2,night?'#adfbff':'#fff3cc')
+      }
+   }
+   for(let j=0;j<8;j++){
+      const dx=(.5-f())*4,dy=2+f()*2
+      let x=f()*w,y=f()*h
+      g.beginPath();g.moveTo(x,y)
+      for(let k=0;k<25;k++){
+         x+=dx+(f()-.5)*6.4;y+=dy+(f()-.5)*4.7
+         g.lineTo(x,y)
+      }
+      g.lineWidth=.68+f()*1.17;g.strokeStyle='#0b101c49';g.stroke()
+      g.lineWidth=3.6;g.strokeStyle='#0e15230c';g.stroke()
+   }
    shine(w*.54,172,'#abc8ff',night?'14':'11')
    for(let y of [0,512]){
      fill(0,y,w,2,'#030710c2');fill(0,y+2,w,1,'#cdd7e57d')
@@ -106,6 +129,23 @@ function wall(id,tunnel=false){
        fill(x+170,27,160,31,'#29232a');fill(x+176,31,148,21,'#ffeacf');fill(x+181,32,117,18,'#f5893a')
      }
      fill(0,77,w,7,'#dfc6a2');fill(0,85,w,4,'#77695e');fill(0,183,w,73,'#58525362')
+     const grime=g.createLinearGradient(0,0,0,h)
+     grime.addColorStop(0,'#f0dccc22');grime.addColorStop(.36,'#47352626')
+     grime.addColorStop(.6,'#15142040');grime.addColorStop(.817,'#090b1aa2')
+     fill(0,0,w,h,grime)
+     for(let j=0;j<110;j++){
+        const x=r()*w,a=2+r()*11
+        fill(x,89,a,21+r()*147,'#4a302c14')
+        fill(x-.7,92,.81,25+r()*141,'#eddebd0e')
+     }
+     for(const x of [0,512]){
+        for(let j=0;j<26;j++)fill(x+170+r()*151,23+r()*21,3,4,'#fff3e259')
+        for(const a of [43,475]){
+           fill(x+a,106,12,12,'#201e2447')
+           fill(x+a+1,107,9,9,'#484047')
+           fill(x+a+3,109,6,6,'#9f8c7a')
+        }
+     }
      return
    }
    fill(0,0,w,h,'#172031')
@@ -159,7 +199,7 @@ export class Ribbon{
    const make=(map,lit=false)=>env.shade(new (lit?T.MeshLambertMaterial:T.MeshBasicMaterial)({map,vertexColors:true,side:T.DoubleSide}))
    this.surface=new Surface()
    this.asphalt=[0,1,2,3].map(i=>this.surface.pave(make(asphalt(i),true)))
-   this.rail=[0,1,2,3].map(i=>make(wall(i)))
+   this.rail=[0,1,2,3].map(i=>make(wall(i),i===3))
    this.roof=[0,1,2,3].map(i=>make(wall(i,true)))
    this.flat=make(null)
  }
@@ -242,8 +282,9 @@ export class Ribbon{
       const g=src.build()
       if(!g)continue
       const chunk=new T.Mesh(g,mat)
-      if(src===road)chunk.receiveShadow=true
-      else chunk.layers.enable(1)
+      if(src===road||src===wall&&material===3)chunk.receiveShadow=true
+      if(src!==road)chunk.layers.enable(1)
+      chunk.layers.enable(2)
       group.add(chunk)
    }
    group.visible=false;this.scene.add(group)

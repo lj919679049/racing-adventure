@@ -4,7 +4,7 @@ import {rng,lerp,clamp} from './data.js'
 // Four scales of periodic noise. Red locates shallow puddles, green is
 // the micro-normal, blue locates compacted snow and the wavy ice margin.
 function aggregate(){
- const size=384,out=new Uint8Array(size*size*4),random=rng(462)
+ const size=512,out=new Uint8Array(size*size*4),random=rng(462)
  const octave=n=>{
    const grid=Array.from({length:n*n},()=>random())
    const val=(x,y)=>grid[(y%n)*n+(x%n)]
@@ -21,12 +21,13 @@ function aggregate(){
    out[k]=255*(.52*a+.261*b+.174*c+.045*d)
    out[k+1]=255*(.59*d+.32*e+.09*c)
    out[k+2]=255*(.19*b+.27*c+.3*d+.24*e)
-   out[k+3]=255
+   // High-frequency inclusions for the exposed stone grains.
+   out[k+3]=255*Math.min(1,Math.max(0,(e-.44)*1.929+(c-.5)*.183))
  }
  const noise=new T.DataTexture(out,size,size)
  noise.wrapS=noise.wrapT=T.RepeatWrapping
  noise.magFilter=T.LinearFilter;noise.minFilter=T.LinearMipmapLinearFilter
- noise.generateMipmaps=true;noise.needsUpdate=true
+ noise.anisotropy=4;noise.generateMipmaps=true;noise.needsUpdate=true
  return noise
 }
 const header=`
@@ -38,6 +39,13 @@ const shale=`
  vec2 u=vMapUv;
  vec3 dust=texture2D(aggregateMap,u*vec2(1.02,.82)).rgb;
  vec3 grit=texture2D(aggregateMap,u*vec2(2.26,2.31)).rgb;
+ vec4 micro=texture2D(aggregateMap,u*vec2(4.18,3.84));
+ vec3 wear=texture2D(aggregateMap,u*vec2(.958,.0852)).rgb;
+ vec3 slick=texture2D(aggregateMap,u*vec2(3.731,.481)+vec2(0.,.238)).rgb;
+ float rippleStone=micro.a-.451;
+ // Highly compressed grains in the tyre lines scatter grazing light.
+ float film=clamp((.593-wear.r)*1.41+smoothstep(.39,.84,slick.r)*.633,0.,1.);
+ float tread=pow(abs(sin(29.11*u.x+wear.r*.123+.152)),4.7);
  float laneDist=abs(u.x-.5)*2.;
  float s=u.y*26.;
  float x=(u.x-.5)*26.;
@@ -50,14 +58,26 @@ const shale=`
  float beam=pow(max(.001,lamps),.44)*smoothstep(.3,1.,laneDist);
  vec3 curbs=mix(vec3(.199,.682,.969),vec3(1.,.216,.027),smoothstep(.54,.56,u.x));
  curbs=mix(curbs,mix(vec3(.95,.036,.452),vec3(.059,.712,1.),step(.5,u.x)),night);
- vec3 road=outgoingLight*(.91+rough*.317+grit.r*.092)*edgeAO;
+ float binder=(.807+wear.r*.316+grit.r*.092+rough*.451);
+ float abrasion=(.937+rippleStone*.171+smoothstep(.633,.923,slick.g)*.146);
+ float polish=(1.-tread*film*.237)*(1.-.093*film);
+ vec3 road=outgoingLight*binder*abrasion*polish*edgeAO;
+ float distress=smoothstep(.715,.855,grit.r+.181*slick.g+.052*rippleStone);
+ road*=1.-distress*(.125+.346*line);
+ road+=vec3(.013,.016,.019)*max(.0,rippleStone)*(.43+.57*grit.r);
+ // A subtle clear-sky reflection persists between storms.
+ vec3 blue=mix(vec3(.119,.191,.266),vec3(.106,.045,.147),night);
+ road+=blue*edgeAO*viewAngle*(.092+.297*film)*(.373+grit.b+rough*.291);
  road+=curbs*beam*(.023+night*.136)*(.76+dust.b*.66);
  road+=vec3(.046,.052,.068)*viewAngle*(1.-storm*.7)*dust.g;
  if(harborLevel>.01){
     vec2 sunlight=vec2(sin(yawSky-.51),-cos(yawSky-.51));
-    float golden=pow(max(0.,dot(normalize(-viewDir.xz),sunlight)),20.);
-    float tail=pow(viewAngle,1.42)*(.72+rough+grit.b*.36);
-    road+=vec3(.283,.109,.051)*tail*harborLevel*golden*(1.-night)*(1.-storm)*(1.-iceLevel);
+    vec2 eyeDir=normalize(-viewDir.xz);
+    float focus=clamp(dot(eyeDir,sunlight),0.,1.);
+    float golden=pow(focus,21.)*.51+pow(focus,98.)*1.591;
+    float tail=pow(viewAngle,1.223)*(.37+rough+grit.b*.665+film*.283+rippleStone*.304);
+    float salt=smoothstep(.6,.92,micro.g+smoothstep(.46,.74,grit.g)*.065);
+    road+=vec3(.58,.246,.058)*max(0.,tail+salt*viewAngle*.81)*harborLevel*golden*(1.-night)*(1.-storm)*(1.-iceLevel);
     road+=harborLevel*night*beam*(.25+grit.g)*vec3(.092,.039,.062);
  }
  if(iceLevel>.002){
@@ -74,10 +94,11 @@ const shale=`
     road=mix(road,frost,iceLevel*layer*(1.-line*.711)*(1.-.431*smoothstep(.85,.92,laneDist)));
  }
  if(wetness>.002){
-    float pond=smoothstep(.31,.631,dust.r+.086*(grit.b-.5));
-    float water=clamp(pond*.68+.291+.276*viewAngle,0.,1.);
+    float pond=smoothstep(.312,.663,dust.r+.097*(grit.b-.5)+.172*(slick.r-.514));
+    float water=clamp(pond*.724+.183+.316*viewAngle-tread*.083*film,0.,1.);
     float rip=sin(453.*u.y+clockRoad*3.81+grit.g*5.4);
-    vec2 ripple=(vec2(rough,dust.b-.51)+.09*rip)*(.032-.021*pond);
+    vec2 ripple=(vec2(rough,dust.b-.51)+.051*rip)*(.036-.027*pond);
+    ripple.y+=.00166*(micro.g-.5)+.006*film*(slick.b-.52);
     vec3 reflection=weatherSky(vec2(.5+.87*(u.x-.5)+ripple.x,.649+.26*abs(viewDir.y)+ripple.y));
     if(mirrorEnabled>.1){
        vec4 pt=reflectedPV*vec4(roadVertex,1.);
@@ -88,9 +109,11 @@ const shale=`
        ref+=texture2D(roadMirror,st+ripple-vec2(.0007,.0046)).rgb;
        reflection=mix(reflection,ref/3.,limit);
     }
-    vec3 damp=road*(.43+.11*dust.b)+reflection*water*(.52+viewAngle*.275)*(1.-line*.61);
+    vec3 damp=road*(.396+.25*dust.b)+reflection*water*(.50+viewAngle*.319)*(1.-line*.63);
+    damp+=reflection*viewAngle*.086*film;
     damp+=curbs*beam*(.225+night*.197)*(.53+grit.g);
-    damp+=vec3(.05,.078,.112)*viewAngle*pond;
+    damp+=vec3(.035,.049,.071)*viewAngle*pond;
+    damp*=1.-.33*distress*(1.-pond);
     road=mix(road,damp,wetness);
  }
  if(headLights>.01){
@@ -138,7 +161,8 @@ export class Surface{
    const {camera:eye,renderer,scene}=world
    const cam=this.camera,n=this.n,u=this.uniforms
    const aspect=eye.aspect
-   const width=Math.round(582*Math.min(1,aspect)),height=Math.round(582/Math.max(1,aspect))
+   const size=Math.min(896,Math.max(512,Math.round(Math.max(renderer.domElement.width,renderer.domElement.height)*.556)))
+   const width=Math.round(size*Math.min(1,aspect)),height=Math.round(size/Math.max(1,aspect))
    if(!this.target)this.target=new T.WebGLRenderTarget(width,height,{depthBuffer:true})
    if(this.target.width!==width||this.target.height!==height)this.target.setSize(width,height)
    // Mirror the eye about the current banked tangent, not a world-up plane.

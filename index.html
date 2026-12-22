@@ -85,7 +85,7 @@
     <div id="tally"><span data-ico="cell"></span><b id="cells">00</b><span id="gap" hidden></span></div>
     <div id="lap">
       <div class="split"><b id="stage"></b><span id="skyTag"></span><small id="distance"></small></div>
-      <div class="stripe"><div id="progress"></div><div id="pursuit"></div><i id="ghostMark" hidden></i><i id="mark"></i></div>
+      <div class="stripe"><div id="progress"></div><div id="pursuit"></div><i id="retryMark" hidden></i><i id="ghostMark" hidden></i><i id="mark"></i></div>
       <div id="lapNote"><span id="remaining"></span><span id="lapText"></span></div>
     </div>
     <nav id="live-menu" aria-label="赛中操作">
@@ -163,7 +163,24 @@
     </section>
   </div>
   <aside id="toast" role="status" hidden></aside>
-  <div id="boot"><div><b>MINI <strong>4WD</strong></b><span id="loadNote">正在进入车库</span><i></i></div></div>
+  <div id="boot" role="status">
+    <div id="firstLoad"><b>MINI <strong>4WD</strong></b><span>正在进入车库</span><i></i></div>
+    <article id="raceLoad" hidden>
+      <img id="entryScene" alt=""><img id="entryCar" alt="">
+      <header><em id="entryEvent"></em><small id="entryDistance"></small></header>
+      <section>
+        <small id="entryCode"></small>
+        <h2 id="entryCourse"></h2>
+        <p id="entryName"></p>
+      </section>
+      <footer>
+        <small id="entryMove"></small>
+        <h3 id="entryLink"></h3>
+        <p id="entryHelp"></p>
+        <aside><span id="loadNote"></span><i></i></aside>
+      </footer>
+    </article>
+  </div>
   <noscript>请开启 JavaScript 后载入赛车大冒险。</noscript>
 </main>
 <!--personal-score-->

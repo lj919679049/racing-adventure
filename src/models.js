@@ -194,15 +194,24 @@ export function falconGeometry(){
    if(!caches.has(300))caches.set(300,modelParts(4,true,false,falconPaint,true).body.lite)
    return caches.get(300)
 }
+// Cars sharing the player's chassis run in a separate factory-team
+// livery. Their mass, wheelbase, AI seed and replay identity never change.
+const club=[
+ [0x168382,0x102b4c,0xf8d552],[0x164481,0xf7c321,0xe4f2ff],
+ [0xd9d8da,0x382759,0xf95738],[0xa32938,0x181829,0xf6dc8b],
+ [0x4b3188,0xe4e8ef,0xffae32],[0xd4dce6,0x243753,0xf4521d],
+ [0x21497e,0x071733,0xb5dfed],[0xe0e5ec,0x334364,0xe54a29]
+]
+const factory=i=>[...club[i],0xb5bfcb,0xff8832]
 export function carGeometry(i,lod=false,paint=0){
- const key=i+(lod?100:0)+(paint?400:0)
- if(!caches.has(key))caches.set(key,modelParts(i,lod,false,paint?rareColors(i):CARS[i].colors))
+ const key=i+(lod?100:0)+paint*400
+ if(!caches.has(key))caches.set(key,modelParts(i,lod,false,paint===2?factory(i):paint?rareColors(i):CARS[i].colors))
  return caches.get(key)
 }
-export function shellGeometry(i,elite=false){
- const key=elite?301:200+i
+export function shellGeometry(i,elite=false,club=false){
+ const key=elite?301:(club?320:200)+i
  if(!caches.has(key)){
-   const mesh=modelParts(i,true,true,elite?falconPaint:CARS[i].colors).body
+   const mesh=modelParts(i,true,true,elite?falconPaint:club?factory(i):CARS[i].colors).body
    // Each detached section spins about its own mounting point.
    mesh.lite.translate(0,-SHELL_H,0)
    mesh.port.translate(PANEL_X,-SHELL_H,0)
@@ -219,8 +228,18 @@ function badge(i){
    c.textAlign='center';c.textBaseline='middle'
    c.fillStyle=i===0?'#0e34a7':i===1?'#cc1224':i===7?'#ffde82':'#ffffff'
    c.save();c.translate(w/2,h/2+2);c.transform(1,0,-.18,1,0,0)
-   c.font=i>=6?'italic 1000 114px Georgia,serif':'1000 96px Arial,sans-serif'
-   c.fillText(['MAGNUM','SONIC','ZMC','SPIN COBRA','BEAK SPIDER','GIGANT','DIOSPADA','BERGKAISER'][i],0,0,474)
+   const name=['MAGNUM','SONIC','ZMC','SPIN COBRA','BEAK SPIDER','GIGANT','DIOSPADA','BERGKAISER'][i]
+   if(i===6){
+      c.font='italic 1000 108px Verdana,Arial,sans-serif'
+      c.lineWidth=13;c.lineJoin='round';c.strokeStyle='#220c17'
+      c.strokeText(name,19,2,412);c.fillText(name,19,2,412)
+      c.beginPath();c.moveTo(-232,-48);c.lineTo(-183,-48);c.lineTo(-213,-10)
+      c.lineTo(-184,-10);c.lineTo(-236,43);c.lineTo(-224,5);c.lineTo(-242,5);c.closePath()
+      c.lineWidth=7;c.stroke();c.fill()
+   }else{
+      c.font=i===7?'italic 1000 114px Georgia,serif':'1000 96px Arial,sans-serif'
+      c.fillText(name,0,0,474)
+   }
    c.restore()
  })
  const mat=new T.MeshBasicMaterial({map,transparent:true,alphaTest:.15,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1})

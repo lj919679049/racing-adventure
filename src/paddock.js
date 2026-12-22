@@ -1,16 +1,30 @@
-import {CARS,ROUTES,CAR_ORDER,asset,pad,timer} from './data.js'
+import {CARS,ROUTES,CAR_ORDER,ROUTE_ORDER,asset,pad,timer} from './data.js'
 import {CLIMATES} from './conditions.js'
 import {icon} from './icons.js'
 import {PARTS,EDITIONS,CUP,board,tune,stars,objectives,permit,pointsFor} from './career.js'
 import {LINKS} from './follow-up.js'
 import {trialScore,readGhost} from './telemetry.js'
-const carPic=id=>'<img loading="eager" draggable="false" alt="" src="'+asset('car-'+id+'.webp')+'">'
+const carPic=(id,finish=0)=>'<img loading="eager" draggable="false" alt="" src="'+asset((finish?'edition-':'car-')+id+'.webp')+'">'
 const button=(key,label,cls='secondary',id='')=>'<button class="'+cls+'" data-action="'+key+'" data-id="'+id+'">'+label+'</button>'
 const pair=(a,b)=>'<div class="pair">'+a+b+'</div>'
 const rankLine=(kit)=>'<span class="grade" aria-label="完成 '+stars(kit)+' 项挑战">'+'★'.repeat(stars(kit))+'<i>'+'★'.repeat(3-stars(kit))+'</i></span>'
 const km=s=>(Math.max(0,s)/1000).toFixed(2)+' km'
 const small=(k,v)=>'<div><small>'+k+'</small><b>'+v+'</b></div>'
 const label=(text,second)=>'<div class="strip-title"><b>'+text+'</b><small>'+second+'</small></div>'
+export function editionView(app){
+ const i=app.settings.model,kit=app.settings.career.garage[i],finish=EDITIONS[i]
+ const ready=stars(kit)===3
+ const tasks=objectives(i).map(([name,goal],j)=>{
+    const ok=kit.badges&(1<<j)
+    return '<div class="task-line'+(ok?' claimed':'')+'"><i>'+(ok?'✓':'◇')+'</i><b>'+name+'</b><span>'+goal+'</span></div>'
+ }).join('')
+ const switchKit=ready?button('fitEdition',kit.paint?'换回原色':'装上涂装','primary',kit.paint?0:1):''
+ return '<div class="showpaint" style="--coat:'+finish[5]+'"><small>LIMITED  /  '+CARS[i].english+'</small>'+
+    carPic(i,1)+'<h3>'+finish[0]+'</h3><span>'+CARS[i].name+'　'+rankLine(kit)+'</span></div>'+
+    label('专属挑战',ready?kit.paint?'已装备':'已获得':'再完成 '+(3-stars(kit))+' 项即可解锁')+
+    '<div class="kit-tasks">'+tasks+'</div>'+
+    (ready?pair(button('tuning','返回改装'),switchKit):button('tuning','返回改装','primary'))
+}
 export function tuneView(app){
  const i=app.settings.model,kit=app.settings.career.garage[i],m=tune(i,kit),base=CARS[i],set=EDITIONS[i]
  const stat=(label,k)=>{
@@ -33,7 +47,7 @@ export function tuneView(app){
  }).join('')
  const can=stars(kit)===3
  const paint=(idx,name,colors)=>'<button data-action="paint" data-id="'+idx+'" aria-pressed="'+(kit.paint===idx)+'"'+(idx&&!can?' disabled':'')+'><i style="--one:'+colors[0]+';--two:'+colors[1]+';--three:'+colors[2]+'"></i>'+name+'</button>'
- return '<div class="spec-top">'+carPic(i)+'<div><strong>'+m.name+' '+rankLine(kit)+'</strong><p>完赛 '+kit.races+'　冠军 '+kit.wins+'　追击 '+kit.links+'</p></div></div>'+
+ return '<div class="spec-top">'+button('edition',carPic(i,kit.paint)+'<em>预览稀有涂装 ›</em>','see-paint')+'<div><strong>'+m.name+' '+rankLine(kit)+'</strong><p>完赛 '+kit.races+'　冠军 '+kit.wins+'　追击 '+kit.links+'</p></div></div>'+
     '<div class="garage-stats">'+stat('极速','speed')+stat('加速','thrust')+stat('操控','grip')+'</div>'+
     '<div class="part-grid">'+rows+'</div>'+
     '<div class="paint-wrap">'+paint(0,'经典原色',base.colors)+paint(1,set[0]+(can?' · 稀有':' · 3 星解锁'),set.slice(1,4))+'</div>'+
@@ -66,7 +80,7 @@ export function cupView(app,all=false){
  if(all)return agenda(cup)+table+button('cupBack','返回','secondary')
  const me=n?board(cup).find(r=>!r.id):null
  const info=n===3?'上届第 '+me.rank+' 名 · '+me.points+' 分':n?'当前第 '+me.rank+' 名 · '+me.points+' 分':'三站共 24 km'
- return '<div class="spec-top">'+carPic(model)+'<div><strong>'+CARS[model].name+'</strong><p>'+info+'</p></div></div>'+
+ return '<div class="spec-top">'+carPic(model,s.career.garage[model].paint)+'<div><strong>'+CARS[model].name+'</strong><p>'+info+'</p></div></div>'+
     agenda(cup)+label('车手积分榜','总冠军 '+c.titles+'　领奖台 '+c.podiums)+
     (table?table+button('table','查看全部 24 位车手','small-link'):'')+
     '<p class="kit-tip">每站前十依次获得 25、18、15、12、10、8、6、4、2、1 分。同分先比获胜场数，再比三站名次之和、末站名次。首站发车后锁定车型，每站结束自动保存。</p>'+
@@ -99,7 +113,7 @@ export function trialView(app){
 export function raceView(app){
  const g=app.g,s=app.settings,a=g.stats,r=g.road.id,kit=s.career.garage[g.model]
  const crown=app.heatResult
- const next=crown&&!crown.final?button('heat','下一站','primary'):button('go','再来一场','primary')
+ const next=crown?button('heat',crown.final?'开启下一届':'下一站','primary'):button('go',app.mode==='ghost'?'再战幽灵':'再来一场','primary')
  const title=crown?(crown.final?'锦标赛总排名':'锦标赛 · 第 '+g.heat+' 站'):''
  const award=g.award
  const unlock=award?.prizes.length?'解锁 '+award.prizes.map(name=>name==='稀有涂装'?EDITIONS[g.model][0]:name).join('、'):
@@ -109,17 +123,21 @@ export function raceView(app){
      ['收集能量',a.cells],['专属技次数',a.casts[3]],['大招命中',a.special],['漂移加速',a.drifts],['单命最高击杀',a.bestStreak],
      ['金焰喷射',a.goldDrifts],['摧毁障碍',a.broken],['碎片追击',a.ricochets],['最高连破',a.bestChain],['复活次数',a.revives],
      ['完美追击',a.perfect],['追击击毁',a.chaseWrecks]]
- return '<div class="summary"><div><b>'+g.p.rank+'</b><small> / 24</small><strong>'+g.spec.name+'　'+rankLine(kit)+'</strong></div>'+carPic(g.model)+'</div>'+
-    '<div class="item"><b>'+ROUTES[r].title+'　8.00 KM</b><b class="plus">'+(app.record?'新纪录':'最快 '+timer(s.records[r].time))+'</b></div>'+
+ const final=crown?.final,place=final?crown.me.rank:g.p.rank
+ const emblem=place<=3?'<div class="podium-stamp" aria-hidden="true">'+icon('cup')+'</div>':''
+ const course=ROUTES[r].title+(final?' · 本站第 '+g.p.rank+' 名':'　8.00 KM')
+ return '<div class="summary'+(place<=3?' podium-banner':'')+'" data-place="'+place+'"><div><b>'+place+'</b><small> / 24</small><strong>'+g.spec.name+'　'+rankLine(kit)+'</strong></div>'+emblem+carPic(g.model,g.paint)+'</div>'+
+    '<div class="item"><b>'+course+'</b><b class="plus">'+(app.record?'新纪录':'最快 '+timer(s.records[r].time))+'</b></div>'+
     (crown?button('table','<span>'+title+'　+'+crown.points+' 分</span><b>总分 '+crown.me.points+'　总排 '+crown.me.rank+'  ›</b>','cup-score'):'')+
-    '<div class="prize-line"><span>'+((award?.prizes.length)?'挑战达成':'专属挑战')+'</span><b>'+unlock+'</b></div>'+
+    '<div class="prize-line'+(award?.prizes.length?' prize-earned':'')+'"><span>'+((award?.prizes.length)?'挑战达成':'专属挑战')+'</span><b>'+unlock+'</b></div>'+
     trialInvite(app)+
     '<div class="results">'+stats.slice(0,6).map(v=>small(...v)).join('')+'</div>'+
     '<details class="full-stats"><summary>完整战绩　'+(g.p.rank<g.rival.rank?'领先夜隼':'落后夜隼')+'</summary><div class="results">'+stats.slice(6).map(v=>small(...v)).join('')+'</div><div class="outcome"><span>反制 '+a.counters+'　闪避 '+a.dodges+'　格挡 '+a.parries+'</span></div></details>'+
     pair(button('home','返回车库'),next)
 }
 export function ghostButtons(){
- const rows=ROUTES.map((r,j)=>{
+ const rows=ROUTE_ORDER.map(j=>{
+   const r=ROUTES[j]
    const a=readGhost(j)
    if(!a)return ''
    return button('hunt','<span>'+r.title+' · '+CARS[a.model].name+'</span><b>'+timer(a.time)+' ›</b>','cup-score',j)

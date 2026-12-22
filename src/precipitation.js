@@ -38,7 +38,7 @@ void main(){
  vec2 dir=normalize(motion.xy+vec2(eye.x/d,eye.y/d)*vel*1.38);
  float r=(.28+.43*depth)*(.88+.28*vel);
  eye.xy+=position.y*dir*r+position.x*vec2(dir.y,-dir.x)*(.0083+.012*rand+.00025*d);
- alpha=fog*fade*(.136+.282*rand);
+ alpha=fog*fade*(.076+.157*rand);
  #endif
  gl_Position=projectionMatrix*eye;
 }`
@@ -145,7 +145,7 @@ export class Precipitation{
     this.tracks=new Tracks(scene)
     const p=this.pool=new Pool(scene)
     const map=radial([[0,.92],[.29,.71],[.57,.381],[.919,.049],[1,0]])
-    const mist=new T.MeshBasicMaterial({map,transparent:true,depthWrite:false,opacity:.394,side:T.DoubleSide,fog:false})
+    const mist=new T.MeshBasicMaterial({map,transparent:true,depthWrite:false,opacity:.201,side:T.DoubleSide,fog:false})
     mist.forceSinglePass=true
     p.add('spray','plane',mist,800,true)
     p.add('pearl','spike',new T.MeshBasicMaterial({transparent:true,depthWrite:false,opacity:.697}),942,true)
@@ -195,7 +195,7 @@ export class Precipitation{
             const s=c.s-1.13-r*(2.13+speed*4)*(.71+d*.493)
             const x=c.x+side*(.943+r*(.27+off*.791))-c.vx*.062*r
             p.at(tr.frame(s),x,.106+c.h+(d*.73+.09)*Math.sin(r*2.81)*scale)
-            const k=(.431+r*1.87)*scale*(1-r*.55)
+            const k=(.431+r*2.14)*scale*(1-r*.49)
             if(j%2)p.put('spray',white,0,0,0,k*1.159,k*.817,1,-.34,side*-.18,off*TAU)
             else p.put('pearl',white,side*r*off,.047+off*.31,0,.08*k,.094*k,k*(w.ice>.2?.144:.452),.413-r*.688,side*.12)
           }
