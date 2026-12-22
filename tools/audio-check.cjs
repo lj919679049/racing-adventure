@@ -152,7 +152,7 @@ async function verify(){
       const schedule=await p.evaluate(async()=>{
         const {MusicDeck,library}=await import('mini4wd/src/soundtrack.js')
         window.seek(0)
-        const a=new AudioContext(),deck=new MusicDeck(a,a.destination,{sound:true,music:true,musicVolume:22})
+        const a=new AudioContext(),deck=new MusicDeck(a,a.destination,{sound:true,music:true,musicVolume:100})
         const info=[]
         let end=0,maxCache=0,delta=0
         const schedule=async()=>{

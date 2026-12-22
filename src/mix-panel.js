@@ -1,12 +1,15 @@
 import {library} from './soundtrack.js'
 import {clamp} from './data.js'
 
-export const volumes={musicVolume:22,fxVolume:85,motorVolume:68}
+export const volumes={musicVolume:100,fxVolume:85,motorVolume:68}
 export function savedLevels(source){
    const values={}
    for(const [key,level] of Object.entries(volumes)){
       values[key]=Number.isFinite(source?.[key])?clamp(Math.round(source[key]),0,100):level
    }
+   // A 4.1 save wrote its 22% factory setting even when the control
+   // had never been touched. Apply the new factory setting only once.
+   if(source?.musicVolume===22&&!source.mixVersion)values.musicVolume=volumes.musicVolume
    return values
 }
 const time=s=>Math.floor(Math.round(s)/60)+':'+String(Math.round(s)%60).padStart(2,'0')

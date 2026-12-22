@@ -62,7 +62,9 @@ test('Keyboard hints respect touch, learned keys, cooldowns and urgent warnings'
    render(4.9,'finish');assert.equal(h.focus,-1)
 })
 test('Older saves keep an audible mix, including explicit zeros and safely clamped levels',()=>{
-   assert.deepEqual(savedLevels(null),{musicVolume:22,fxVolume:85,motorVolume:68})
+   assert.deepEqual(savedLevels(null),{musicVolume:100,fxVolume:85,motorVolume:68})
+   assert.equal(savedLevels({musicVolume:22}).musicVolume,100)
+   assert.equal(savedLevels({musicVolume:22,mixVersion:2}).musicVolume,22)
    assert.deepEqual(savedLevels({musicVolume:0,fxVolume:101,motorVolume:-5}),{musicVolume:0,fxVolume:100,motorVolume:0})
    assert.deepEqual(savedLevels({musicVolume:33.23,motorVolume:'loud'}),{musicVolume:33,fxVolume:85,motorVolume:68})
 })

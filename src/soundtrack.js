@@ -18,7 +18,7 @@ export class MusicDeck{
  constructor(ctx,output,settings){
     this.ctx=ctx;this.settings=settings;this.output=output
     this.entries=[];this.cache=new Map();this.serial=0
-    this.cue={song:0,index:0,offset:0}
+    this.cue={song:Math.max(0,library.findIndex(s=>s.name==='抬头望望天')),index:0,offset:0}
     this.failed=false;this.on=false
  }
  get available(){return !!library.length&&!this.failed}
@@ -122,8 +122,8 @@ export class MusicMix{
     const t=this.ctx.currentTime,s=this.settings
     this.deck.tick(!document.hidden)
     const solo=modal==='mix'
-    const volume=clamp((s.musicVolume??22)/100)
-    let strength=this.deck.available?volume:volume*1.52
+    const volume=clamp((s.musicVolume??100)/100)
+    let strength=this.deck.available?volume:volume*.86
     if(!s.music||!s.sound||document.hidden)strength=0
     else if(!solo){
         if(g?.cut)strength*=.33

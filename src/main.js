@@ -40,7 +40,7 @@ const load=()=>{
    model:featured<0?index(v?.model,CARS):featured,course:track<0?index(v?.course,ROUTES):track,records,
    weather:index(v?.weather,CLIMATES),
    built:CARS.map((_,i)=>v?.built?.[i]===true),
-   ...savedLevels(v),
+   ...savedLevels(v),mixVersion:2,
    hints:v?.hints!==false,learned:Number.isInteger(v?.learned)?v.learned&15:0,
    sound:v?.sound!==false,voice:v?.voice!==false,music:v?.music!==false,replay:v?.replay!==false,
    reduced:v?.reduced??matchMedia('(prefers-reduced-motion:reduce)').matches,
