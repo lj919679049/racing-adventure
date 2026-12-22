@@ -80,7 +80,7 @@ async function verify(){
          while(deck.waiting)await new Promise(r=>setTimeout(r,3))
          check(!deck.failed,'Music could not be decoded')
       }
-      const r=new GrandPrix({model:0,course:4,weather:1,seed:150})
+      const r=new GrandPrix({model:0,course:4,weather:1,seed:150,kit:{badges:3,weapon:true}})
       if(withMusic){
          a.mix.sync('home','',null);await settle()
          check(deck.entries[0].song===0,'The first song did not start')
@@ -95,17 +95,18 @@ async function verify(){
       const keys=app.keys
       keys.add('KeyW')
       app.g=r;app.state='run';app.lastWreck=-1
-      app.hud.load(r.model,r.road)
+      app.hud.load(r.model,r.road,r.weapon)
       app.world={event(){},draw(){}}
       app.director.capture=()=>{}
       for(let i=0;i<60*14;i++){
          window.seek(17.5+i/60)
-         if(i===88)app.cast(3)
-         if(i===531)app.cast(1)
+         if(i===88)app.cast(1)
+         if(i===531)app.cast(3)
          if(i===703)app.cast(0)
          a.mix.sync('run','',r)
          app.tick(1/60)
       }
+      check(r.stats.casts[3]===1&&r.stats.casts[1]===1,'Missing primary or weapon cue')
       const audio=window.mixed=await ctx.startRendering()
       const left=audio.getChannelData(0),right=audio.getChannelData(1)
       const rms=(a,start,end)=>{

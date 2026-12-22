@@ -2,7 +2,7 @@ import * as T from 'three'
 import {Parts,texture,PI2,radial} from './mesh.js'
 import {bindProps,drawProp} from './props.js'
 import {Pool} from './pool.js'
-import {TAU,pad,SECTOR,clamp} from './data.js'
+import {TAU,pad,SECTOR,clamp,ease} from './data.js'
 
 const steel=0x1b2437,silver=0xb8c2d1,fire=0xff2943,gold=0xffc428,tangerine=0xff7015,ice=0x27edff
 function panel(type){
@@ -105,9 +105,46 @@ function blade(){
  }
  return b.build()
 }
+// Keep the road ahead opaque and instanced. Only props crossing the short
+// interval between the axles and chase camera need an alpha pass. Recycle
+// a few single meshes so a separate car or gate never inherits their fade.
+class PropPool extends Pool{
+ constructor(scene){
+   super(scene)
+   this.fading={}
+   this.coverage=1
+ }
+ reset(){
+   super.reset()
+   this.coverage=1
+   for(const group of Object.values(this.fading)){
+      for(let i=0;i<group.used;i++)group.meshes[i].visible=false
+      group.used=0
+   }
+ }
+ set(key,matrix,color){
+   const alpha=this.coverage
+   if(alpha>=.999)return super.set(key,matrix,color)
+   if(alpha<.012)return
+   const group=this.fading[key]??={used:0,meshes:[]}
+   const original=this.table[key]
+   let obj=group.meshes[group.used++]
+   if(!obj){
+      const mat=original.material.clone()
+      mat.transparent=true;mat.depthWrite=false;mat.forceSinglePass=true
+      obj=new T.Mesh(original.geometry,mat)
+      obj.matrixAutoUpdate=false
+      obj.renderOrder=original.renderOrder
+      group.meshes.push(obj);this.scene.add(obj)
+   }
+   if(color!==undefined)obj.material.color.set(color)
+   obj.material.opacity=original.material.opacity*alpha*alpha
+   obj.matrix.copy(matrix);obj.matrixWorldNeedsUpdate=true;obj.visible=true
+ }
+}
 export class Hazards{
  constructor(scene,sky){
-   const p=this.pool=new Pool(scene)
+   const p=this.pool=new PropPool(scene)
    const bright=sky.shade(new T.MeshBasicMaterial({side:T.DoubleSide}))
    const raw=sky.shade(new T.MeshLambertMaterial())
    const mats={solid:sky.shade(new T.MeshLambertMaterial({vertexColors:true})),glow:sky.shade(new T.MeshBasicMaterial({vertexColors:true}))}
@@ -163,12 +200,15 @@ export class Hazards{
    for(const o of tr.objects){
      const d=o.s-s
      if(d< -43)continue
-     if(d< -3.65&&['block','slider','piston','blade','energy'].includes(o.type))continue
+     // Ground markings and ramps remain visible under the car.
+     const solid=o.light||o.type==='block'||o.type==='slider'||o.type==='piston'||o.type==='blade'||o.type==='energy'
+     if(solid&&d< -1.95)continue
      if(d>245)break
      if(g.used.has(o.id)||g.broken.has(o.id))continue
+     p.coverage=solid?ease((d+1.95)/2.29):1
      const f=tr.frame(o.s)
      if(o.light){
-        if(d> -3.36)drawProp(p,o,f,t,g.damage.fuses.has(o.id),tr)
+        drawProp(p,o,f,t,g.damage.fuses.has(o.id),tr)
         continue
      }
      if(o.type==='gap'){

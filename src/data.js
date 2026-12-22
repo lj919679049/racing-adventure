@@ -37,9 +37,11 @@ export const ORIGINS=['日本','日本','日本','日本','日本','德国','意
 export const BADGES=['CYCLONE','SONIC','ZMC','COBRA','SPIDER','GIGANT','DIOSPADA','BERGKAISER']
 export const SKILLS=[
  {key:'Shift',short:'1',id:'boost',name:'氮气加速',tone:'#50f5ff',cd:7.5,life:1.91,desc:'短时加速，可撞碎路障和撞开对手。'},
- {key:'E',short:'2',id:'pulse',name:'脉冲冲击',tone:'#ff965a',cd:9,life:.68,desc:'放出向外扩散的冲击波，推开附近的对手。'},
  {key:'Q',short:'3',id:'slip',name:'磁力护航',tone:'#be9cff',cd:12,life:3.9,desc:'开启能量护盾，抵挡碰撞，悬浮通过断桥并吸引能量。'}
 ]
+// The optional X weapon owns slot 2. Q and F retain their established
+// number shortcuts and their original progress/cooldown indices.
+export const skillSlots=(id,weapon=null)=>[SKILLS[0],weapon,SKILLS[1],CARS[id]]
 export const WORLDS=[
  {title:'蔚蓝海湾',bg:'coast',id:'BAY',tint:'#37e2ff',air:0xa9ddf4,ambient:0xfffbf8,key:0xfff5de,sky:0xbfecff,
   chapters:['港湾起跑线','蓝潮大桥','摩天轮弯道','临海隧道'],intro:'海湾大桥 · 高速长弯'},

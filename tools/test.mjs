@@ -71,7 +71,7 @@ test('Older saves keep an audible mix, including explicit zeros and safely clamp
 test('Eight unique car/skill pairs, 24 racers, 5 courses',()=>{
  assert.equal(new Set(CARS.map(c=>c.skill)).size,8)
  assert.equal(new Set(CARS.map(c=>c.name)).size,8)
- assert.equal(ROUTES.length,5);assert.equal(SKILLS.length,3)
+ assert.equal(ROUTES.length,5);assert.equal(SKILLS.length,2)
  for(const tr of circuits){
     assert.equal(tr.length,tr.map.length*LENGTH)
     assert.equal(tr.length,8000)
@@ -267,13 +267,12 @@ test('Distinct effects target opponents only, with six blades and three impacts'
 })
 test('Player abilities can stack after the prevention window, no double cast',()=>{
  const g=start();assert(!g.cast(-1));assert(!g.cast(4))
- assert(g.cast(1));assert(g.stats.hits>=7)
- assert(!g.cast(2));g.advance(.15)
- assert(g.cast(2));g.advance(.15)
+ assert(!g.cast(1));assert.equal(g.stats.hits,0)
+ assert(g.cast(2));assert(!g.cast(0));g.advance(.15)
  assert(g.cast(0));g.advance(.15)
  assert(g.cast(3));g.advance(CUT_TIME)
- assert.deepEqual(g.stats.casts,[1,1,1,1]);assert(g.p.shield>0)
- assert(g.powers.every(k=>k.active>0));assert(!g.cast(0))
+ assert.deepEqual(g.stats.casts,[1,0,1,1]);assert(g.p.shield>0)
+ assert(g.powers.every(k=>!k.duration||k.active>0));assert(!g.cast(0))
 })
 test('Energy pickup is single-use and shortens cooldowns',()=>{
  const g=solo()
@@ -357,9 +356,10 @@ test('Five-blade attack separates wheels, wing, hull and frame. Fragments bounce
  assert.equal(debris.filter(q=>q.kind==='wheel').length,4)
  for(const part of ['frame','wing','hull'])assert(debris.some(d=>d.kind===part))
  assert(!g.damage.wreck(c,6));assert(!g.damage.wreck(g.p,6))
- const where=c.s
+ const where=c.s,speed=c.coast
  g.advance(.77,{gas:true})
- assert.equal(c.s,where)
+ assert(c.s>where&&c.s<=where+speed*(.77+STEP))
+ assert(c.wreck&&c.coast<speed&&c.v===0&&!c.finish)
  assert(debris.some(q=>q.vs>0&&q.age>.43))
  assert(debris.some(q=>q.contacts>0));assert.equal(g.p.wreck,0)
  assert.equal(g.stats.wrecks,1);g.advance(1.82,{gas:true})
@@ -451,6 +451,43 @@ test('Debris can knock another rival off line and a full reset clears damage',()
  assert.equal(restart.stats.wrecks,0);assert.equal(restart.damage.items.length,0)
  assert.equal(restart.broken.size,0)
 })
+test('Repair cannot claim a gate, bridge or finish, even within one tick of the line',()=>{
+ for(const road of circuits){
+    const edge=road.seams[0]
+    for(const [s,barrier] of [[-18,0],[SECTOR-.01,SECTOR],[SECTOR-36,SECTOR],
+                      [edge.a-22,edge.a],[road.length-41,road.length],[road.length-.03,road.length]]){
+       const g=new GrandPrix({circuit:road})
+       for(const c of [g.cars[1],g.rival]){
+          Object.assign(c,{s,v:111,x:0})
+          assert(g.damage.wreck(c,6))
+          let ticks=0
+          while(c.wreck&&ticks++<260){
+             const prev=c.s
+             g.damage.repair(c)
+             assert(c.s<barrier&&!c.finish)
+             if(c.wreck)assert(c.s>=prev&&c.s<=prev+111*STEP)
+          }
+          assert(!c.wreck&&c.coast===0&&c.invul>0)
+       }
+    }
+ }
+})
+test('Chasers gain more speed in line, lose the tow when ahead and fade before the finish',()=>{
+ const g=start()
+ const rival=g.rival,car=g.cars[1],wide=g.cars[2]
+ g.p.s=1650;g.p.x=0;g.ticks=18/STEP;g.step({})
+ assert.equal(g.tow,1)
+ for(const c of [car,wide,rival])Object.assign(c,{s:g.p.s-25,x:0,v:92,pad:0,talent:1})
+ wide.x=10
+ for(let frame=0;frame<240;frame++)for(const c of [car,wide,rival])pursuit(g,c)
+ assert(rival.pressure>car.pressure&&car.pressure>wide.pressure)
+ const old=car.pressure
+ car.s=g.p.s+21
+ for(let i=0;i<180;i++)pursuit(g,car)
+ assert(car.pressure<old*.02)
+ g.p.s=g.road.length-300;g.ticks=82/STEP;g.step({})
+ assert.equal(g.tow,0)
+})
 test('One stronger rival can lock, shoot in either direction, be disabled and return',()=>{
  for(let id=0;id<8;id++){
     const g=start(id,id%5)
@@ -475,8 +512,8 @@ test('One stronger rival can lock, shoot in either direction, be disabled and re
     assert.equal(g.p.hp,1)
  }
 })
-test('Telegraph locks its lane. Steering, jump, Q shield and E counter each defend the core',()=>{
- for(const action of ['straight','turn','jump','shield','counter']){
+test('Telegraph locks its lane. Steering, jump and Q shield each defend the core',()=>{
+ for(const action of ['straight','turn','jump','shield']){
     const g=start(),d=g.duel
     for(const c of g.cars.slice(1))c.s=-80
     Object.assign(g.p,{x:0,s:0,v:55})
@@ -487,14 +524,12 @@ test('Telegraph locks its lane. Steering, jump, Q shield and E counter each defe
     g.advance(.55-STEP,{gas:true})
     assert(d.lock<.93&&d.lock>.8)
     if(action==='shield')assert(g.cast(2))
-    if(action==='counter')assert(g.cast(1))
     if(action==='jump'){g.advance(.61,{gas:true});assert(g.jump())}
     const fixed=d.x
     g.advance(action==='jump'?.74:1.35,{gas:true,turn:action==='turn'?1:0})
     assert.equal(d.x,fixed)
-    assert.equal(g.stats.duel,action==='counter'?0:1)
+    assert.equal(g.stats.duel,1)
     assert.equal(g.p.hp,action==='straight'?1:3)
-    if(action==='counter')assert.equal(g.stats.counters,1)
     if(action==='shield')assert.equal(g.stats.parries,1)
     if(['turn','jump'].includes(action))assert.equal(g.stats.dodges,1)
     if(action==='straight')assert.equal(g.stats.rivalHits,1)
@@ -574,7 +609,7 @@ test('Glass thrust, tyre ricochets, repairs, barrel chain fuses and one-time rew
  b.damage.break(drums)
  assert.equal(b.stats.wrecks,1);assert(b.cars[1].wreck);assert(!b.p.wreck)
 })
-test('Drones use the current moving point. Jump hits and a pulse can claim each bonus once',()=>{
+test('Drones use the current moving point. Jump hits and a tornado can claim each bonus once',()=>{
  for(const tr of circuits){
     const drones=tr.objects.filter(o=>o.type==='drone')
     assert(drones.length>=9)
@@ -599,11 +634,12 @@ test('Drones use the current moving point. Jump hits and a pulse can claim each 
  assert.equal(g.damage.items.filter(q=>q.kind==='rotor').length,4)
  assert.equal(g.events.find(e=>e.kind==='prop').x,target.x)
  assert.equal(g.events.find(e=>e.kind==='prop').saved,2)
- assert(g.cast(1));assert.equal(g.stats.drones,1)
- const pulse=solo()
- Object.assign(pulse.p,{s:o.s-7,x:0})
- assert(pulse.cast(1));assert(pulse.broken.has(o.id))
- assert.equal(pulse.events.find(e=>e.kind==='prop'&&e.object==='drone').saved,0)
+ g.interact(g.p,false,false);assert.equal(g.stats.drones,1)
+ const cyclone=solo()
+ Object.assign(cyclone.p,{s:o.s-7,x:0})
+ assert(cyclone.cast(3));cyclone.advance(CUT_TIME+STEP)
+ assert(cyclone.broken.has(o.id))
+ assert.equal(cyclone.events.find(e=>e.kind==='prop'&&e.object==='drone').saved,2)
 })
 test('All eight ultimates use the same physics during the hold and get only one impact shot',()=>{
  for(const model of CARS.keys()){

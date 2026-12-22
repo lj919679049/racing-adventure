@@ -33,15 +33,15 @@ export class Navigator{
        // once the driver gets a burst, or after the first few bends.
        const hint=el('slideCue')
        hint.hidden=!corner||corner.index>=4||g.stats.drifts>0||p.skid||p.knock||p.h>.045||p.v<25||
-          g.powers[2].active||g.powers[3].active||meters>88||meters< -47
+          g.powers[2].active||g.attacking||meters>88||meters< -47
        if(!hint.hidden){
           const now=meters<15,phone=el('game').classList.contains('touch')
           hint.classList.toggle('ready',now)
-          const input=phone?dir+'推 + 漂移':'按住 '+(corner.dir>0?'D':'A')+' + X'
-          put('slideCue',now?input:'准备漂移')
+          const input=phone?dir+'推 + 漂移':'按住 '+(corner.dir>0?'D':'A')+' + E'
+          put('slideCue',now?input:phone?'准备漂移':'准备漂移 · E')
        }
     }
-    const active=show&&(p.drift>.015||p.turbo>0)&&!g.powers[3].active
+    const active=show&&(p.drift>.015||p.turbo>0)&&!g.attacking
     gauge.hidden=!active
     if(!active)return
     const level=p.turbo?p.tier:levelOf(p.drift),hue=css[level]
@@ -53,7 +53,7 @@ export class Navigator{
     el('drift').style.background=hue
     el('band').style.stroke=hue
     put('driftLabel',p.turbo?DRIFT_TEXT[level]:['漂移','蓝焰','紫电','金焰'][level]+'  '+Math.floor(p.drift*100)+'%')
-    put('driftTip',p.turbo?'':level?'松开喷射':'保持转向')
+    put('driftTip',p.turbo?'':level?(el('game').classList.contains('touch')?'松开喷射':'松开 '+el('driftKey').firstElementChild.textContent+' 喷射'):'保持转向')
  }
  // Rotate the next piece of the physical road into the driver's heading.
  // Fit the path to its actual extents so a switchback never leaves the dial.

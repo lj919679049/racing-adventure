@@ -186,7 +186,7 @@ export class Podium{
       else{
          if(!cache.has(key))cache.set(key,racingCar(c.type,this.mat,finish!==2,finish))
          const car=cache.get(key)
-         fitCar(car,c.type,this.mat,c.id?undefined:g.loadout,finish)
+         fitCar(car,c.type,this.mat,c.id?undefined:g.loadout,finish,!c.id&&g.weapon)
          spot.add(car)
       }
       spot.scale.setScalar(rank?.813:.89)

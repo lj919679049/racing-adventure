@@ -31,7 +31,7 @@ function select(g,index){
 }
 export function advanceScene(g,dt,input,enabled){
   if(!enabled||g.reduced||g.ended)g.focus=null
-  if(!enabled||g.reduced||!g.focus&&!g.cut&&!g.powers[3].active&&!(g.special&&g.time-g.special.at<g.spec.life+.68)){
+  if(!enabled||g.reduced||!g.focus&&!g.cut&&!g.attacking&&!(g.special&&g.time-g.special.at<(g.special.life||g.spec.life)+.68)){
      g.advance(dt,input);return
   }
   let left=dt

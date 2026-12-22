@@ -1,4 +1,4 @@
-import {CARS,STEP,rng} from './data.js'
+import {CARS,SECTOR,STEP,rng} from './data.js'
 import {PANEL_X,SHELL_H,WING_H,WING_Z,track,radius,axles,detachAt} from './mounts.js'
 import {HP} from './duel.js'
 
@@ -60,15 +60,28 @@ export class Damage{
     for(let i=0;i<5;i++)detach('shard',cols[i%4],f()-.5,.67,f()*3-1.5,.122+f()*.214)
     if(g.special&&style>=0)g.special.wrecks++
     g.combo()
+    // A wrecked chassis coasts while the car is being rebuilt. Never
+    // credit a checkpoint, bridge crossing, or finish during that drift.
+    c.coast=c.v*(c.elite?.949:.81)
+    const gate=(Math.floor(c.s/SECTOR)+1)*SECTOR
+    c.coastLimit=Math.min(g.road.length-4,gate-2)
+    for(const seam of g.road.seams){
+       if(seam.b>c.s){c.coastLimit=Math.min(c.coastLimit,seam.a-5);break}
+    }
+    c.coastLimit=Math.max(c.s,c.coastLimit)
     Object.assign(c,{wreck:c.elite?1.56:2.04,knock:0,tumble:0,v:0,vx:0,vy:0,web:0,shock:0,ember:0,spin:0,loft:0,roll:0,shield:0})
     return true
  }
  repair(c){
     c.wreck=Math.max(0,c.wreck-STEP)
+    if(c.coast>0){
+       c.s+=Math.min(c.coast*STEP,Math.max(0,c.coastLimit-c.s))
+       c.coast*=1-STEP*(c.elite?.249:.383)
+    }
     if(!c.wreck){
        // Re-enter behind the pack with a protected rolling start. A wreck
        // never teleports beyond the next checkpoint or finish line.
-       c.gap=null
+       c.coast=0;c.pressure=0;c.gap=null
        this.g.rescue(c,false)
        c.v=c.elite?83:70;c.shield=1.28;c.invul=1.38
        this.g.emit('repaired',c)

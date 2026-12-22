@@ -3,6 +3,7 @@ import {DriftFX} from './drift-fx.js'
 import {DRIFT_COLORS} from './driving.js'
 import {bindDuel,duelFx,propFx} from './duel-fx.js'
 import {Pool} from './pool.js'
+import {WeaponFX} from './weapon-fx.js'
 import {linkFX} from './link-fx.js'
 import {Airflow} from './airflow.js'
 import {engineFX,shockFront} from './hammer.js'
@@ -11,6 +12,7 @@ import {Combustion} from './combustion.js'
 import {spear} from './maneuvers.js'
 import {TAU,clamp,ease,lerp,CARS,rng} from './data.js'
 import {radial,PI2} from './mesh.js'
+const gTone=id=>[0x55f0ff,0x77e2ff,0xff6d10,0x15e7ff,0xff3674,0xffb917,0xff1748,0xffbf18][id]
 const PI=Math.PI,cos=Math.cos,sin=Math.sin
 const warm=0xff8c17,ice=0x2dfcff,white=0xffffff,magenta=0xf73da4
 const hash=x=>{const n=sin(x*14.1351)*7654.54;return n-Math.floor(n)}
@@ -76,6 +78,7 @@ export class Effects{
     this.ink=new Strokes(scene,false)
     const p=this.pool=new Pool(scene)
     bindDuel(p)
+    this.weapon=new WeaponFX(scene,this)
     this.drift=new DriftFX(p)
     const energy=(opt={})=>new T.MeshBasicMaterial({transparent:true,blending:T.AdditiveBlending,depthWrite:false,fog:false,...opt})
     const map=radial([[0,1],[.17,.62],[.37,.27],[.7,.075],[1,0]])
@@ -108,12 +111,13 @@ export class Effects{
      case 'splinters':count=e.heavy?24:14;break
      case 'bump':case 'rail':case 'crash':count=e.kind==='crash'?21:10;break
      case 'energy':count=10;color=0xffef42;break
-     case 'pulse':case 'slam':duration=.76;count=53;break
+     case 'slam':duration=.76;count=53;break
      case 'hit':count=15;color=CARS[e.style].colors[4];break
      case 'drift':case 'charge':color=DRIFT_COLORS[e.tier];count=e.kind==='drift'?25:10;duration=.31;break
      case 'land':color=0xfab88b;count=e.id?3:11;break
      case 'special':case 'boost':case 'pad':case 'slip':
        color=e.kind==='special'?this.color||ice:ice;count=21;break
+     case 'detonate':color=gTone(e.model);duration=.341;count=e.model===5?42:17;break
      case 'slice':return
      case 'zap':duration=.31;break
      case 'finish':duration=1.6;break
@@ -122,7 +126,7 @@ export class Effects{
    this.list.push({...e,duration})
    if(this.shards.length>344)return
    for(let i=0;i<count;i++){
-      const a=f()*TAU,v=5+f()*18,power=['slam','pulse','wreck','splinters','prop','rebuild','revive','parry','counter','dent','struck'].includes(e.kind)
+      const a=f()*TAU,v=5+f()*18,power=['slam','detonate','wreck','splinters','prop','rebuild','revive','parry','counter','dent','struck'].includes(e.kind)
       this.shards.push({s:e.s,x:e.x,h:e.h+.37,born:e.time,
         vx:cos(a)*v,vs:sin(a)*v+(power?74:e.id?29:39),vh:f()*(power?30:18)+1,life:.21+f()*.55,
         color:i%4?color:0xffefab,r:.045+f()*.11,a})
@@ -198,7 +202,7 @@ export class Effects{
  }
  wake(g){
    const q=g.p,t=g.time,p=this.pool,k=g.powers
-   const power=k[3].active>0,nitro=!!(q.pad||k[0].active)
+   const power=g.attacking,nitro=!!(q.pad||k[0].active)
    const slip=!!k[2].active
    const color=power?this.color:slip?0xce80ff:ice
    const width=power?.61:nitro?.33:.118
@@ -207,7 +211,7 @@ export class Effects{
    if(q.restore>1.16||q.fall)this.tail=[]
    this.tail=this.tail.filter(a=>t-a.time<length)
    if(!this.tail.length||t-this.tail[0].time>.008)this.tail.unshift(front)
-   if(power&&(g.model===1||g.model===5))return
+   if(g.overdrive||power&&(g.model===1||g.model===5))return
    if(q.v<16||q.fall||q.skid||q.turbo||q.rebuild)return
    for(const side of [-1,1]){
       const lines=this.tail.map(a=>{
@@ -306,30 +310,25 @@ export class Effects{
        }
     }
     if(e.kind==='slam'&&g.model===5)return shockFront(this,g,e,a)
-    if(e.kind==='slam'||e.kind==='pulse'){
-       const slam=e.kind==='slam',color=slam?this.color:0xff9021
-       const s=e.s+a*(slam?62:47)
+    if(e.kind==='slam'){
+       const color=this.color
+       const s=e.s+a*62
        const x=lerp(e.x,0,ease(a*1.8))
        p.at(this.tr.frame(s),x,.37)
        for(let j=0;j<3;j++){
-         const r=2+Math.sqrt(u)*(slam?55:36)-j*2.5
+         const r=2+Math.sqrt(u)*55-j*2.5
          if(r<.2)continue
          p.put(j===0?'band':'orbit',j===1?white:color,0,.2+j*.17,0,r,r,r*k,PI2)
        }
        p.put('glare',color,0,.1,0,43*k,13*k,1,-1.18)
-       for(let j=0;j<(slam?44:24);j++){
-         const v=j*2.515,dist=(slam?4.7:3.1)+Math.sqrt(u)*(slam?16:12)*hash(j+32)
-         const h=(slam?18:8)*(hash(j+7)*.66+.43)*sin(PI*u)
-         if(slam){
-            const height=h*.316
+       for(let j=0;j<44;j++){
+         const v=j*2.515,dist=4.7+Math.sqrt(u)*16*hash(j+32)
+         const h=18*(hash(j+7)*.66+.43)*sin(PI*u)
+         const height=h*.316
             p.put('flare',j%4?color:white,dist*cos(v),height*.379,dist*sin(v),.69*k,height,.83*k,.42*sin(v),0,-.42*cos(v))
             p.put('core',white,dist*cos(v),height*.32,dist*sin(v),.191*k,height*.81,.213*k,.43*sin(v),0,-.43*cos(v))
-         }else{
-            p.put('flare',j%4?color:white,dist*cos(v),h*.28,dist*sin(v),1.32*k,h,1.32*k,.48*sin(v),0,-.48*cos(v))
-            p.put('core',white,dist*cos(v),h*.32,dist*sin(v),.45*k,h*.86,.45*k,.48*sin(v),0,-.48*cos(v))
-         }
        }
-       if(slam)this.fissures(e,a,color)
+       this.fissures(e,a,color)
     }
     if(e.kind==='zap'){
        const q=g.p
@@ -567,6 +566,7 @@ export class Effects{
    for(const k of [this.ink,this.light]){k.eye=camera.position;k.n=0}
    this.wake(g)
    this.transonic.update(this,g)
+   this.weapon.update(this,g)
    this.drift.update(this,g)
    linkFX(this,g)
    this.shearing(g)

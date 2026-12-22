@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {texture,radial} from './mesh.js'
 import {CARS,follow,clamp,ease,asset,TAU} from './data.js'
+import {poseRig} from './weapon-mesh.js'
 import {mountPress,pressPose} from './hammer.js'
 import {finishes,racingCar,deploySwords,fitCar} from './models.js'
 
@@ -69,8 +70,8 @@ export class Garage{
    this.current=id;this.paint=paint;this.time=0;this.motion=0;this.spin=0;this.lean=0;this.auto=0
    this.pool.material.color.set(CARS[id].colors[4])
  }
- outfit(loadout){
-   fitCar(this.car,this.current,this.materials,loadout,this.paint)
+ outfit(loadout,weapon=false){
+   fitCar(this.car,this.current,this.materials,loadout,this.paint,weapon)
  }
  point(w,h,cx,cy,size,elev=.455,az=-.90){
    const camera=this.camera
@@ -101,7 +102,7 @@ export class Garage{
    deploySwords(this.car,0)
    this.renderer.render(this.scene,this.camera)
  }
- cutscene(w,h,t,k=1){
+ cutscene(w,h,t,weapon=false){
    this.shadow.visible=false
    const aspect=w/h
    const f=ease(t)
@@ -110,7 +111,17 @@ export class Garage{
    this.point(w,h,portrait?.533:.719,portrait?.422:.469,size*(1+.094*f),.29+.19*f,-1.05+f*.57)
    this.root.rotation.set(-.074,.01,-.19+.24*f,'ZYX')
    this.root.position.set(.08,0,0)
-   if(this.current===5){
+   if(weapon){
+      deploySwords(this.car,0)
+      const grip=ease((t-.072)/.247),show=grip*ease((1-t)/.177)
+      const fang=this.current===5,rear=this.current>=6
+      const lt=fang?.214+.612*f:t*1.28
+      poseRig(this.car.userData.weapon,show,lt,{bank:.742*show},true)
+      this.point(w,h,portrait?.538:.704,portrait?.418:.466,size*(fang?.521:.863)*(1+.087*f),fang?.156+.087*f:.28+.216*f,fang?-1.367+.239*f:rear?-1.79-.62*f:-1.15+.41*f)
+      this.root.rotation.set(-.068,.017,-.113+.163*f,'ZYX')
+      this.root.position.z=fang?1.57*show:rear?-.394*show:0
+      if(fang)this.root.position.y=-.521*show
+   }else if(this.current===5){
       if(!this.car.userData.press)mountPress(this.car,this.materials)
       const wind=ease((t-.081)/.33),hit=ease((t-.536)/.121)
       const carry=wind*(1-hit)
@@ -129,6 +140,7 @@ export class Garage{
    }
    for(const mesh of this.car.userData.wheels)mesh.rotation.x=-t*15
    this.renderer.render(this.scene,this.camera)
+   if(weapon)poseRig(this.car.userData.weapon)
    if(this.current===5)pressPose(this.car)
  }
  photo(w,h,angle=-.815,el=.532,size=1.37){

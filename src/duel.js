@@ -21,6 +21,12 @@ export function pursuit(g,c){
  const pace=Math.max(c.pace+1.51,g.cruise-9.41+11.46*ability)
  const drag=clamp((-gap-9)/37)
  const end=clamp((g.p.s-(g.road.length-740))/456)
+ // The wake widens downstream, strongest directly behind the lead car.
+ const train=g.tow*clamp((ability-0.12)/0.3)
+ const wing=d>1&&d<85?clamp((d-1)/7)*clamp((85-d)/29)*clamp(1-Math.abs(c.x-g.p.x)/(4.82+.083*d)):0
+ const draft=train*(.63*clamp((d+16)/28)+.55*wing)
+ const zone=clamp((d+8)/20)*clamp((196-d)/50)
+ c.pressure=follow(c.pressure,zone*train*(c.elite||c.pad>0?1:.31+.69*wing)*11*(c.elite?1.18:1),3,STEP)
  const wind=2.76*Math.sin(g.time*.53+c.seed)
  if(c.elite){
    // The ace can lose ground to a good attack. Its own boost comes back
@@ -32,11 +38,11 @@ export function pursuit(g,c){
    // If clear ahead, reserve speed to keep the next shot in range.
    const excess=clamp((-d-22)/34)
    const reserve=clamp((-d-52)/40)
-   return clamp(aim-excess*18.92-reserve*9.12+wind*.63-2.84*end,45.5,111)
+   return clamp(aim+draft*8.7-excess*18.92-reserve*9.12+wind*.63-2.84*end,45.5,111+c.pressure)
  }
  const strain=chase*(22+ability*11.23)*(1-.76*end)
  const tow=fast*(2.38+2.32*ability)*(1-end)
- return clamp(pace+tow+strain-drag*15.05+wind-6.11*end,48,97+ability*9.7)
+ return clamp(pace+tow+strain+draft*18-drag*15.05+wind-6.11*end,48,Math.min(111+c.pressure,97+ability*9.7+draft*22+c.pressure))
 }
 export class Duel{
  constructor(g,rival){
@@ -66,13 +72,13 @@ export class Duel{
     this.lock=0;this.shot=null;this.rush=0
     this.next=g.time+8.12
     this.car.knock=.49;this.car.v*=.63
-    this.message('counter','脉冲反制')
+    this.message('counter','蛛网拦截')
     g.stats.counters++
     return true
  }
  harm(n,reason){
     const g=this.g,p=g.p
-    if(p.finish||p.rebuild||p.invul||p.shield||p.hurt||g.powers[3].active)return false
+    if(p.finish||p.rebuild||p.invul||p.shield||p.hurt||g.attacking)return false
     p.hp=Math.max(0,p.hp-n);p.hurt=1.12
     if(!p.hp){
        // Keep the drive core attached to the player. The body, tyres and
@@ -132,7 +138,7 @@ export class Duel{
             if(!p.rebuild&&Math.abs(behind)<70){this.message('counter','打断蓄力');g.stats.counters++}
          }else{
             // Tracking ends with 0.93 s left on the wind-up. A late lane
-            // change, jump, shield, counterpulse or ultimate is a valid dodge.
+            // change, jump, shield or ultimate is a valid dodge.
             if(this.lock>.93)this.x=clamp(p.x+p.vx*.093,-10.5,10.5)
             this.lock=Math.max(0,this.lock-STEP)
             if(!this.lock)this.fire()

@@ -23,7 +23,7 @@ export function checkpoint(g){
    cruise:g.cruise,cars:g.cars.map(copyCar),splits:g.splits.map(v=>({...v})),duel:copyDuel(g.duel),
    used:[...g.used],broken:[...g.broken],debris:g.damage.items.map(q=>({...q})),serial:g.damage.serial,
    fuses:[...g.damage.fuses].map(([n,f])=>[n,{...f}]),
-   performing:!!g.powers[3].active||!!g.link.running,
+   performing:g.attacking||!!g.link.running,
    climate:g.climate.order.slice(),phase:g.climate.phase,wind:g.climate.wind
  }
 }

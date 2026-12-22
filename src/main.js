@@ -1,7 +1,9 @@
 import * as T from 'three'
 import {makeRenderer,World} from './world.js'
 import {skies} from './horizon.js'
-import {CUP,stars,careerFrom,tune,grant,newCup,scoreHeat} from './career.js'
+import {Armory,armoryView} from './armory.js'
+import {WEAPONS} from './arsenal.js'
+import {CUP,stars,armed,careerFrom,tune,grant,newCup,scoreHeat} from './career.js'
 import {RunTape,replaySegment,trialScore,keepGhost,readGhost} from './telemetry.js'
 import {tuneView,editionView,cupView,loansView,raceView,trialView,ghostButtons} from './paddock.js'
 import {LINKS} from './follow-up.js'
@@ -9,7 +11,7 @@ import {GrandPrix} from './race.js'
 import {advanceScene} from './impact.js'
 import {selectEvent,tracksView,bindTracks,trackHotkey} from './events.js'
 import {Circuit} from './track.js'
-import {CARS,CAR_ORDER,ROUTE_ORDER,carNumber,BADGES,ORIGINS,SKILLS,ROUTES,WORLDS,LENGTH,clamp,pad,asset,timer} from './data.js'
+import {CARS,CAR_ORDER,ROUTE_ORDER,carNumber,BADGES,ORIGINS,skillSlots,ROUTES,WORLDS,LENGTH,clamp,pad,asset,timer} from './data.js'
 import {icons,icon} from './icons.js'
 import {Director} from './cinema.js'
 import {Dashboard,el,txt} from './hud.js'
@@ -49,7 +51,7 @@ const load=()=>{
    weather:index(v?.weather,CLIMATES),career:careerFrom(v?.career),ghost:v?.ghost!==false,
    built:CARS.map((_,i)=>v?.built?.[i]===true),
    ...savedLevels(v),mixVersion:2,
-   hints:v?.hints!==false,learned:Number.isInteger(v?.learned)?v.learned&15:0,
+   hints:v?.hints!==false,keysVersion:2,learned:Number.isInteger(v?.learned)?v.learned&(v.keysVersion===2?15:13):0,
    sound:v?.sound!==false,voice:v?.voice!==false,music:v?.music!==false,replay:v?.replay!==false,
    reduced:v?.reduced??matchMedia('(prefers-reduced-motion:reduce)').matches,
    quality:index(v?.quality,[1,1,1]),camera:index(v?.camera,[1,1,1]),
@@ -59,8 +61,8 @@ const load=()=>{
 const names=['跟车','远景','低视角'],qualities=['自适应','高清','流畅'],controls=['自动','触屏','键盘']
 const action=(id,label,kind='secondary')=>'<button class="'+kind+'" data-action="'+id+'">'+label+'</button>'
 const select=id=>el('roster').querySelector('[data-id="'+id+'"]')
-const command=new Map([['ShiftLeft',0],['ShiftRight',0],['Digit1',0],['KeyE',1],['Digit2',1],['KeyQ',2],['Digit3',2],['KeyF',3],['Digit4',3]])
-const direction=['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','KeyA','KeyD','KeyW','KeyS','KeyX','KeyJ']
+const command=new Map([['ShiftLeft',0],['ShiftRight',0],['Digit1',0],['KeyX',1],['Digit2',1],['KeyQ',2],['Digit3',2],['KeyF',3],['Digit4',3]])
+const direction=['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','KeyA','KeyD','KeyW','KeyS','KeyE','KeyJ']
 const click=e=>e.target.closest('button')
 const fixed=n=>Math.max(0,n).toFixed(2)
 const courseLength=i=>fixed(ROUTES[i].worlds.length*LENGTH/1000)+' KM'
@@ -134,7 +136,7 @@ export class Adventure{
    if(!CARS[id])return
    const kit=this.settings.career.garage[id],m=tune(id,kit)
    this.shop.choose(id,dir||Math.sign(CAR_ORDER.indexOf(id)-CAR_ORDER.indexOf(this.settings.model))||1,kit.paint)
-   this.settings.model=id;this.garage.pick(id,kit.paint);this.garage.outfit(kit.loadout)
+   this.settings.model=id;this.garage.pick(id,kit.paint);this.garage.outfit(kit.loadout,armed(kit))
    this.audio.voices?.prepare(id)
    txt('country',ORIGINS[id]);el('maker').dataset.region=ORIGINS[id]
    this.refreshShelf()
@@ -298,7 +300,7 @@ export class Adventure{
    const {model,course,career}=this.settings
    const world=new World(this.renderer,this.env,this.maps)
    this.tr=new Circuit(course)
-   world.setup({road:this.tr,model,paint:career.garage[model].paint,loadout:career.garage[model].loadout,p:{x:0}})
+   world.setup({road:this.tr,model,paint:career.garage[model].paint,loadout:career.garage[model].loadout,weapon:armed(career.garage[model]),p:{x:0}})
    this.world=world
    await this.warmRenderer()
  }
@@ -324,7 +326,8 @@ export class Adventure{
    txt('entryCourse',data.title)
    txt('entryDistance',trial?'20 SEC   /   '+(this.plan.at/1000).toFixed(2)+' KM':courseLength(course)+'   /   '+CLIMATES[weather])
    txt('entryName',car.name+'   /   '+car.english)
-   txt('entryMove',(this.touch?'点亮起的大招键':'按 F 或 4')+'释放「'+car.skill+'」')
+   txt('entryMove',!trial&&armed(this.settings.career.garage[model])?
+        (this.touch?'主招 ':'F  ')+car.skill+'　　 '+(this.touch?'武器 ':'X  ')+WEAPONS[model].name:(this.touch?'点亮起的大招键':'按 F 或 4')+'释放「'+car.skill+'」')
    txt('entryLink','追击 · '+link.name)
    txt('entryHelp',link.hint)
    txt('loadNote',trial?'正在还原车阵':'正在准备赛道')
@@ -360,7 +363,7 @@ export class Adventure{
      this.world.mode=camera;this.world.keyboard=!this.touch
      const seed=cup?cup.seed:mode==='ghost'?best.seed:Math.floor(Math.random()*0x10000000)
      const g=this.g=trial?replaySegment(this.plan,model,this.tr,reduced):
-        new GrandPrix({circuit:this.tr,course,model,weather,seed,reduced})
+        new GrandPrix({circuit:this.tr,course,model,weather,seed,reduced,kit:s.career.garage[model]})
      if(!trial){
         const kit=s.career.garage[model]
         g.spec=tune(model,kit);g.paint=kit.paint;g.loadout=kit.loadout.slice()
@@ -369,7 +372,7 @@ export class Adventure{
         g.ghost=(mode==='ghost'||s.ghost)?best:null
         g.recorder=new RunTape(g)
      }
-     this.garage.pick(g.model,g.paint);this.garage.outfit(g.loadout)
+     this.garage.pick(g.model,g.paint);this.garage.outfit(g.loadout,g.weapon)
      this.root.style.setProperty('--accent',g.spec.colors[4])
      this.lights.mark(59,trial?'正在还原车阵':'正在准备车阵')
      this.world.setup(this.g)
@@ -378,7 +381,7 @@ export class Adventure{
         await this.warmRenderer()
      }
      this.lights.mark(81)
-     this.hud.load(model,this.tr)
+     this.hud.load(model,this.tr,g.weapon,trial)
      this.audio.beat=0;this.audio.next=0;this.audio.lastKO=-1;this.audio.highestKO=0
      this.finishTime=0;this.lastWreck=-3;this.grid=trial?1.9:2.85;this.replayStart=0
      this.draw(0)
@@ -429,7 +432,11 @@ export class Adventure{
      }
      return
    }
-   if(direction.includes(k)){this.keys.add(k);e.preventDefault();return}
+   if(direction.includes(k)){
+      this.keys.add(k)
+      if(!e.repeat&&(k==='KeyE'||k==='KeyJ'))this.driftKey()
+      e.preventDefault();return
+   }
    if(e.repeat)return
    if(command.has(k)){this.do('cast',command.get(k))}
    else if(k==='Space')this.do('jump')
@@ -439,9 +446,14 @@ export class Adventure{
    else return
    e.preventDefault()
  }
+ driftKey(){
+   const label=el('driftKey'),e=this.keys.has('KeyE'),j=this.keys.has('KeyJ')
+   label.classList.toggle('held',e||j)
+   label.firstElementChild.textContent=j&&!e?'J':'E'
+ }
  clear(){
    this.hud.guide.queued=-1
-   this.keys.clear();this.pointer=null;this.axis={x:0,y:0}
+   this.keys.clear();this.driftKey();this.pointer=null;this.axis={x:0,y:0}
    this.releaseBrake()
    el('lever').style.transform=''
  }
@@ -451,7 +463,7 @@ export class Adventure{
  }
  input(){
    const held=(a,b)=>this.keys.has(a)||this.keys.has(b)
-   return {turn:clamp(this.axis.x+Number(held('KeyD','ArrowRight'))-Number(held('KeyA','ArrowLeft')),-1,1),gas:this.axis.y<-.21||held('KeyW','ArrowUp'),drift:this.braking!=null||held('KeyX','KeyJ'),brake:this.axis.y>.46||held('KeyS','ArrowDown')}
+   return {turn:clamp(this.axis.x+Number(held('KeyD','ArrowRight'))-Number(held('KeyA','ArrowLeft')),-1,1),gas:this.axis.y<-.21||held('KeyW','ArrowUp'),drift:this.braking!=null||held('KeyE','KeyJ'),brake:this.axis.y>.46||held('KeyS','ArrowDown')}
  }
  stick(e){
     if(e.pointerId!==this.pointer)return
@@ -466,7 +478,10 @@ export class Adventure{
     window.addEventListener('resize',()=>this.resize())
     new ResizeObserver(()=>this.resize()).observe(this.root)
     window.addEventListener('keydown',e=>this.key(e))
-    window.addEventListener('keyup',e=>this.keys.delete(e.code))
+    window.addEventListener('keyup',e=>{
+       this.keys.delete(e.code)
+       if(e.code==='KeyE'||e.code==='KeyJ')this.driftKey()
+    })
     this.root.addEventListener('pointerdown',e=>{
        if(e.pointerType==='touch'&&!this.coarse){this.coarse=true;this.touchUI()}
        this.audio.enable()
@@ -537,6 +552,15 @@ export class Adventure{
        break
     }
     case 'swap':this.pit.exchange(n);break
+    case 'fitPrize':
+       if(this.modal==='results'&&this.g?.award?.weapon&&!this.g.trial){
+          this.home();this.openPanel('armory')
+       }
+       break
+    case 'armory':if(this.pit.live)this.openPanel(kind);break
+    case 'mountWeapon':
+       if(this.modal!=='armory')break
+       this.hidePanel();this.pit.toggle();break
     case 'challenges':this.openPanel('tuning');break
     case 'entry':case 'cup':case 'loans':case 'edition':this.openPanel(kind);break
     case 'fitEdition':{
@@ -631,9 +655,14 @@ export class Adventure{
     case 'home':this.home();break
     case 'option':this.toggle(setting);this.openPanel('settings');break
     case 'camera':this.toggle('camera');this.toast(names[this.settings.camera]+'镜头');break
-    case 'jump':case 'rescue':case 'cast':
+    case 'explainWeapon':case 'jump':case 'rescue':case 'cast':
        if(this.modal||!this.g||this.g.ended)break
-       if(this.state==='grid'&&!this.touch&&kind==='cast'&&this.g.powers[n]){
+       if(kind==='explainWeapon'||kind==='cast'&&n===1&&!this.g.weapon){
+          const need=2-stars(this.pit.kit),name=WEAPONS[this.g.model].name
+          this.toast(this.g.trial?'试驾车使用原厂配置':need>0?'再拿 '+need+' 星解锁「'+name+'」':'回改装盒装备「'+name+'」')
+          break
+       }
+       if(this.state==='grid'&&!this.touch&&kind==='cast'&&this.g.powers[n]?.duration){
           this.hud.guide.queue(n);this.audio.cue('pick')
           break
        }
@@ -655,9 +684,9 @@ export class Adventure{
    this.hidePanel();this.director.hide();this.audio.voices?.stop()
    const {g,mode}=this.savedRace
    this.g=g;this.mode=mode;this.finishTime=1.48;this.grid=0
-   this.garage.pick(g.model,g.paint);this.garage.outfit(g.loadout)
+   this.garage.pick(g.model,g.paint);this.garage.outfit(g.loadout,g.weapon)
    this.root.style.setProperty('--accent',g.spec.colors[4])
-   this.world.setup(g);this.hud.load(g.model,g.road)
+   this.world.setup(g);this.hud.load(g.model,g.road,g.weapon)
    this.goto('results');this.draw(0);this.openPanel('results')
  }
  openPanel(kind){
@@ -674,7 +703,7 @@ export class Adventure{
    el('home').inert=true;el('race').inert=true;el('modal').hidden=false;el('toast').hidden=true
    const extra=kind==='results'||kind==='trialResult'
    el('close').hidden=extra
-   const titles={entry:'选择赛事',edition:'稀有涂装',cup:'三站锦标赛',table:'车手积分榜',loans:'挑一辆试驾车',tuning:'专属挑战',trialResult:kind==='trialResult'?(trialScore(g).won?'挑战成功':trialScore(g).tie?'平分秋色':'再战这段路'):'试驾结果',mix:'配乐与音量',pause:'比赛暂停',voices:'技能语音',settings:'设置',help:'操作指南',record:'赛道纪录',tracks:'选择赛道',results:g?.p.rank===1?'夺得冠军':'比赛结束'}
+   const titles={armory:'武器改装',entry:'选择赛事',edition:'稀有涂装',cup:'三站锦标赛',table:'车手积分榜',loans:'挑一辆试驾车',tuning:'专属挑战',trialResult:kind==='trialResult'?(trialScore(g).won?'挑战成功':trialScore(g).tie?'平分秋色':'再战这段路'):'试驾结果',mix:'配乐与音量',pause:'比赛暂停',voices:'技能语音',settings:'设置',help:'操作指南',record:'赛道纪录',tracks:'选择赛道',results:g?.p.rank===1?'夺得冠军':'比赛结束'}
    txt('title',kind==='results'&&this.heatResult?.final?(this.heatResult.me.rank===1?'锦标赛总冠军':'锦标赛完赛'):titles[kind])
    const data=el('content')
    el('panel').dataset.dialog=kind
@@ -685,6 +714,11 @@ export class Adventure{
    const car=CARS[g?.model??s.model]
    if(kind==='entry')data.innerHTML=selectEvent(this)
    if(kind==='tuning')data.innerHTML=tuneView(this)
+   if(kind==='armory'){
+      data.innerHTML=armoryView(this)
+      this.armory??=new Armory(this)
+      this.armory.enter(this)
+   }
    if(kind==='edition')data.innerHTML=editionView(this)
    if(kind==='cup'||kind==='table')data.innerHTML=cupView(this,kind==='table')
    if(kind==='loans')data.innerHTML=loansView(this)
@@ -720,7 +754,7 @@ export class Adventure{
       }).join('')+'</div>'+action('close','完成','primary')
    }
    if(kind==='help'){
-     data.innerHTML='<p class="help-keys">左右滑动选车，打开车盒，点选零件查看细节。组装后在改装盒点选零件，或把零件拖到赛车上。点参赛，选择三站锦标赛或常规赛，常规赛可自选赛道和天气。已组装的车型下次可直接使用。<br><strong>自动前进，率先冲线获胜。</strong><br>'+(this.touch?'用左摇杆转向，上推加速，下拉刹车。右手按住漂移，双箭头跳跃，回转键复位。':'A / D 或左右方向键转向，W 加速，S 刹车，X 或 J 漂移。空格跳跃，R 复位，C 换镜头，P 暂停，M 静音。<br><strong>按 F 或 4 放大招</strong>，也可以直接点下方技能。倒数时按键可预备一项技能，起跑立即释放，再按同键取消。')+'<br><strong>大招后追击</strong>　大招结束，原按钮会变成追击键。再按 F 或点亮起的追击键可辅助走线，手动转向优先。穿圈、甩尾、贴墙和切出尾流都可以手动完成。神剑号和蜘蛛王需要手动收招，巨无霸也可用跳跃键。<br><strong>漂移喷射</strong>　留意弯道预告，向弯内转向时按住漂移键，或同时转向和刹车。轮圈依次变为蓝、紫、金色，松开漂移键立即喷射。保持弧线才能蓄到金色，撞墙会丢失蓄能。</p><div class="skill-guide">'+[...SKILLS,car].map((k,i)=>'<div class="skill-row" style="--color:'+(k.tone||car.colors[4])+'">'+icon(k.id||'s'+(g?.model??s.model))+'<div><b>'+(k.skill||k.name)+'</b><kbd>'+(k.key||'F')+' / '+(i+1)+'</kbd>　'+k.cd+' 秒<p>'+(k.desc||k.description+'<br>追击 · '+LINKS[g?.model??s.model].name+'　'+LINKS[g?.model??s.model].hint)+'</p></div></div>').join('')+'</div><p><strong>劲敌「夜隼」</strong>　紫黑赛车会追击并发射裂空脉冲。紫色瞄准带变红后，换道、跳跃，或开护盾格挡。用脉冲冲击可以打断蓄力。</p><p>耐久共 3 格。裂空脉冲扣 2 格，撞上机械障碍扣 1 格。耐久耗尽后，底盘保持滑行，1.35 秒后满耐久复活，附带护盾与加速。</p><p><strong>击杀与死亡</strong>　只在对手的车被你击毁时计分。4 秒内接力击毁可触发连杀。自己耐久耗尽算一次死亡，连杀中断。掉下断桥和手动复位不计死亡。</p><p><strong>连环破坏</strong>　撞碎蓝玻璃加速，爆破红桶击飞车群，弹飞的轮胎能追击对手。击碎金色补给箱修复 1 格并缩短冷却。跳起或用技能击落悬浮靶机，大招冷却缩短 2 秒。</p><p>金色能量可缩短冷却。蓝色箭头加速，橙色跳台自动起跳。遇到局部断桥，尽早转向或开启磁力护航。</p>'+action('close','知道了','primary')
+     data.innerHTML='<p class="help-keys">左右滑动选车，打开车盒，点选零件查看细节。组装后在改装盒点选零件，或把零件拖到赛车上。点参赛，选择三站锦标赛或常规赛，常规赛可自选赛道和天气。已组装的车型下次可直接使用。<br><strong>自动前进，率先冲线获胜。</strong><br>'+(this.touch?'用左摇杆转向，上推加速，下拉刹车。右手按住漂移，双箭头跳跃，回转键复位。':'A / D 或左右方向键转向，W 加速，S 刹车，转向时按住 E 漂移，松开 E 喷射。空格跳跃，R 复位，C 换镜头，P 暂停，M 静音。<br><strong>按 F 或 4 放大招</strong>，也可以直接点下方技能。倒数时按键可预备一项技能，起跑立即释放，再按同键取消。')+'<br><strong>大招后追击</strong>　大招结束，原按钮会变成追击键。再按 F 或点亮起的追击键可辅助走线，手动转向优先。穿圈、甩尾、贴墙和切出尾流都可以手动完成。神剑号和蜘蛛王需要手动收招，巨无霸也可用跳跃键。<br><strong>第二绝招</strong>　每辆车拿到两颗星后，在改装盒安装专属武器。按 X、数字 2 或点第二枚技能键释放。两招独立冷却，主招和追击期间不能同时发动第二招。<br><strong>漂移喷射</strong>　留意弯道预告，向弯内转向时按住漂移键，或同时转向和刹车。轮圈依次变为蓝、紫、金色，松开漂移键立即喷射。保持弧线才能蓄到金色，撞墙会丢失蓄能。</p><div class="skill-guide">'+skillSlots(g?.model??s.model,WEAPONS[g?.model??s.model]).map((k,i)=>'<div class="skill-row" style="--color:'+(k.tone||car.colors[4])+'">'+icon(k.id||'s'+(g?.model??s.model))+'<div><b>'+(k.skill||k.name)+'</b><kbd>'+(k.key||'F')+' / '+(i+1)+'</kbd>　'+k.cd+' 秒<p>'+(k.desc||k.description+'<br>追击 · '+LINKS[g?.model??s.model].name+'　'+LINKS[g?.model??s.model].hint)+'</p></div></div>').join('')+'</div><p><strong>劲敌「夜隼」</strong>　紫黑赛车会追击并发射裂空脉冲。紫色瞄准带变红后，及时换道、跳跃，或按 Q 开启护盾格挡。</p><p>耐久共 3 格。裂空脉冲扣 2 格，撞上机械障碍扣 1 格。耐久耗尽后，底盘保持滑行，1.35 秒后满耐久复活，附带护盾与加速。</p><p><strong>击杀与死亡</strong>　只在对手的车被你击毁时计分。4 秒内接力击毁可触发连杀。自己耐久耗尽算一次死亡，连杀中断。掉下断桥和手动复位不计死亡。</p><p><strong>连环破坏</strong>　撞碎蓝玻璃加速，爆破红桶击飞车群，弹飞的轮胎能追击对手。击碎金色补给箱修复 1 格并缩短冷却。跳起或用技能击落悬浮靶机，大招冷却缩短 2 秒。</p><p>金色能量可缩短冷却。蓝色箭头加速，橙色跳台自动起跳。遇到局部断桥，尽早转向或开启磁力护航。</p>'+action('close','知道了','primary')
    }
    if(kind==='record'){
       data.innerHTML='<table class="record-table"><thead><tr><th>赛道</th><th>赛车</th><th>最快时间</th><th>名次</th></tr></thead><tbody>'+ROUTE_ORDER.map(i=>{
@@ -842,7 +876,7 @@ export class Adventure{
           const pos=new T.Vector3().copy(g.road.point(r.s,r.x,r.h+1.91)).project(this.world.camera)
           this.hud.rival(pos,g)
        }
-      if(!g.ended&&g.time<2.94&&!g.powers[3].active){
+      if(!g.ended&&g.time<2.94&&!g.attacking){
          const p=g.p
          const at=new T.Vector3().copy(g.road.point(p.s,p.x,p.h+1.8)).project(this.world.camera)
          this.hud.identify(at,g.time)
@@ -868,6 +902,7 @@ export class Adventure{
    this.pollMix?.(this.audio.mix?.deck)
    if(this.modal){
       if(this.modal==='results')this.podium.draw(this,ms)
+      else if(this.modal==='armory')this.armory.draw(this,ms)
       else if(this.needs)this.draw(0)
       this.last=0;return
    }

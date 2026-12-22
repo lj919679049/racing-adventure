@@ -67,7 +67,7 @@ export class Director{
     const c=this.c,t=clamp(cut.t/cut.duration)
     const reduced=g.reduced
     const portrait=w/h<1.08,primary=g.model
-    const [a,b,dark]=tones[primary],f=rng(555+primary)
+    const [a,b,dark]=cut.weapon?[g.weapon.tone,g.weapon.accent,'#101428']:tones[primary],f=rng(555+primary+(cut.weapon?48:0))
     const intensity=reduced?0:1
     const reveal=ease(t/.142),closing=ease((t-.809)/.19)
     const pan=(1-reveal+closing)*intensity
@@ -128,11 +128,11 @@ export class Director{
     // The same live car mesh as the garage, rendered with a separate moving
     // camera. The race buffer underneath stays unchanged throughout the cut.
     this.garage.renderer.toneMapping=T.ACESFilmicToneMapping
-    this.garage.cutscene(w,h,reduced?.39:t)
+    this.garage.cutscene(w,h,reduced?.39:t,cut.weapon)
     c.save()
     c.shadowBlur=18*ss;c.shadowColor=ink;c.shadowOffsetY=9*ss
     const slide=((1-reveal)*w*.61+closing*w*.29)*intensity
-    if(primary===7){
+    if(primary===7&&!cut.weapon){
       // Two wing cars converge into the gold slipstream before time resumes.
       for(const side of [-1,1]){
         const s=portrait?.48:.598
@@ -200,7 +200,7 @@ export class Director{
     }
  }
  letter(c,w,h,t,portrait,g,inset,out,a,b,dark){
-    const f=g.spec
+    const f=g.cut.weapon?{skill:g.weapon.name,move:g.weapon.move,english:'EX   /   '+g.spec.english}:g.spec
     const m=portrait?Math.min(w*.146,h*.073):Math.min(w*.085,h*.144)
     const x=w*(portrait?.102:.056)
     const offset=g.reduced?0:-(1-inset)*.57*w+out*.7*w
@@ -223,7 +223,7 @@ export class Director{
     c.fillText(f.skill,0,0,w1)
     c.fillStyle=a;c.fillRect(0,-m*.899,m*.79,m*.354)
     c.textAlign='center';c.font='800 '+m*.319+'px Bar, sans-serif';c.fillStyle=ink
-    c.fillText(carNumber(g.model),m*.395,-m*.731)
+    c.fillText(g.cut.weapon?'II':carNumber(g.model),m*.395,-m*.731)
     c.textAlign='left'
     c.fillStyle=white
     c.font='800 '+m*.298+'px Bar, sans-serif';c.fillText(f.english,m*.92,-m*.729,w1-m)

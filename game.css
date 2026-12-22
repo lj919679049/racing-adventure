@@ -133,7 +133,7 @@ nav button svg,#close svg{width:51%;height:auto}
 .charge i{display:block;height:100%;background:#ffc235;transform-origin:0 0}
 #controls{right:var(--pad);bottom:var(--bottom);display:flex;gap:calc(var(--u)*1.08);align-items:flex-end;--btn:calc(var(--u)*5.3)}
 .ability{width:var(--btn);display:grid;justify-items:center;gap:.54em;color:white;font-size:clamp(13px,calc(var(--u)*1),21px);outline-offset:3px;transition:transform .15s}
-.ability:last-child{width:calc(var(--btn)*1.21)}
+.ability:is([data-id="3"],[data-id="1"]){width:calc(var(--btn)*1.21)}
 .ability label{white-space:nowrap;pointer-events:none;font-weight:700;line-height:1.3}
 .ability .ability-ring{display:grid;place-items:center;position:relative;width:100%;aspect-ratio:1;border-radius:50%;background:conic-gradient(var(--tone) var(--pct,100%),#18263bd9 var(--pct,100%));box-shadow:0 0 0 2px #0c1627,0 0 0 4px #ffffff50,0 4px 14px #070e20ad}
 .ability .ability-ring:before{content:"";position:absolute;inset:3px;border-radius:50%;border:1px solid #050e1b;background:radial-gradient(ellipse at bottom,color-mix(in srgb,var(--tone) 36%,#0b1529),#070f20 69%)}
@@ -144,10 +144,10 @@ nav button svg,#close svg{width:51%;height:auto}
 .cooling .cool{display:block}
 .ability.cooling svg{opacity:.16;filter:none}
 .ability.cooling .ability-ring:before{background:#060f22e3}
-.ability.active .ability-ring,.ability:last-child:not(.cooling) .ability-ring{box-shadow:0 0 0 2px #172036,0 0 0 4px var(--tone),0 0 .92em .18em color-mix(in srgb,var(--tone) 59%,transparent)}
+.ability.active .ability-ring,.ability:is([data-id="3"],[data-id="1"]):not(.cooling) .ability-ring{box-shadow:0 0 0 2px #172036,0 0 0 4px var(--tone),0 0 .92em .18em color-mix(in srgb,var(--tone) 59%,transparent)}
 .ability.active .cool{color:var(--tone)}
 .ability:active{transform:scale(.93)}
-.ability:last-child label{font-weight:900;color:#fff}
+.ability:is([data-id="3"],[data-id="1"]) label{font-weight:900;color:#fff}
 .key-help{display:flex;align-items:center;gap:.36em;bottom:var(--bottom);left:46.1%;transform:translateX(-50%);font-size:clamp(12px,calc(var(--u)*.96),18px);white-space:nowrap;font-weight:650;text-align:center;line-height:1.8;color:#ebf0ff}
 .key-help kbd{display:inline-block;background:#0712289e}
 .power-time{bottom:12.7%;left:50%;transform:translateX(-50%) skew(-10deg);color:var(--accent);font:900 max(16px,calc(var(--u)*1.29))/1.14 var(--heavy);letter-spacing:.076em;text-align:center;width:10em;background:linear-gradient(90deg,transparent,#091634a3 18% 82%,transparent);padding:.38em 0}
@@ -773,23 +773,23 @@ nav button svg,#close svg{width:51%;height:auto}
 #game:not(.touch) .ability:first-child kbd:first-child{font-size:.852em;height:1.55em}
 .hotkeys small{font-size:.68em;color:#becbe1;font-weight:630}
 .hotkeys em{font:900 .78em/1 var(--heavy);letter-spacing:.07em;margin-left:.23em}
-#game:not(.touch) .ability:last-child{
+#game:not(.touch) .ability:is([data-id="3"],[data-id="1"]){
   --btn:10.69em;grid-template-columns:3.37em auto;width:var(--btn);height:4.64em;
   grid-template-rows:1.72em 1.55em;gap:.1em .63em;margin:0 0 0 .23em;padding:.54em .61em .65em .74em
 }
-#game:not(.touch) .ability:last-child .ability-ring{width:3.32em}
-#game:not(.touch) .ability:last-child label{font-size:1.101em;color:inherit}
-#game:not(.touch) .ability:last-child:not(.cooling){
+#game:not(.touch) .ability:is([data-id="3"],[data-id="1"]) .ability-ring{width:3.32em}
+#game:not(.touch) .ability:is([data-id="3"],[data-id="1"]) label{font-size:1.101em;color:inherit}
+#game:not(.touch) .ability:is([data-id="3"],[data-id="1"]):not(.cooling){
   --edge:#fff1a4;--fill:linear-gradient(112deg,#ffb329,#ffe754 46%,#ffd23f 82%,#ffa727);
   color:#15192a;text-shadow:0 1px #fff9;
   filter:drop-shadow(0 0 .5em #ffc41755)
 }
-#game:not(.touch) .ability:last-child:not(.cooling) kbd:first-child{
+#game:not(.touch) .ability:is([data-id="3"],[data-id="1"]):not(.cooling) kbd:first-child{
   background:#101b2b;color:white;box-shadow:0 .145em #805416;
 }
-#game:not(.touch) .ability:last-child:not(.cooling) kbd:last-of-type{background:#fff4af;color:#102034;box-shadow:0 .126em #c48418;border-color:#b67921}
-#game:not(.touch) .ability:last-child:not(.cooling) small{color:#463a16}
-#game:not(.touch) .ability:last-child:not(.cooling) .ability-ring{box-shadow:0 0 0 .125em #151e36}
+#game:not(.touch) .ability:is([data-id="3"],[data-id="1"]):not(.cooling) kbd:last-of-type{background:#fff4af;color:#102034;box-shadow:0 .126em #c48418;border-color:#b67921}
+#game:not(.touch) .ability:is([data-id="3"],[data-id="1"]):not(.cooling) small{color:#463a16}
+#game:not(.touch) .ability:is([data-id="3"],[data-id="1"]):not(.cooling) .ability-ring{box-shadow:0 0 0 .125em #151e36}
 #game:not(.touch) .ability .cool{font-size:1.41em;color:#fff;text-shadow:0 .11em .17em #000}
 #game:not(.touch) .ability.cooling:not(.active){
   --edge:#637089;--fill:linear-gradient(120deg,#1a2842e8,#081328e3);
@@ -837,7 +837,7 @@ nav button svg,#close svg{width:51%;height:auto}
 @media(max-width:960px){
   #game:not(.touch) #race{--slot:min(1.22vw,2.15vh)}
   #game:not(.touch) .key-help{font-size:clamp(10px,1.12vw,13px);right:1.56vw}
-  #game:not(.touch) .ability:last-child{--btn:10.84em}
+  #game:not(.touch) .ability:is([data-id="3"],[data-id="1"]){--btn:10.84em}
 }
 @media(max-width:800px),(max-height:485px){
   #game:not(.touch) .key-help{display:none}
@@ -1523,4 +1523,135 @@ nav button svg,#close svg{width:51%;height:auto}
  #game #panel[data-dialog=results] .summary.my-result{height:3.6em}
  #game #panel[data-dialog=results] summary{padding:.13em 0}
  #game #panel[data-dialog=results] .rematch{padding:.35em;gap:.36em}
+}
+
+/* The weapon recess sits directly over the working specimen in PitRig. */
+#armory{
+ top:79.35%;height:9.77%;display:grid;grid-template-columns:23% 1fr auto 1.91em;align-items:center;
+ padding:0 .36em 0 0;text-align:left;border:1px solid #7993b25e;border-radius:.67em;
+ background:linear-gradient(105deg,#19344d0d 10%,#0a162be6 26%,#091527ee);
+ box-shadow:inset 0 1px #fff1,0 .34em 1.2em #01071750;color:#f9fcff;overflow:hidden;
+ text-shadow:0 .1em .25em #040d21;touch-action:none
+}
+#armory:is(:hover,:focus-visible){border-color:var(--tint);box-shadow:0 0 .89em #68c9ff50}
+#armory .item-label{padding-left:.41em;line-height:1.2}
+#armory .item-label small{display:block;color:#c2d1e6;font-size:.814em;font-weight:650;white-space:nowrap}
+#armory .item-label b{display:block;margin-top:.15em;font:900 1.36em/1.14 var(--heavy)}
+#armory strong{font-size:.92em;font-weight:740;color:#ffdd87;display:flex;align-items:center;gap:.31em;white-space:nowrap}
+#armory svg{width:1.18em;height:1.18em}
+#armory>span:last-child{justify-self:center;display:flex;color:#b2c7de}
+#armory[data-status=ready]{border-color:#edb348aa}
+#armory[data-status=ready] strong{background:#ffdb56;color:#151a2b;border-radius:.31em;padding:.44em .67em;text-shadow:none}
+#armory[data-status=mounted]{border-color:#82fed99e}
+#armory[data-status=mounted] strong{color:#84ffdc}
+#armory.held{opacity:.5}
+#weaponView{height:100%;border-right:1px solid #d1edff20}
+#panel[data-dialog=armory]{width:min(93vw,542px);padding:clamp(16px,2.8vh,24px);background:linear-gradient(121deg,#192b41,#071020 65%);border:1px solid #6583a7ad}
+#panel[data-dialog=armory] #content{font-size:clamp(13px,min(1.91vh,3.52vw),16px)}
+.arm-stage{position:relative;overflow:hidden;border-radius:.64em;border:1px solid #bdd6f746;isolation:isolate;
+ background:linear-gradient(#c4eeff0a 1px,transparent 1px) 50% 50%/1.38em 1.38em,
+ linear-gradient(90deg,#c4eeff0a 1px,transparent 1px) 50% 50%/1.38em 1.38em,
+ radial-gradient(ellipse at 50% 91%,color-mix(in srgb,var(--hot) 34%,#0d1e35) 0%,transparent 62%),#081327}
+.arm-stage:before{content:"";position:absolute;inset:51% 11% 3%;background:radial-gradient(ellipse at center,#040812bd 7%,#03081480 37%,transparent 65%);border-radius:50%;border:1px solid color-mix(in srgb,var(--tint) 33%,transparent);z-index:-1;box-shadow:0 0 1.4em #85bcff1c,inset 0 0 1em #85bcff20}
+.arm-stage:after{content:"";position:absolute;left:2%;bottom:0;right:2%;height:.36em;background:repeating-linear-gradient(90deg,#adceef69 0 1px,transparent 1px .72em);pointer-events:none}
+.arm-stage>div,.arm-stage>small{position:absolute;pointer-events:none;font-size:.862em;font-weight:700;letter-spacing:.046em;color:#eff9ff;text-shadow:0 .07em .17em #000}
+.arm-stage>div{top:.99em;left:1.12em}
+.arm-stage>div b{color:#0d1626;background:var(--tint);font:italic 800 1.2em/1.7 var(--display);padding:.094em .54em;text-shadow:none}
+.arm-stage>small{right:1em;bottom:.98em;color:#c8d2ed}
+#toolStudio{width:100%;height:clamp(148px,min(28vh,46vw),243px);display:block;touch-action:none;cursor:grab}
+#toolStudio:active{cursor:grabbing}
+.arm-title{display:grid;grid-template-columns:3em 1fr auto;align-items:center;gap:.83em;margin:1.17em 0 .65em}
+.arm-title>svg{color:var(--tint);width:2.31em;height:2.31em;justify-self:center;filter:drop-shadow(0 0 .61em var(--hot))}
+.arm-title strong{display:block;font:900 1.87em/1.21 var(--heavy);color:#fff}
+.arm-title small{color:var(--tint);font:700 .86em/1.48 var(--display),var(--body);letter-spacing:.039em}
+.arm-title>b{text-align:right;color:#ffdf7b;font:italic 800 1.57em/1 var(--display)}
+.arm-title>b span{display:block;font:700 .51em/1.3 var(--body);color:#bfcee2;margin-top:.22em}
+#content .arm-card p{margin:.22em 0;color:#e8f0ff}
+.arm-card p small{display:block;color:#aebfdb;font-size:.851em;margin-top:.38em}
+.arm-instructions{background:#a8dfff0a;border:1px solid #d7e3ff20;border-radius:.56em;padding:.8em 1.08em;margin:1em 0}
+.arm-instructions strong{display:flex;gap:.37em;align-items:center;color:#ffdb74}
+.arm-instructions svg{height:1.095em;width:1.095em}
+#content .arm-instructions p{color:#bfcee3;font-size:.93em;line-height:1.54;margin:.32em 0 0}
+#fitWeapon{display:flex;justify-content:center;align-items:center;gap:.71em;width:100%;height:3.07em;border-radius:.49em;font-size:1.14em;font-weight:800}
+.arm-remove{background:#182738;border:1px solid #7793b9;color:#f2f5fc}
+#fitWeapon svg{height:1.23em;width:1.23em}
+@media(max-height:538px) and (min-aspect-ratio:96/100){
+ #armory{top:79.3%;height:11.1%;font-size:.943em}
+ #panel[data-dialog=armory]{width:min(95vw,800px);padding:2.57vh 2.7vw;max-height:93vh}
+ #panel[data-dialog=armory] #content{font-size:clamp(11px,min(3.42vh,1.93vw),16px)}
+ .arm-card{display:grid;grid-template-columns:40% 1fr;column-gap:2vw}
+ .arm-stage{grid-row:1/5;align-self:center}
+ #toolStudio{height:52vh}
+ .arm-title{margin:.1em 0 .16em}
+ .arm-instructions{margin:.32em 0 .58em;padding:.48em .74em}
+ #fitWeapon{height:2.49em}
+}
+@media(max-aspect-ratio:96/100){
+ #armory{top:77.81%;height:7.14%;left:50%;transform:translateX(-50%);grid-template-columns:23% 1fr auto 1.53em}
+ #armory .item-label b{font-size:1.19em}
+}
+#game:not(.touch) #race.equipped #controls{font-size:min(var(--slot),1.34vw)}
+#game:not(.touch) #race.equipped .ability[data-id="1"]:not(.cooling){
+ --edge:#baffee;--fill:linear-gradient(112deg,#1bd9e8,#8bfff0 52%,#4beec4);color:#071b2c;
+ filter:drop-shadow(0 0 .5em #31ffd854)
+}
+#game:not(.touch) #race.equipped .ability[data-id="1"]:not(.cooling) kbd:last-of-type{background:#c8fffe;border-color:#1e977f}
+#game:not(.touch) #race.equipped .ability[data-id="1"]:not(.cooling) kbd{box-shadow:0 .13em #107469}
+#game:not(.touch) #race.equipped .ability[data-id="1"]:not(.cooling) small{color:#17515b}
+#game:not(.touch) .ability.standby .cool{font:740 .94em/1 var(--body)}
+#game.touch .ability.standby .cool{font:740 1.1em/1 var(--body)}
+@media(max-aspect-ratio:9/10){
+ #game:not(.touch) #race.equipped #controls{font-size:1.99vw}
+ #game.touch #race.equipped #controls{--btn:min(12.04vw,7.43vh);gap:2.372vw}
+ #game.touch .equipped .ability{font-size:min(2.9vw,1.66vh)}
+}
+
+#game:has(#home[data-mode=ready]:not([hidden])) #toast{bottom:47%;pointer-events:none}
+#game.touch #race.equipped .ability{grid-template-columns:100%;flex-shrink:0;min-width:0}
+#game.touch #race.equipped .ability[data-id="1"]{width:calc(var(--btn)*1.091)}
+@media(min-aspect-ratio:9/10){
+ #game.touch #handbrake{bottom:calc(var(--bottom) + clamp(80px,23vh,177px))}
+}
+@media(min-aspect-ratio:9/10) and (max-height:538px){
+ #game.touch #controls{--btn:clamp(37px,min(6.69vw,13.41vh),69px)}
+}
+#game:not(.touch) .key-help .drift-shortcut{font-weight:800;color:#fff}
+#game:not(.touch) .key-help .drift-shortcut kbd{text-shadow:none;font-size:1.05em;line-height:1.06;color:#101424;background:#e8ff60;border-color:#f9ffd6;box-shadow:0 .13em 0 #92ac1d;font-weight:900}
+#game:not(.touch) .key-help .drift-shortcut.held kbd{color:#112842;background:#63ffec;box-shadow:0 0 .76em #56edff}
+#game:not(.touch) #slideCue.ready{font-size:1.1em}
+/* Keep X in the same place from the first desktop race. On touch the
+   empty slot costs thumb reach, so reserve it for a fitted part. */
+.weapon-preview{display:none}
+#game:not(.touch) #controls:has(.weapon-preview){font-size:min(var(--slot),1.34vw)}
+#game:not(.touch) .weapon-preview{
+ position:relative;display:grid;grid-template-columns:2.03em 1fr;grid-template-rows:1.42em 1.33em;
+ gap:.2em .52em;align-items:center;justify-items:start;padding:.56em .64em .63em .77em;
+ width:8.38em;height:4.1em;font-size:inherit;isolation:isolate;color:#c3d4e7;text-shadow:0 1px 3px #13203c
+}
+.weapon-preview:before{
+ content:'';position:absolute;z-index:-1;inset:0;border:1px dashed #a4bcd6ad;
+ border-radius:.45em;transform:skew(-7deg);background:linear-gradient(120deg,#121c30dd,#0a1525ce)
+}
+.weapon-preview svg{grid-row:1/3;width:1.62em;justify-self:center;opacity:.79}
+.weapon-preview span{display:flex;align-items:center;gap:.55em;white-space:nowrap;font:750 .84em/1 var(--body)}
+.weapon-preview kbd{padding:.11em .28em;font:900 1.06em/1 var(--body);border-radius:.18em;text-shadow:none;color:#dfebff;background:#213148;border:1px solid #8b9bb9}
+.weapon-preview strong{font:900 .92em/1 var(--heavy);white-space:nowrap}
+.weapon-preview:hover:before{border-color:#ffdf80}
+#content button.prize-line{width:100%;min-height:2.9em}
+#content button.prize-line b{color:#ffe291;font-weight:870}
+#content button.prize-line:hover{box-shadow:inset 0 0 0 1px #ffd648}
+@media(max-aspect-ratio:9/10){
+ #game:not(.touch) #controls:has(.weapon-preview){font-size:1.99vw}
+}
+/* Even a narrow keyboard window keeps the drift key. On portrait
+   desktops leave the bottom row for the four powers, as on a tablet. */
+@media(max-width:800px),(max-height:485px),(max-aspect-ratio:9/10){
+ #game:not(.touch) .key-help{
+   display:flex;right:1.45vw;bottom:calc(var(--dock) + var(--slot)*1.18);
+   font-size:min(2.93vw,3.25vh,14px);padding:.33em .42em;border-radius:.34em;background:#091226d9
+ }
+ #game:not(.touch) .key-help span:not(.drift-shortcut){display:none}
+}
+@media(max-aspect-ratio:9/10){
+ #game:not(.touch) .key-help{right:auto;left:var(--pad);bottom:calc(var(--dock) + 17.3vw);font-size:clamp(12px,2.74vw,17px)}
 }

@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {bindRims,lightRims} from './drift-fx.js'
 import {impactCamera} from './impact.js'
+import {driveWeapon} from './weapon-mesh.js'
 import {mountPress,drivePress,ramPose} from './hammer.js'
 import {GhostCar} from './ghost.js'
 import {Garage,environment} from './garage.js'
@@ -62,6 +63,7 @@ class Pack{
    }
    p.add('wingman',lead,ghost,2)
    p.add('wingmate',mirror,ghost,2)
+   p.add('coupler',mirror,new T.MeshStandardMaterial({vertexColors:true,metalness:.378,roughness:.258,side:T.DoubleSide}),1)
    const map=radial([[0,1],[.29,.97],[.61,.76],[.85,.27],[1,0]])
    p.add('shadow','plane',new T.MeshBasicMaterial({map,transparent:true,depthWrite:false,color:0x020511,opacity:.819}),164)
    // Light pools live on the banked road, including at very low camera angles.
@@ -105,6 +107,13 @@ class Pack{
    const active=g.powers[3].active
    const w=g.weather,night=tr.world(g.p.s)===2?1:tr.dusk(g.p.s)
    const dusk=clamp(.1+.61*night+.372*w.wet+.19*w.ice+.681*w.roof)
+   if(g.model===7&&g.overdrive&&g.special.mate){
+      const mate=g.special.mate
+      const f=tr.frame(mate.s),alpha=ease(mate.close*2.44)
+      p.at(f,mate.x,mate.h)
+      p.put('coupler',undefined,0,.044,0,alpha,alpha,alpha,g.p.pitch,g.p.yaw,g.p.roll)
+      if(!tr.hole(mate.s,mate.x))p.put('shadow',undefined,0,.077,0,4.12*alpha,6.684*alpha,1,-PI2)
+   }
    const team=active?g.formation:g.link.team
    if(g.model===7&&team){
       for(const wing of [team.left,team.right]){
@@ -172,6 +181,7 @@ class Pack{
       }else{
         const car=this.player
         if(g.model===5)drivePress(car,g)
+        driveWeapon(car,g)
         deploySwords(car,blades?blades.reach:0,blades?blades.spread:0,t)
         car.matrixAutoUpdate=false
         car.matrix.copy(matrix);car.matrixWorldNeedsUpdate=true
@@ -290,19 +300,21 @@ export class World{
       this.scenery.setTrack(g.road)
    }
    this.pack.pick(g.model,g.paint)
-   fitCar(this.pack.player,g.model,this.pack.mat,g.loadout,g.paint)
+   fitCar(this.pack.player,g.model,this.pack.mat,g.loadout,g.paint,g.weapon)
+   this.pack.player.userData.weapon?.traverse(m=>m.layers.enable(1))
    this.shake=0;this.impact=0;this.kick=0;this.sway=0;this.camHeight=0;this.camX=g.p.x;this.roll=0;this.zoom=0
    this.fx?.reset();this.weather.reset();this.optics.reset();this.reflections.reset()
  }
  event(e){
-   if(['special','rebuild','revive','struck','slam','linkFire','linkLand'].includes(e.kind))this.shake=.45
-   if(!e.id&&['crash','pulse','boost','land','pad','drift','bump','rail'].includes(e.kind))this.shake=e.kind==='crash'?.35:.135
+   if(['special','weapon','rebuild','revive','struck','slam','linkFire','linkLand'].includes(e.kind))this.shake=.45
+   if(!e.id&&['crash','boost','land','pad','drift','bump','rail'].includes(e.kind))this.shake=e.kind==='crash'?.35:.135
+   if(e.kind==='detonate')this.shake=e.model===5||e.model===0?.37:.16
    if(e.kind==='wreck'||e.kind==='merge'){this.impact=.419;this.kick=e.side||1;this.shake=.245}
    this.fx?.event(e)
  }
  follow(g,w,h,dt,starting,finishTime){
     const p=g.p,tr=g.road,t=g.time,portrait=w/h<.91,cam=this.camera
-    const boost=!!(p.pad||g.powers[0].active||g.powers[3].active||g.link.running)
+    const boost=!!(p.pad||g.powers[0].active||g.attacking||g.link.running)
     const stage=starting>0?ease((starting-.22)/2.56):0
     const finish=ease(finishTime/2.27)
     const f=tr.frame(p.s)
@@ -323,6 +335,10 @@ export class World{
     const red=g.model===6?ease(elapsed/.19)*ease(active/.517)*(subtle?.6:1):0,gold=g.model===7?raised:0
     const dash=g.model===6&&g.link.running?ease(g.link.age/.17)*ease(g.link.left/.4)*(subtle?.14:1):0
     const swordIntro=red*ease((1.23-elapsed)/.82)+dash*.547
+    const arm=g.overdrive?g.special.out:0,ex=g.model
+    const arc=arm*(subtle?.11:1)
+    const claws=ex===5?arm:0
+    const gun=arc*(ex===5?4.59:ex===0?2.56:ex===1?2.881:1.71)
     const press=g.model===5?raised:0,stroke=press?ramPose(elapsed):null
     const pound=(stroke?.hit||0)*press*(subtle?0:1)
     const sonic=g.model===1&&!subtle?raised:0
@@ -335,24 +351,44 @@ export class World{
     const curve=clamp(next.angle-f.angle,-.62,.62)
     this.sway=follow(this.sway,curve*(far?2.22:1.67)*(subtle?.34:1),6.9,dt)
     const back=range+pace*.34+stage*(this.keyboard?5.71:4.1)+finish*1.71+(portrait?4.22:0)
-      +red*(.74-swordIntro*.61)+gold*(portrait?3.9:1.36)+bump*.277+slide*.46+jet*.43-.67*sweep+.243*boom+press*(portrait?2.534:.12)-pound*.694
+      +red*(.74-swordIntro*.61)+gold*(portrait?3.9:1.36)+bump*.277+slide*.46+jet*.43-.67*sweep+.243*boom+press*(portrait?2.534:.12)-pound*.694+arm*(portrait?2.18:0)-gun*(portrait?.21:.344)
     const h0=height+(portrait&&!far?1.37:0)+stage*3.38+finish*1.77
-      +red*(far?.21:2.72+.836*Math.sin(elapsed*2.16))+swordIntro*1.18+gold*1.197+slide*.27-(low?0:.96*sweep+.287*sonic)+press*(.694+(stroke?.lift||0)*.689)-pound*.77
+      +red*(far?.21:2.72+.836*Math.sin(elapsed*2.16))+swordIntro*1.18+gold*1.197+slide*.27-(low?0:.96*sweep+.287*sonic)+press*(.694+(stroke?.lift||0)*.689)-pound*.77+arm*(far?.34:ex===5?2.43:ex===1?1.83:ex===2?.72:1.27)
     this.camX=follow(this.camX,p.x,alter?11.9:9.8,dt)
     this.camHeight=follow(this.camHeight,clamp(p.h,-.92,6.1),p.h>this.camHeight?7:9.6,dt)
     this.camX=clamp(this.camX,p.x-3.83,p.x+3.83)
     const cx=clamp(this.camX*(onWall?.72:.91),-f.w+3,f.w-3)
-    const x=clamp(cx-this.sway*.38+(stage*-1.85)+(finish*3.28)+rumble*Math.sin(t*98)+swordIntro*(portrait?1.6:3.29)+bump*this.kick*.673+sweep*(portrait?1.12:3.14)+press*(portrait?0:1.74)*Math.sin(elapsed*2.17)*speed,-f.w+1.76,f.w-1.76)
+    const cutShift=swordIntro*(portrait?1.6:3.29)+bump*this.kick*.673+sweep*(portrait?1.12:3.14)
+       +press*(portrait?0:1.74)*Math.sin(elapsed*2.17)*speed
+       +gun*(portrait?.329:ex===3?.34:ex===7?.396:1)*(g.special?.side||1)
+    const x=clamp(cx-this.sway*.38-stage*1.85+finish*3.28+rumble*Math.sin(t*98)+cutShift,-f.w+1.76,f.w-1.76)
     // Let the car rise into the frame rather than following a jump through
     // the lamp arms, tunnel braces or a checkpoint's crossbar.
     const y=h0+Math.min(this.camHeight*.68,Math.max(.24,7.92-height-(portrait&&!far?1.37:0)))+rumble*Math.cos(t*82)
     const eye=tr.point(p.s-back,x,y)
     cam.position.copy(eye)
-    const ahead=(low?8.6:far?13.8:11.5)-red*7.45-gold*4.52-dash*3.632-sweep*6.4-press*3.41
+    const ahead=(low?8.6:far?13.8:11.5)-red*7.45-gold*4.52-dash*3.632-sweep*6.4-press*3.41-arm*4.67+claws*2.11
     const look=tr.point(p.s+ahead,p.x*(alter?.39:.68)+p.vx*.032+this.sway*1.81,Math.max(0,p.h)*.23+.52+stage*2.27)
     const since=!!(p.fall||p.restore>.97)
     if(since)look.y-=.93
     this.aim.copy(look)
+    if(claws&&!subtle){
+       const blade=g.special.jaw
+       const shift=claws*(.489+.511*(blade?.out||0))
+       const viewSide=g.special.viewSide
+       const side=clamp(p.x+(portrait?5.578:8.367)*viewSide,-f.w+1.737,f.w-1.737)
+       cam.position.lerp(tr.point(p.s-(portrait?10.68:3.341),side,3.51+Math.max(0,p.h)),shift)
+       this.aim.lerp(tr.point(p.s+3.264,p.x,1.41+Math.max(0,p.h)),shift)
+    }
+    if(arm&&ex===7&&g.special.mate){
+       const other=g.special.mate
+       this.aim.lerp(tr.point(p.s+6.92,(p.x+other.x)*.5,1.24+p.h*.428),arm*other.close*.917)
+    }
+    if(ex===6&&arm&&!subtle){
+       const age=t-g.special.at
+       const turn=arm*(1-ease((age%.975-.394)/.37))*(Math.floor(age/.975)%2===0?1:0)
+       this.aim.lerp(tr.point(p.s+2.28,p.x,p.h+.641),turn*.841)
+    }
     const shot=g.focus?.weight||0
     if(shot)impactCamera(g,cam,this.aim,portrait)
     if(p.rebuild&&!subtle){
@@ -363,17 +399,17 @@ export class World{
     cam.up.set(0,1,0)
     cam.lookAt(this.aim)
     this.roll=follow(this.roll,(f.bank*.61+.037*p.sliding)*speed,6.1,dt)
-    cam.rotateZ((1-shot)*this.roll+(g.focus?.side||1)*shot*.086+rumble*.013*Math.sin(t*119)-swordIntro*.078-sweep*.069+bump*this.kick*.014)
-    const fov=(low?62:far?54:57.5)+(portrait?7:0)+(pace*6.9+this.zoom*6.44+jet*3.49-slide*1.48)*speed-stage*3.4-finish*4.48-bump*4.36-red*4.12+boom*4.37-sweep*5.18-press*4.81+pound*6.78
+    cam.rotateZ((1-shot)*this.roll+(g.focus?.side||1)*shot*.086+rumble*.013*Math.sin(t*119)-swordIntro*.078-sweep*.069-arc*.052*(g.special?.bank||0)+bump*this.kick*.014)
+    const fov=(low?62:far?54:57.5)+(portrait?7:0)+(pace*6.9+this.zoom*6.44+jet*3.49-slide*1.48)*speed-stage*3.4-finish*4.48-bump*4.36-red*4.12+boom*4.37-sweep*5.18-press*4.81+pound*6.78-arc*(portrait?2.65:5.67)
     cam.aspect=w/h;cam.fov=lerp(fov,portrait?59:48.4,shot);cam.updateProjectionMatrix()
     // Anticipate the exit without losing a sideways car at the narrow
     // edge of a phone. Correct in camera space, including the bank angle.
     if(!p.fall&&!p.rebuild&&shot<1){
        const local=this.goal.copy(tr.point(p.s,p.x,p.h+.74)).sub(cam.position)
        local.applyQuaternion(this.inverse.copy(cam.quaternion).invert())
-       const weight=(1-shot)*(1-stage)*(1-finish)
+       const weight=(1-shot)*(1-stage)*(1-finish)*(1-claws*(portrait?.369:.81))
        const angle=Math.atan2(local.x,-local.z)
-       cam.rotateY(-angle*(portrait?.911:.49+.21*slide)*weight)
+       cam.rotateY(-angle*(portrait?.911:arm&&ex===3?.836:.49+.21*slide)*weight)
        const slope=Math.atan2(local.y,Math.hypot(local.x,local.z))
        const lowest=Math.atan((portrait?-.236:-.38+slide*.073)*Math.tan(cam.fov*Math.PI/360))
        cam.rotateX(Math.min(0,slope-lowest)*weight)

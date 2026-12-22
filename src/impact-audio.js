@@ -132,7 +132,24 @@ export class ImpactMixer{
            break
         case 'hit':offer('tap',.34,pan,.87);break
         case 'thrust':offer('blade',.49,(e.index%2?1:-1)*.45,1.31,0,(e.index%2?-1:1)*.97);break
-        case 'slice':offer('blade',.46,-.57,1.53,0,1.26);break
+        case 'slice':
+           if(g.model===1)offer('pass',.459,-.64,1.14,0,1.39)
+           else offer('blade',.46,-.57,1.53,0,1.26)
+           break
+        case 'weapon':offer('machine',.42,-.24,1.14,0,.576);break
+        case 'hammerLift':offer('ram',.42,.32,.732,.06,-.615);break
+        case 'detonate':{
+           const s=e.index%2===0?1:-1
+           if(e.model===0){offer('land',.87,0,.78);offer('blast',.46,.36,.782,.027)}
+           if(e.model===1)offer('pass',.643,s*.71,.946,0,-s*1.371)
+           if(e.model===2)offer('blast',.549+.352*e.charge,.03,1.12-.26*e.charge)
+           if(e.model===3){offer('blade',.426,s*.63,1.598,0,-s*1.22);offer('tink',.246,-s*.63,1.53,.021)}
+           if(e.model===4)offer('blade',.601,-.692,1.21,.012,1.33)
+           if(e.model===5){offer('ram',.939,.02,.772);offer('machine',.882,.34,.834,.02,-.41);offer('clink',.644,-.534,.876,.082,.977)}
+           if(e.model===6)offer('pass',.57,.16*s,e.index%2?.86:1.14,.017,-.718*s)
+           if(e.model===7){offer('pass',.741,-.622,.811,0,1.25);offer('blast',.536,.632,.97)}
+           break
+        }
         case 'slam':offer('blast',.69,0,.89);break
         case 'merge':case 'special':case 'boost':case 'drift':
            offer('pass',e.kind==='special'?.62:.384,0,e.kind==='boost'?1.32:1)

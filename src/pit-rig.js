@@ -1,6 +1,8 @@
 import * as T from 'three'
 import {clamp,ease,follow,TAU,lerp} from './data.js'
 import {racingCar,fitCar} from './models.js'
+import {specimen,poseRig} from './weapon-mesh.js'
+import {armed} from './career.js'
 import {radial,PI2} from './mesh.js'
 import {W,H,toolCase,samplePart,positions} from './pit-parts.js'
 
@@ -52,7 +54,7 @@ export class PitRig{
       this.root.add(sample)
       return sample
    })
-   this.cars=new Map()
+   this.cars=new Map();this.tools=new Map()
    this.selected=-1;this.hover=-1;this.flight=null
  }
  show(id,kit){
@@ -63,26 +65,38 @@ export class PitRig{
        this.car=this.cars.get(key);this.car.position.y=-.49
        this.hub.add(this.car);this.id=key
     }
+    if(this.tool)this.root.remove(this.tool)
+    if(!this.tools.has(id))this.tools.set(id,specimen(id,this.mats))
+    this.tool=this.tools.get(id)
+    this.root.add(this.tool)
     this.model=id;this.kit=kit
     this.selected=kit.loadout[0]
     this.reset()
  }
  reset(){
-    this.flight=this.drag=null;this.hover=-1
-    fitCar(this.car,this.model,this.mats,this.kit.loadout,this.kit.paint)
+    this.flight=this.drag=this.installing=null;this.hover=-1
+    fitCar(this.car,this.model,this.mats,this.kit.loadout,this.kit.paint,armed(this.kit))
     this.pose(0,0)
  }
  resize(){
    this.bay=measure(document.getElementById('spin'))
    this.layout=measure(document.getElementById('pitCase'))
+   this.rack=measure(document.getElementById('weaponView'))
+ }
+ attach(drag){
+   const installing=armed(this.kit)
+   this.reset()
+   fitCar(this.car,this.model,this.mats,this.kit.loadout,this.kit.paint,!installing)
+   this.installing={t:0,add:installing,drag}
  }
  swap(id,from,drag){
+   if(this.installing)this.reset()
    this.selected=id;this.drag=null
    if(id===from)return
    if(this.flight){
       const prior=this.kit.loadout.slice()
       prior[Math.floor(id/3)]=from%3
-      fitCar(this.car,this.model,this.mats,prior,this.kit.paint)
+      fitCar(this.car,this.model,this.mats,prior,this.kit.paint,armed(this.kit))
    }
    this.flight={id,from,slot:Math.floor(id/3),t:0,drag}
  }
@@ -119,12 +133,40 @@ export class PitRig{
    hub.rotation.set(.569+shop.lean+.127*lift,2.402+shop.spin+(reduced||shop.pointer?0:.105*Math.sin(shop.t*.787)),0,'XYZ')
    hub.scale.setScalar(carSize*(1+.074*(1-enter)))
    if(flight&&!flight.fitted&&t>=.721){
-      fitCar(this.car,this.model,this.mats,this.kit.loadout,this.kit.paint)
+      fitCar(this.car,this.model,this.mats,this.kit.loadout,this.kit.paint,armed(this.kit))
       flight.fitted=true
       this.audio.cue('snap',flight.slot+3)
    }
    this.pose(lift,flight?.slot??0,t)
-   const snap=flight&&!reduced?Math.exp(-((t-.786)**2)*144):0
+   const item=this.tool,track=this.rack,fitting=this.installing
+   const u=fitting?clamp(fitting.t+=dt*(reduced?12:1.34)):0
+   const mix=fitting?(fitting.add?ease(u/.785):1-ease(u/.846)):0
+   if(fitting&&!fitting.done&&(reduced||u>=(fitting.add?.711:.132))){
+       fitCar(this.car,this.model,this.mats,this.kit.loadout,this.kit.paint,armed(this.kit))
+       fitting.done=true;this.audio.cue('snap',4)
+   }
+   const place=drag?.id===9?drag:fitting?.drag||track
+   const rate=reduced?0:Math.sin(shop.t*.94)
+   item.rotation.set(this.model===4?.937:.481,this.model===5?2.14+.187*rate:2.68+.429*rate,-.06)
+   item.position.set(place.x-w*.5,h*.5-place.y,drag?.id===9?1510:316)
+   const radius=item.userData.radius,base=Math.min(track.w*.513,track.h*(this.model===5?.601:.762))/radius
+   item.scale.setScalar(base*(drag?.id===9?1.73:1))
+   poseRig(item.userData.rig,1,.456+rate*.21,{bank:.48+.39*rate})
+   if(fitting){
+      const fly=Math.sin(mix*Math.PI)
+      item.position.lerp(ref.copy(hub.position),mix)
+      item.position.y+=fly*h*.087+carSize*.184*mix
+      item.position.z+=fly*479+176*mix
+      item.quaternion.slerp(hub.quaternion,mix)
+      const size=base+fly*1.24*carSize/radius
+      item.scale.setScalar(size*(1-ease((mix-.791)/.209)))
+      if(fitting.add&&u>.803){
+         item.position.set(track.x-w*.5,h*.5-track.y,312)
+         item.scale.setScalar(base*ease((u-.803)/.183))
+      }
+      if(u>=1)this.installing=null
+   }
+   const snap=flight&&!reduced?Math.exp(-((t-.786)**2)*144):fitting&&!reduced?Math.exp(-((mix-.946)**2)*234):0
    this.flare.material.opacity=.191+snap*.681+(drag?.over?.27:0)
    this.flash.visible=snap>.01
    this.flash.position.set(hub.position.x,hub.position.y+carSize*.29,carSize*3.6)

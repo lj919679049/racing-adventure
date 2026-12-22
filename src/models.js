@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {coachwork,wingPrint} from './coachwork.js'
+import {fitWeapon} from './weapon-mesh.js'
 import {rareColors} from './career.js'
 import {spear} from './maneuvers.js'
 import {CARS,BADGES,TAU,carNumber} from './data.js'
@@ -458,7 +459,8 @@ export function mechanicalKit(i,slot,which=0,paint=0){
  }
  return equipment.get(key)
 }
-export function fitCar(car,i,materials,loadout=[0,0,0],paint=0){
+export function fitCar(car,i,materials,loadout=[0,0,0],paint=0,weapon=false){
+ fitWeapon(car,i,materials,weapon)
  const prior=car.userData.fit||(car.userData.fit=[0,0,0])
  const {parts,wheels}=car.userData
  for(let slot=0;slot<3;slot++){

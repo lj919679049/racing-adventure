@@ -5,7 +5,7 @@
 | 车型 | 校对后的识别点 | 对照画面 |
 | --- | --- | --- |
 | 旋风冲锋 | 蓝色独立前轮罩、黄红灯、白色中脊、深蓝舱盖、绿轮、白底 MAGNUM 翼 | [第 45 话](https://www.b-ch.com/titles/3365/045) · [WGP 第 33 话](https://www.b-ch.com/titles/3366/033) |
-| 神剑号 | 红色尖鼻、两端上扬的四灯金黄灯面、双格中标、黑底尖角金色风挡和三道开槽连体后翼。抽掉原来的白色贯穿条和中置支柱，收起刀刃时恢复普通车头 | [正面剧照](https://www.sohu.com/a/314958435_708882) · [俯视剧照](https://www.sohu.com/a/462728817_121092702) · [WGP 第 28 话](https://www.b-ch.com/titles/3366/028) · [原版结构](https://www.tamiya.com/japan/products/19418/index.html) · [车体细节](https://corocoro-news.jp/special/337980/) |
+| 神剑号 | 按提供的三张实物照片重新塑形，收窄中脊、前腰和轮拱，保留露出的白色轮毂、内凹金色舱盖、上扬的四灯弧面和悬空尾翼。中央细舌和两侧三道通风槽单独建模，五刃收回后藏进前鼻。[同角度对照](../preview/diospada-profile.jpg) | [正面剧照](https://www.sohu.com/a/314958435_708882) · [俯视剧照](https://www.sohu.com/a/462728817_121092702) · [WGP 第 28 话](https://www.b-ch.com/titles/3366/028) · [原版结构](https://www.tamiya.com/japan/products/19418/index.html) · [车体细节](https://corocoro-news.jp/special/337980/) |
 | 铁狼号 | 金色滚边、黑色宽轮罩、红金卷纹、蓝色偏置风挡。合体时两台僚车左右镜像 | [合体画面](https://www.sohu.com/a/543276139_121325538) · [德国队车辆资料](https://www.sohu.com/a/301684165_100187407) |
 | 飓风音速 | 红色轮罩、白色尾舱和侧翼、中央银灰翼面、深色舱盖、黄轮 | [WGP 第 26 话](https://www.b-ch.com/titles/3366/026) · [车头对照](https://www.sohu.com/a/462728817_121092702) |
 | 新三角箭 | 深灰扁平箭头、橙色火焰、金黄舱盖、炭灰翼片、红色轮圈 | [第 48 话](https://www.b-ch.com/titles/3365/048) · [同名原版模型](https://www.tamiya.com/japan/products/19409/index.html) |
@@ -13,4 +13,4 @@
 | 蜘蛛王 | 黑色拱形轮罩、浅色蛛网、琥珀色风挡、红轮圈，保留后翼和红色侧鳍 | [动画对战画面](https://www.sohu.com/a/161534847_99942144) · [模型结构](https://www.tamiya.com/english/products/19439/index.html) |
 | 巨无霸 | 红色前置动力舱、黑爪纹、黄色横栅灯、方正蓝风挡、黄轮、低尾甲 | [第 31 话](https://www.b-ch.com/titles/3365/031) · [俯视画面](https://www.sohu.com/a/460331133_121045255) |
 
-三维曲面和车贴由本项目代码生成。没有把剧照、视频或其他游戏的模型打进安装包。车盒图片由 `tools/portraits.cjs` 使用相同的模型重新拍摄。
+三维曲面和车贴由本项目代码生成。车辆的追击和第二绝招见[装配与改编依据](arsenal.md)。没有把剧照、视频或其他游戏的模型打进安装包。车盒图片由 `tools/portraits.cjs` 使用相同的模型重新拍摄。

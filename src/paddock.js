@@ -3,6 +3,7 @@ import {podiumView} from './podium.js'
 import {trackArt} from './events.js'
 import {CLIMATES} from './conditions.js'
 import {icon} from './icons.js'
+import {WEAPONS} from './arsenal.js'
 import {EDITIONS,CUP,board,stars,objectives,pointsFor,prizes} from './career.js'
 import {LINKS} from './follow-up.js'
 import {trialScore,readGhost} from './telemetry.js'
@@ -33,7 +34,7 @@ export function tuneView(app){
    const done=kit.badges&(1<<j)
    return '<div class="task-line'+(done?' claimed':'')+'"><i>'+(done?'✓':'◇')+'</i><b>'+title+'</b><span>'+note+'</span></div>'
  }).join('')
- const rewards=prizes.map((item,j)=>'<div class="task-line'+(stars(kit)>j?' claimed':'')+'"><i>★</i><b>'+(j+1)+' 星</b><span>'+item+(j===2?' · '+EDITIONS[i][0]:'')+'</span></div>').join('')
+ const rewards=prizes.map((item,j)=>'<div class="task-line'+(stars(kit)>j?' claimed':'')+'"><i>★</i><b>'+(j+1)+' 星</b><span>'+(j===1?'武器「'+WEAPONS[i].name+'」、轻量胎和长齿比':item)+(j===2?' · '+EDITIONS[i][0]:'')+'</span></div>').join('')
  return '<div class="spec-top">'+button('edition',carPic(i,kit.paint)+'<em>预览稀有涂装 ›</em>','see-paint')+'<div><strong>'+m.name+' '+rankLine(kit)+'</strong><p>完赛 '+kit.races+'　冠军 '+kit.wins+'　追击 '+kit.links+'</p></div></div>'+
     label('专属挑战','每项 1 星 · 正式比赛计入')+
     '<div class="kit-tasks">'+missions+'</div>'+
@@ -101,13 +102,14 @@ export function raceView(app){
  const next=crown?button('heat',crown.final?'开启下一届':'下一站','primary'):button('go',app.mode==='ghost'?'再战幽灵':'再来一场','primary')
  const title=crown?(crown.final?'锦标赛总排名':'锦标赛 · 第 '+g.heat+' 站'):''
  const award=g.award
- const unlock=award?.prizes.length?'解锁 '+award.prizes.map(name=>name==='稀有涂装'?EDITIONS[g.model][0]:name).join('、'):
+ const unlock=award?.weapon?'解锁「'+award.weapon+'」':award?.prizes.length?'解锁 '+award.prizes.map(name=>name==='稀有涂装'?EDITIONS[g.model][0]:name).join('、'):
     objectives(g.model).find((o,i)=>!(kit.badges&1<<i))?.[1]||'全部专属挑战已完成'
  const stats=[['完赛时间',timer(g.p.finish)],['最高时速',Math.round(a.speed*3.6)+' KM/H'],['追击成功',a.chases+' / '+a.offers],
      ['击杀 / 死亡',a.wrecks+' / '+a.deaths],['最高连杀',a.bestMulti],['击破夜隼',a.aceKills],
      ['收集能量',a.cells],['专属技次数',a.casts[3]],['大招命中',a.special],['漂移加速',a.drifts],['单命最高击杀',a.bestStreak],
      ['金焰喷射',a.goldDrifts],['摧毁障碍',a.broken],['碎片追击',a.ricochets],['最高连破',a.bestChain],['复活次数',a.revives],
      ['完美追击',a.perfect],['追击击毁',a.chaseWrecks]]
+ if(g.weapon)stats.push(['武器释放',a.casts[1]],['武器命中',a.weaponHits],['武器击毁',a.weaponKills])
  const final=crown?.final,place=final?crown.me.rank:g.p.rank
  const course=ROUTES[r].title+(final?' · 本站第 '+g.p.rank+' 名':'　8.00 KM')
  return '<section class="awards-left">'+podiumView(app)+
@@ -116,7 +118,8 @@ export function raceView(app){
     '<div class="item"><b>'+course+'</b><b class="plus">'+(app.record?'新纪录':'最快 '+timer(s.records[r].time))+'</b></div></section>'+
     '<section class="awards-right">'+
     (crown?button('table','<span>'+title+'　+'+crown.points+' 分</span><b>总分 '+crown.me.points+'　总排 '+crown.me.rank+'  ›</b>','cup-score'):'')+
-    '<div class="prize-line'+(award?.prizes.length?' prize-earned':'')+'"><span>'+((award?.prizes.length)?'挑战达成':'专属挑战')+'</span><b>'+unlock+'</b></div>'+
+    (award?.weapon?button('fitPrize','<span>★ '+unlock+'</span><b>去改装盒　›</b>','prize-line prize-earned'):
+       '<div class="prize-line'+(award?.prizes.length?' prize-earned':'')+'"><span>'+(award?.prizes.length?'挑战达成':'专属挑战')+'</span><b>'+unlock+'</b></div>')+
     trialInvite(app)+
     '<div class="results">'+stats.slice(0,6).map(v=>small(...v)).join('')+'</div>'+
     '<details class="full-stats"><summary>完整战绩　'+(g.p.rank<g.rival.rank?'领先夜隼':'落后夜隼')+'</summary><div class="results">'+stats.slice(6).map(v=>small(...v)).join('')+'</div><div class="outcome"><span>反制 '+a.counters+'　闪避 '+a.dodges+'　格挡 '+a.parries+'</span></div></details>'+

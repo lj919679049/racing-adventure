@@ -1,5 +1,7 @@
-import {CARS,SKILLS,ROUTES,WORLDS,SECTOR,TAU,clamp,pad,timer,ease,rng} from './data.js'
+import {CARS,skillSlots,ROUTES,WORLDS,SECTOR,TAU,clamp,pad,timer,ease,rng} from './data.js'
 import {pointAt,TRIAL_SECONDS} from './telemetry.js'
+import {WEAPONS} from './arsenal.js'
+import {stars} from './career.js'
 import {SkillGuide} from './skill-guide.js'
 import {Knockout} from './knockout.js'
 import {Navigator} from './navigator.js'
@@ -37,15 +39,26 @@ export class Dashboard{
    el('notice').hidden=true
    el('forecast').hidden=true
  }
- load(id,tr){
+ load(id,tr,weapon=null,trial=false){
    this.reset()
-   el('controls').innerHTML=[...SKILLS,CARS[id]].map((skill,i)=>{
+   el('race').classList.toggle('equipped',!!weapon)
+   this.slots=skillSlots(id,weapon)
+   el('controls').innerHTML=this.slots.map((skill,i)=>{
+     if(!skill){
+        if(trial)return ''
+        const grade=stars(this.settings.career.garage[id]),w=WEAPONS[id]
+        const cue=grade>=2?'待装备':grade+' / 2 星'
+        const tip=w.name+'　'+(grade>=2?'到改装盒安装':'获得两星后解锁')
+        return '<button class="weapon-preview" data-action="explainWeapon" title="'+tip+'" aria-label="'+tip+'">'+
+          icon(grade>=2?w.id:'lock')+'<span><kbd>X</kbd>'+cue+'</span><strong>'+w.name+'</strong></button>'
+     }
      const name=skill.skill||skill.name,key=skill.key||'F'
-     const keys='<span class="hotkeys"><kbd>'+key+'</kbd><small>或</small><kbd>'+(i+1)+'</kbd>'+(i===3?'<em>大招</em>':'')+'</span>'
+     const keys='<span class="hotkeys"><kbd>'+key+'</kbd><small>或</small><kbd>'+(i+1)+'</kbd>'+(i===3||i===1?'<em>'+(i===3?'大招':'武器')+'</em>':'')+'</span>'
      return '<button data-action="cast" data-id="'+i+'" class="ability" aria-label="'+name+'" aria-keyshortcuts="'+key+' '+(i+1)+'" title="'+name+' · '+key+' / '+(i+1)+'" style="--tone:'+(skill.tone||skill.colors[4])+'">'+
           '<span class="ability-ring">'+icon(skill.id||'s'+id)+'<span class="cool"></span></span>'+keys+'<label>'+name+'</label></button>'
    }).join('')
-   this.keys=[...el('controls').querySelectorAll('button')].map(node=>({node,cool:node.querySelector('.cool')}))
+   this.keys=[]
+   for(const node of el('controls').querySelectorAll('.ability'))this.keys[+node.dataset.id]={node,cool:node.querySelector('.cool')}
    el('lap').style.setProperty('--each',100/tr.gates.length+'%')
    el('pursuit').innerHTML='<i></i><i></i><i></i>'
    this.dots=Array.from(el('pursuit').children)
@@ -74,6 +87,7 @@ export class Dashboard{
     }
     if(e.kind==='linkLost')this.say(g,'错过追击时机',.75,1)
     if(e.kind==='linkFire'){this.flash=t+.171;this.tint=g.link.data.tone}
+    if(e.kind==='weapon'){this.flash=t+.24;this.tint=g.weapon.tone}
     if(e.kind==='special'){this.flash=t+.34;this.tint=g.spec.colors[4]}
     if(['crash','struck','rebuild'].includes(e.kind)){this.flash=t+.3;this.tint='#ff2b1b'}
     if(e.kind==='prop'&&e.object==='drone'){
@@ -85,7 +99,7 @@ export class Dashboard{
     if(e.kind==='split'){
        const title=g.road.title(e.index)
        this.say(g,pad(e.index+1)+'   '+title,1.62,2)
-    }else if(e.kind==='pulse')this.say(g,'脉冲冲击'+(e.count?'  × '+e.count:''),1,1)
+    }
     else if(e.kind==='slip')this.say(g,'磁力护航',.87)
     else if(e.kind==='fall')this.say(g,'即将回到赛道',.72,4)
     else if(e.kind==='rescue')this.say(g,'已回到赛道',.82,4)
@@ -126,7 +140,6 @@ export class Dashboard{
        let command=shield?'护盾保护':d.lock>.93?'正在瞄准':safe?'保持路线':'换道或跳跃'
        if(!this.touch&&this.settings.hints&&!shield&&!safe&&d.lock>0){
           const keys=[]
-          if(!g.powers[1].left)keys.push('E 反制')
           if(!g.powers[2].left)keys.push('Q 护盾')
           if(keys.length)command=keys.join(' · ')
        }
@@ -168,7 +181,7 @@ export class Dashboard{
    }
    txt('speed',String(Math.round(p.v*3.6)).padStart(3,'0'))
    el('band').style.strokeDashoffset=String(100-clamp(p.v/111)*100)
-   el('band').style.stroke=g.powers[3].active?'var(--accent)':p.pad||g.powers[0].active?'#41ffff':'var(--acid)'
+   el('band').style.stroke=g.overdrive?g.weapon.tone:g.powers[3].active?'var(--accent)':p.pad||g.powers[0].active?'#41ffff':'var(--acid)'
    el('drift').style.transform='scaleX('+p.drift+')'
    this.nav.update(g,state)
    txt('stage',world.title)
@@ -216,23 +229,27 @@ export class Dashboard{
    el('progress').style.transform='scaleX('+r+')'
    el('mark').style.left=r*100+'%'
    for(const [i,k] of g.powers.entries()){
+      if(!this.keys[i])continue
       const {node,cool}=this.keys[i],active=k.active>0,link=i===3&&g.link.ready
       node.style.setProperty('--pct',Math.round((link?g.link.ratio:active?k.active/k.duration:1-k.left/k.cd)*100)+'%')
-      node.classList.toggle('cooling',k.left>0&&!link)
+      const wait=i===3&&!!g.overdrive||i===1&&(!!g.powers[3].active||g.link.live)
+      node.classList.toggle('standby',wait&&!k.left)
+      node.classList.toggle('cooling',k.left>0&&!link||wait)
       node.classList.toggle('active',active)
-      node.classList.toggle('counterable',i>0&&i<3&&!k.left&&!!g.duel.lock&&!g.duel.guarded&&!p.rebuild)
-      node.setAttribute('aria-disabled',String(!!(!link&&k.left>0||state!=='run'&&(this.touch||state!=='grid')||p.rebuild||p.fall||g.lock)))
+      node.classList.toggle('counterable',i===2&&!k.left&&!!g.duel.lock&&!g.duel.guarded&&!p.rebuild)
+      node.setAttribute('aria-disabled',String(!!(wait||!link&&k.left>0||state!=='run'&&(this.touch||state!=='grid')||p.rebuild||p.fall||g.lock)))
       const v=active?k.active:k.left
-      const val=!v?'':v>5?String(Math.ceil(v)):v.toFixed(1)
+      const val=!v?wait?'待机':'':v>5?String(Math.ceil(v)):v.toFixed(1)
       if(cool.textContent!==val)cool.textContent=val
    }
-   const main=g.powers[3]
+   const main=g.powers[g.overdrive?1:3]
    el('castTime').parentElement.hidden=!main.active||g.ended
    if(main.active){
       el('castTime').style.transform='scaleX('+main.active/main.duration+')'
-      txt('castName',g.spec.skill+(g.special?.hit.size?' ×'+g.special.hit.size:''))
+      el('castTime').parentElement.style.setProperty('--accent',g.overdrive?g.weapon.tone:g.spec.colors[4])
+      txt('castName',(g.overdrive?g.weapon.name:g.spec.skill)+(g.special?.hit.size?' ×'+g.special.hit.size:''))
    }
-   const count=state==='grid'?String(Math.max(1,Math.ceil(countdown/.95))):state==='finish'?'FINISH':t<.62&&!g.focus&&!g.powers[3].active?'GO!':''
+   const count=state==='grid'?String(Math.max(1,Math.ceil(countdown/.95))):state==='finish'?'FINISH':t<.62&&!g.focus&&!g.attacking?'GO!':''
    el('count').hidden=!count
    if(count){
       txt('count',count)
@@ -299,15 +316,17 @@ export class Dashboard{
    const next=i+'|'+hint.text+'|'+queued
    if(next===this.prompt)return
    this.prompt=next
-   for(const [n,{node}] of this.keys.entries()){
+   for(const [n,button] of this.keys.entries()){
+      if(!button)continue
+      const {node}=button
       node.classList.toggle('hinted',i===n)
       node.classList.toggle('queued',queued&&i===n)
    }
    signal.hidden=i<0
    if(signal.hidden)return
-   const key=SKILLS[i]?.key||'F'
+   const key=this.slots[i]?.key||'F'
    signal.dataset.id=i;signal.dataset.queued=queued
-   signal.style.setProperty('--tone',SKILLS[i]?.tone||'#ffdf4d')
+   signal.style.setProperty('--tone',this.slots[i]?.tone||'#ffdf4d')
    txt('cueKey',key)
    txt('cueVerb',queued?'已预备':'按')
    txt('cueText',queued?hint.text+'　再按取消':hint.text)
@@ -348,12 +367,12 @@ export class Dashboard{
  wind(g,finishTime){
    const c=this.ctx,w=this.canvas.width,h=this.canvas.height
    c.clearRect(0,0,w,h)
-   const p=g.p,t=g.time,active=!!g.powers[3].active
+   const p=g.p,t=g.time,active=g.attacking
    const u=clamp((p.v-50)/52),speed=g.reduced?0:u*(1-(g.focus?.weight||0)*.87)
    if(speed>.12){
      c.save()
      const z=Math.max(w,h)*.0017
-     const color=active?g.spec.colors[4]:'#ccedff'
+     const color=g.overdrive?g.weapon.tone:active?g.spec.colors[4]:'#ccedff'
      c.lineCap='round'
      for(const [a,b,r,s,k] of this.lines){
         if(k>speed+.095)continue

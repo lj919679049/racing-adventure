@@ -1,4 +1,5 @@
 import {CARS,COUNT,NAMES} from './data.js'
+import {WEAPONS} from './arsenal.js'
 import {LINKS} from './follow-up.js'
 
 // Each set has a real cost. The two first choices in each socket can be
@@ -36,6 +37,12 @@ const validInt=(v,max)=>Number.isInteger(v)&&v>=0&&v<max
 const natural=n=>validInt(n,1e7)?n:0
 const inCup=r=>Array.isArray(r)&&r.length===COUNT&&new Set(r).size===COUNT&&r.every(v=>validInt(v-1,COUNT))
 export const stars=v=>(v.badges&1)+((v.badges>>1)&1)+((v.badges>>2)&1)
+export const unlocked=kit=>!!kit&&stars(kit)>=2
+export const armed=kit=>unlocked(kit)&&kit.weapon===true
+export function arm(kit,value){
+ if(!unlocked(kit)||typeof value!=='boolean')return false
+ kit.weapon=value;return true
+}
 export function permit(kit,slot,i){
  return i<2||stars(kit)>=(slot===0?1:2)
 }
@@ -43,6 +50,7 @@ export function careerFrom(saved){
  const garage=CARS.map((_,i)=>{
    const c=saved?.garage?.[i]
    const kit={races:natural(c?.races),wins:natural(c?.wins),links:natural(c?.links),badges:natural(c?.badges)&7}
+   kit.weapon=unlocked(kit)&&c?.weapon===true
    kit.paint=stars(kit)>=3&&c?.paint===1?1:0
    kit.loadout=PARTS.map((p,j)=>{
      const idx=c?.loadout?.[j]
@@ -84,7 +92,7 @@ export function objectives(i){
          [name,goal,g=>fn(g.stats)],
          ['领奖台','进入前三并领先夜隼',g=>g.p.rank<=3&&g.p.rank<g.rival.rank]]
 }
-export const prizes=['扭力马达','轻量胎及长齿比','稀有涂装']
+export const prizes=['扭力马达','专属武器、轻量胎、长齿比','稀有涂装']
 export function grant(career,g){
  if(!g.ended||!g.p.finish||g.trial||g.award)return g.award||null
  const kit=career.garage[g.model],before=stars(kit)
@@ -96,7 +104,8 @@ export function grant(career,g){
     if(!(kit.badges&mask)&&ok(g)){kit.badges|=mask;fresh.push(name)}
  })
  const total=stars(kit)
- return g.award={fresh,prizes:prizes.slice(before,total),total}
+ const weapon=before<2&&total>=2?WEAPONS[g.model].name:null
+ return g.award={fresh,prizes:prizes.slice(before,total),total,weapon}
 }
 export function newCup(career,model,seed=Math.floor(Math.random()*0x10000000)){
  if(career.cup&&career.cup.rounds.length<CUP.length)return career.cup

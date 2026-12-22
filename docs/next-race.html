@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>大招之后，怎么让人还想再跑一局？ · 赛车大冒险</title>
+<title>四驱大冒险 · 八车驾驶指南</title>
 <style>
 @font-face{font-family:Lap;src:url("../assets/barlow.woff2");font-weight:800;font-style:italic}
 :root{color-scheme:dark;--lime:#dcff35;--night:#0b1019;--line:#334055;--ink:#f7f9ff;--muted:#b3c0d6;--body:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;--code:Lap,Impact,sans-serif}
@@ -114,21 +114,36 @@ footer a{color:var(--lime)}
 }
 @media(max-width:360px){.commands h2{font-size:18px}.pick button{padding:4px 6px}.timeline{font-size:12px}header span{max-width:108px;text-align:right}}
 @media print{*{print-color-adjust:exact}#profile,article{break-inside:avoid}#next{display:none}}
+
+#approach{color:var(--color);letter-spacing:.035em}
+#guide .row b{color:#fff}
+.launch{display:flex;align-items:center;justify-content:space-between;margin-top:7px;padding:.61em 1.03em;gap:15px;color:#111c2f;font-size:16px;font-weight:900;border-radius:7px;background:linear-gradient(120deg,#ffcf46,#f8e889)}
+.launch b{font-size:1.3em;line-height:1}
+.launch:hover{background:#fff2a8}
+#guide .row:last-of-type{margin-bottom:2px}
+#nearby{line-height:1.65}
+code{font-family:inherit}
+nav button{min-width:0}
+nav img{min-width:0}
+@media(max-width:850px){.commands .note{display:none}nav button{font-size:12px}}
+@media(max-width:600px){.mast p{font-size:15px}.launch{font-size:15px}.detail th,.detail td{font-size:12px}.detail td:first-child{max-width:9em}}
+@media(max-width:402px){.commands h2{width:100%}.commands,.pick{justify-content:stretch}.pick{flex:1}.pick button{flex:1}.caption{font-size:13px}header span{font-size:11px}}
+@media print{.launch{display:none}}
 </style>
 </head>
 <body>
-<header id="top"><strong>赛车大冒险</strong><span>下一版玩法建议　·　尚未加入比赛</span></header>
+<header id="top"><strong>四驱大冒险</strong><span>八车驾驶指南　/　v5.0</span></header>
 <main>
 <section class="mast">
-<h1>大招之后，<br><b>还想再跑一局</b></h1>
-<p>四项技能都用时，大招结束到再次就绪平均有 <em>12.8 秒</em>。这段时间里，约 <em>82%</em> 的采样点都有车在 17 米内。让玩家看见一次可以亲手完成的追击，就有了继续盯着车群的理由。</p>
+<h1>大招结束，<br><b>下一招怎么接？</b></h1>
+<div class="mast-info"><p>向弯内转向，按住 <em>E</em> 漂移。轮圈变金时松手喷射。贴近车群按 <em>F</em> 放出主招，跟着屏幕提示完成追击。等武器亮起，再按 <em>X</em> 接第二绝招。</p></div>
 </section>
-<section id="cars" aria-label="逐车玩法设计">
+<section id="cars" aria-label="八辆赛车">
 <div class="commands">
-  <h2>八辆车，八种跑法<span class="note">点选车型查看设计</span></h2>
-  <div class="pick" role="group" aria-label="切换模拟输入">
-   <button type="button" data-mode="0" aria-pressed="false">只放大招</button>
-   <button type="button" data-mode="1" aria-pressed="true">四招都用</button>
+  <h2>八辆车，八种跑法<span class="note">点选赛车或按左右键切换</span></h2>
+  <div class="pick" role="group" aria-label="选择武器配置，查看实战操作与模拟数据">
+   <button type="button" data-mode="0" aria-pressed="false">原厂配置</button>
+   <button type="button" data-mode="1" aria-pressed="true">加装武器</button>
   </div>
 </div>
 <nav aria-label="车型选择" id="carsList"></nav>
@@ -140,63 +155,68 @@ footer a{color:var(--lime)}
     <p><b id="len"></b><b id="interval"></b></p>
     <div class="bar"><div id="fill"></div></div>
     <span id="nearby"></span>
+    <a class="launch" id="launch" href="../四驱大冒险.html" target="_blank" rel="noopener"><span id="start"></span><b aria-hidden="true">↗</b></a>
    </div>
  </div>
  <div id="guide">
-   <div><small>建议新增的追击动作</small><h3 id="action"></h3></div>
-   <div class="row"><h4>平时</h4><p id="drive"></p></div>
-   <div class="row"><h4>大招后</h4><p id="condition"></p></div>
-   <div class="row"><h4>怎么选</h4><p id="risk"></p></div>
-   <div class="row" id="trial"><h4>试驾目标</h4><p id="goal"></p></div>
+   <div><small id="approach"></small><h3 id="action"></h3></div>
+   <div class="row"><h4>F 主招</h4><p id="drive"></p></div>
+   <div class="row"><h4>追击</h4><p id="condition"></p></div>
+   <div class="row"><h4 id="weaponKey">X 武器</h4><p id="risk"></p></div>
+   <div class="row"><h4>配件建议</h4><p id="fit"></p></div>
+   <div class="row" id="trial"><h4>拿星目标</h4><p id="goal"></p></div>
    <button type="button" id="next"><span id="tease"></span><b aria-hidden="true">→</b></button>
  </div>
 </div>
-<p class="caption"><b>读图说明</b><span>色条左侧是当前大招的持续时间，右侧是模拟中从效果结束到下次可用的平均时间。能量、补给和靶机会缩短冷却。上方开关只切换测量数据。</span></p>
+<p class="caption"><b>色条怎么看</b><span>亮色表示主招持续时间，斜纹表示主招结束到再次就绪的平均时间。这期间可以追击、漂移和防守。数据来自固定操作模拟。切换配置只更换说明和数据，进车库后仍需亲手装上武器。</span></p>
 </section>
 <section class="story">
-<span class="marker">从终点回到车库</span>
-<h2 class="section-title">让玩家知道下一辆车能帮他赢在哪里</h2>
+<span class="marker">从领奖台回到车库</span>
+<h2 class="section-title">这局输在哪儿，下一辆就试哪儿</h2>
 <div class="ideas">
-<article><em>01</em><h3>冲线时，指出一次机会</h3><p>保留名次和用时，挑一个最值得重试的弯或对决。例如刚才在港城第二个弯被超车，结算时就回放这几秒，标出错过的内线和对手的走法。</p></article>
-<article><em>02</em><h3>换台车，立刻重跑那一段</h3><p>保留同一段道路、天气和车群，让玩家用推荐车辆试跑约 20 秒，大招直接可用。喜欢这台车就去开盒组装，也可以用原车重新挑战。已拥有的车继续自由选择。</p></article>
-<article><em>03</em><h3>把试驾变成自己的收藏</h3><p>每车做三个挑战，分别练走线、追击和对决。完成后获得贴纸、轮毂或专属开盒效果。再开放一处可换零件，让短直道加速和长弯抓地成为两种配法。</p></article>
+<article><em>01</em><h3>换一辆车，重跑 20 秒</h3><p>点领奖台旁的「换车试驾」，选一辆原厂车。赛道、天气和车群会回到刚才的同一时刻。跟着青色幽灵重跑，看看换了车能多抢几个身位。试驾不改成绩。</p></article>
+<article><em>02</em><h3>两颗星，换一种打法</h3><p>用同一辆车完成一次追击、达成上方的专属目标、进入前三并领先夜隼，三项任选两项，可以分场完成。在「04 改装」打开武器盒，装好后 X 亮起。集满三星还有专属涂装。</p></article>
+<article><em>03</em><h3>三站积分赛，留一手翻盘</h3><p>依次跑海湾、雪地峡谷和港城。前十名有积分，第一名拿 25 分，第二名拿 18 分。最后一站落后 6 分时，只要拿下冠军，就能反超原来的领跑者。</p></article>
 </div>
 </section>
 <section class="road">
-<span class="marker">建议开发顺序</span>
-<h2 class="section-title">先做好三辆车的一次追击，再做一整个赛季</h2>
-<p><strong>第一轮先做神剑号、铁狼号、旋风冲锋。</strong> 沿用转向、漂移和跳跃。大招结束的前几秒只提示一次追击方向，玩家也可以直接选更快的路线。首局重点观察能否独立放出大招，第二局观察玩家会不会主动为追击调整走线。</p>
-<p><strong>第二轮接上试驾和个人纪录。</strong> 在结算提供「原车再战」和「换车试这段」。同一赛道、天气和种子下保留自己最快一圈的路线，作为下次能追赶的影子。记录玩家是否愿意换车，以及试驾后会不会用它完成一整局。</p>
-<p><strong>第三轮再做三站积分赛。</strong> 让海湾练超车、雨夜考走线、港城和夜隼决胜。冠军按三站总分决定，单站还可以争取无碰撞、关键反制或最多超越。保留中途存档，让第二站失利的人仍有机会在最后一站翻盘。</p>
-<details class="detail"><summary>查看 240 场固定操作模拟的口径和结果</summary>
+<span class="marker">玩法观察和下一步建议</span>
+<h2 class="section-title">大招之后，给下一次操作一个理由</h2>
+<p><strong>留出看弯和选线的时间。</strong> 装上武器后，常规驾驶时间从 54.2% 降到 36.5%。模拟中，平均每场能接 5 次追击，另有 3.8 次武器出手。再加一排技能，容易把选线的时间挤掉。更值得试的是在连续弯里提供两条各有得失的路线，让玩家选择走内线抄近路，还是绕外线吃补给。</p>
+<p><strong>让换车的差异看得见。</strong> 试驾结束时可以加一张路线对照图，标出新车在哪一处出弯追上了旧车，或在哪次跳跃落地后丢了速度。让人知道下一次该提早松开 E，还是该留着 F 过断桥。</p>
+<p><strong>给熟练玩家一个新目标。</strong> 每周固定一段 20 秒的赛道、天气和车阵，所有人都能用原厂车挑战。轮换比拼金焰出弯、干净超车和保护耐久。用个人幽灵看进步，记录哪种配法最适合自己。</p>
+<p>以上三项是后续建议。要判断改动是否值得保留，可以让同一批新玩家各试两种版本，轮换先后顺序。观察能否独立用出首招、是否自愿试驾，以及试驾后是否愿意用新车再跑一场。</p>
+<details class="detail"><summary>查看 240 场固定操作模拟的结果和统计方法</summary>
 <table>
-<thead><tr><th>统计项</th><th>只放大招</th><th>四招都用</th></tr></thead>
+<thead><tr><th>统计项</th><th>原厂配置</th><th>加装武器</th></tr></thead>
 <tbody>
 <tr><td>比赛场数</td><td>120</td><td>120</td></tr>
-<tr><td>完整冷却间隔数</td><td>566</td><td>561</td></tr>
-<tr><td>平均完赛时间</td><td>109.9 秒</td><td>94.6 秒</td></tr>
-<tr><td>每局大招次数</td><td>5.7 次</td><td>5.7 次</td></tr>
-<tr><td>效果结束后平均等待</td><td>15.3 秒</td><td>12.8 秒</td></tr>
-<tr><td>附近有对手的采样占比</td><td>90.0%</td><td>81.9%</td></tr>
-<tr><td>期间普通技能平均使用次数</td><td>0 次</td><td>5.4 次</td></tr>
+<tr><td>完整冷却间隔</td><td>555</td><td>532</td></tr>
+<tr><td>每局平均用时</td><td>91.8 秒</td><td>87.8 秒</td></tr>
+<tr><td>主招平均次数</td><td>5.6</td><td>5.4</td></tr>
+<tr><td>追击平均次数</td><td>5.3</td><td>5</td></tr>
+<tr><td>武器平均次数</td><td>未安装</td><td>3.8</td></tr>
+<tr><td>主招结束到再次就绪</td><td>12.3 秒</td><td>11.7 秒</td></tr>
+<tr><td>冷却期间近处有车</td><td>87.0%</td><td>80.1%</td></tr>
+<tr><td>常规驾驶时间占比</td><td>54.2%</td><td>36.5%</td></tr>
 </tbody>
 </table>
-<p>两组各含 8 车 × 5 赛道 × 3 个固定种子。持续加速，不主动转向，1.28 秒后开始尝试释放技能。第一组只用大招，第二组依次尝试大招、加速、护盾和脉冲，大招剩余一秒以上时保留加速。</p>
-<p>以模拟时间每 0.05 秒采样，不计入大招时停。只统计比赛结束前完整的等待区间。附近对手指前后左右 17 米内仍在赛道上行驶的其他车，按各区间的采样占比取平均。此范围采用现有脉冲技能的半径，无法代表所有大招的命中范围。</p>
-<p>这些数字描述固定操作下的游戏节奏。真人是否更愿意重玩，需要在相同赛道上对照测试，观察第二局开启、换车试驾和试驾后完赛的比例。</p>
+<p>两组各含 8 辆车、5 条赛道、3 个固定种子。使用相同的原厂马达、轮胎和齿轮。持续加速，不主动转向。起跑 1.28 秒后优先用 F，开放追击后约 0.36 秒再按 F。主招冷却时，有武器先试 X，随后尝试加速和护盾。主招或武器效果还剩一秒以上时保留加速。</p>
+<p>按比赛模拟时间每 0.05 秒检查一次，不计入时停。色条采用冲线前完整的主招冷却间隔。每次采样检查以车为中心、沿赛道前后和左右计算的 17 米范围内是否有在赛对手。每段算出有车的比例后再取平均。常规驾驶时间排除了主招、等待或执行追击和使用武器的时间，包含转向、普通技能和受击。数字描述的是比赛节奏，无法据此判断真人复玩意愿。</p>
 </details>
 </section>
 </main>
-<footer><span>赛车大冒险　/　v4.1 本机版玩法研究</span><a href="#top">返回顶部 ↑</a></footer>
+<footer><span>四驱大冒险　/　Gene 测试版</span><a href="#top">返回顶部 ↑</a></footer>
 <script>
-const catalogue=[{"id":0,"name":"旋风冲锋","code":"CYCLONE","color":"#37e5ff","atk":"冲锋龙卷风","len":4.75,"cd":26,"stats":[[16.5,93.7,70],[13.5,89.2,71]],"action":"穿过风圈再起跳","drive":"高速跟车时，风圈会在车尾逐渐成形。玩家要看清风向，找出弯后最快的落点。","condition":"冲锋龙卷风落地后，沿行进方向留下两道风圈。穿过第一道，第二道会在前方两条路线上亮起。","risk":"选内侧低飞抢弯，选外侧跃起击落靶机。只给一次起跳，落错线就得自己补救。","trial":"在海湾断桥前连续穿环，落地击落一架靶机。","tease":"如果喜欢贴着车群突围，看看神剑号怎样收刃追击。"},{"id":6,"name":"神剑号","code":"DIOSPADA","color":"#ff425b","atk":"死亡之舞","len":5.15,"cd":29,"stats":[[18.4,90.1,60],[15.1,83.7,60]],"action":"收刃后再突刺一次","drive":"神剑号贴身超过对手时，刀尖会留下短暂的红色轨迹。越贴近，留给操作的时间越长。","condition":"死亡之舞收刃时，在前方仍能行驶的目标上标一条红线。四秒内换道切进红线，触发一次短突刺。","risk":"跟进可再破一辆车，守内线能保住弯速。前方没有对手时，红线改指向可破坏的路障。","trial":"从两车之间穿过，收刃后追上夜隼，再抢进弯道。","tease":"刚才为了追击跑宽了？换铁狼号借队友的尾流出弯。"},{"id":7,"name":"铁狼号","code":"BERGKAISER","color":"#ffcc57","atk":"合体气流","len":5.6,"cd":27,"stats":[[15,93.8,63],[12.1,76.8,65]],"action":"借着尾流抢先出弯","drive":"主动跟在另一辆车后面能蓄起尾流。提前变道更安全，晚一点切出去冲得更远。","condition":"合体气流退去，两辆僚车分向左右，各留一条金色尾流。跟住一条约两秒，再切出侧面。","risk":"内线适合保速，外线能借气流弹射。换线过早会失去加速，领跑时也可借僚车尾流。","trial":"在港城的连续弯保持编队，再借外线超越三辆车。","tease":"想让连续弯成为进攻机会？看飓风音速怎样把漂移变成风刃。"},{"id":1,"name":"飓风音速","code":"SONIC","color":"#ff6043","atk":"音速风刃","len":4.85,"cd":23,"stats":[[13.7,91.7,81],[11.1,90.9,79]],"action":"把漂移甩成风刃","drive":"每次出弯的方向会改变风刃的轨迹。玩家先看准目标，再决定在哪一刻松开漂移。","condition":"音速风刃结束时，最后一对风刃停在车侧。下一个弯漂到紫色后松手，风刃随车头方向射出。","risk":"提前松手能命中弯心车群，蓄到金色能把风刃送到出口。没遇到弯道就保留到下一弯。","trial":"在霓虹夜城不擦墙出弯，用同一对风刃穿过两道障碍。","tease":"如果喜欢贴着护栏走极限线，新三角箭能把墙变成跳台。"},{"id":2,"name":"新三角箭","code":"ZMC","color":"#ff9c19","atk":"烈焰飞墙","len":4.6,"cd":27,"stats":[[17.8,90.3,60],[14.6,78.7,62]],"action":"从外墙弹回弯心","drive":"贴近外侧护栏、保持平行行驶会蓄热。擦碰仍会丢速，走线要准。","condition":"烈焰飞墙结束时，前方一小段护栏发亮。贴近亮带并向弯内转向，可借墙反弹一次。","risk":"早弹更容易接住内线，晚弹可砸向出口。断桥和机械压板前不生成危险落点。","trial":"在赤岩峡谷贴墙蓄热，借反弹切过一排机械障碍。","tease":"想用更短的动作躲开障碍？疾速眼镜蛇擅长连续换道。"},{"id":3,"name":"疾速眼镜蛇","code":"COBRA","color":"#2dfff0","atk":"电光跑法","len":4.4,"cd":22,"stats":[[11.2,84.8,98],[10.4,76.7,90]],"action":"在两道电门间换线","drive":"干净地左右换道能积蓄电荷。只在安全穿过车缝时计数，原地来回摆动没有收益。","condition":"电光跑法结束时，前方出现两道错开的电门。依次穿过，可把剩余电荷引向领跑者。","risk":"连穿能短暂干扰前车，只穿一道可把电荷留成护盾。领跑时电荷落在身后，拦一次追击。","trial":"雨中连续变道穿门，再用留下的电荷挡住夜隼。","tease":"要让一群对手一起减速，可以试试蜘蛛王的收网时机。"},{"id":4,"name":"蜘蛛王","code":"SPIDER","color":"#fa4fa6","atk":"真空蜘蛛网","len":5.15,"cd":26,"stats":[[15.5,85,74],[13,74.4,74]],"action":"等对手入网再收线","drive":"蜘蛛王掠过路桩会挂上一根丝线。多看一眼后视镜，就能判断有没有追兵。","condition":"真空蜘蛛网结束时，赛道留下两处锚点。下一次按脉冲键可提前收网，四秒后自动松开。","risk":"立刻收网可以拦截劲敌，等后车汇集会抓得更多。提前用掉脉冲就少了一次反制机会。","trial":"在霓虹夜城把夜隼和两辆追兵同时拦在弯外。","tease":"想把拦下的车群直接撞散？看看巨无霸的落地重击。"},{"id":5,"name":"巨无霸","code":"GIGANT","color":"#b47aff","atk":"重锤震地","len":5.5,"cd":28,"stats":[[17.7,93.6,60],[14.2,85.4,60]],"action":"瞄准落点再砸一次","drive":"巨无霸在空中可以微调落点。多看前方路面，优先把重量落在能连锁破坏的目标上。","condition":"重锤震地的第三击抛起一块路面。对准落点按跳跃，在碎石弹起时借力追加一次小范围砸击。","risk":"落在油桶旁可引爆一排目标，落在净空区能保留出弯速度。错过时正常落地。","trial":"第三击后借碎石再起跳，用一次落地引爆两只油桶。","tease":"从重量换到轻盈，旋风冲锋可以用风圈选择下一个落点。"}]
+const catalogue=[{"id":0,"name":"旋风冲锋","code":"CYCLONE","color":"#37e5ff","atk":"冲锋龙卷风","len":4.75,"cd":26,"stats":[[13.1,96.4,65,5,0,57.7],[12.7,90.1,61,4.9,3.8,40.8]],"action":"风眼再跃","drive":"钻入螺旋风眼，卷起车群并掀飞路障，凌空越过断桥。","condition":"跟随两道青色风圈。主招结束再按 F 辅助对线，穿过第二圈会二次起跳。","trial":"单场腾空 9 秒","part":"龙式弹簧","edition":"极地冰川","detail":"两段压簧起跳，落地震碎车阵。第二次反弹更高、更远。","x":"冲锋炸弹","wait":5.5,"tease":"想近身出招？试试神剑号的五刃突刺","fit":["超转马达","长直道接跳台时试用。极速提高，落地后重新加速会慢一点。"]},{"id":6,"name":"神剑号","code":"DIOSPADA","color":"#ff425b","atk":"死亡之舞","len":5.15,"cd":29,"stats":[[14.5,91.5,60,5,0,61.4],[13.8,85,60,4.8,4.1,41.2]],"action":"收刃再刺","drive":"五刃展开突刺，卷起赤色旋风，绞碎近身赛车和机械障碍。","condition":"等五刃收拢，沿红线对正前车，再按 F 突刺。没有赛车时也能瞄准路障。","trial":"单场击毁 10 辆赛车","part":"后轮共振器","edition":"黑曜裁决","detail":"后轮转向，蓄力甩尾。交替向后、向前放出扇形冲击波，震碎包围圈。","x":"乱流震爆","wait":4.35,"tease":"入弯时被拉开？用铁狼号跟住尾流","fit":["软质胎","想在切弯后瞄准前车可先换这套胎。操控更灵，极速稍低。"]},{"id":7,"name":"铁狼号","code":"BERGKAISER","color":"#ffcc57","atk":"合体气流","len":5.6,"cd":27,"stats":[[11,89.5,64,4.9,0,43.1],[9.9,88.2,62,5,3.1,23.2]],"action":"狼群超越","drive":"召唤双翼僚车，三股金色气流汇合。排开车群，击穿路障。","condition":"贴进金色尾流，等蓄力条满了向外切出。提前离开会错失加速超车的机会。","trial":"单场 2 次借尾流超车","part":"镜像火箭","edition":"白金天狼","detail":"镜像僚车贴身并排，双车锁合后两次火箭点火。直线切入车群最有效。","x":"双联火箭","wait":6.4,"tease":"遇到连续急弯？让飓风音速甩出双刃","fit":["长齿比","两星后可换。直道尾速更高，起步加速稍慢。"]},{"id":1,"name":"飓风音速","code":"SONIC","color":"#ff6043","atk":"音速风刃","len":4.85,"cd":23,"stats":[[11,95.3,80,5.7,0,42.1],[10.3,92.4,75,5.3,3.9,29]],"action":"回旋双刃","drive":"加力喷射突破音障，六道激波掀翻两侧赛车，击碎正前方的车阵。","condition":"入弯按住 E 蓄刃，出弯松开。蓄到紫电再松手，能打出完美追击。","trial":"单场完成 3 次漂移喷射","part":"矢量风舵","edition":"樱花流星","detail":"左右甩尾卷起回旋气墙，连续扫开对手。转向可以调整横扫位置。","x":"飓风强漂","wait":8.4,"tease":"总被挤到护栏？新三角箭可以贴墙跑","fit":["短齿比","连弯想更快恢复车速可以先换这组齿轮，代价是直道极速稍低。"]},{"id":2,"name":"新三角箭","code":"ZMC","color":"#ff9c19","atk":"烈焰飞墙","len":4.6,"cd":27,"stats":[[14.1,82.8,61,5,0,65.7],[13.2,71.5,61,4.9,4,44.7]],"action":"火墙弹射","drive":"贴壁疾行，沿护栏引燃车阵。落地时炸碎前方路障。","condition":"主招切入时朝一侧转向，沿那侧亮起的护栏蓄满，再朝路心转向。","trial":"一次比赛用追击击毁 2 辆车","part":"ZMC 护甲","edition":"熔金黑曜","detail":"装甲顶开敌车，三次泄压震碎周围目标。撞碎障碍和格挡会强化下一击。","x":"爆压反震","wait":5.8,"tease":"前方路障密集？疾速眼镜蛇能连续换线","fit":["软质胎","从护栏弹回路心时更好修正方向，极速稍低。"]},{"id":3,"name":"疾速眼镜蛇","code":"COBRA","color":"#2dfff0","atk":"电光跑法","len":4.4,"cd":22,"stats":[[9.8,83.5,90,6,0,46.3],[8.9,64.1,84,5.3,4,29]],"action":"雷闪折跃","drive":"闪电穿梭，连锁电击让前车失速，过载摧毁机械障碍。","condition":"对准第一道电门，随后向另一侧切线。转向晚了容易错过第二道门。","trial":"单场穿过 4 道电门","part":"雷电飞轮","edition":"雷暴紫晶","detail":"高速折返留下交叉电轨，穿过电轨的赛车会被击穿，机械障碍过载破裂。","x":"雷霆漂移","wait":6,"tease":"总被尾随？让蜘蛛王等追兵入网","fit":["轻量胎","两星后可换。直道换线后提速更快，雨雪天要提早回正。"]},{"id":4,"name":"蜘蛛王","code":"SPIDER","color":"#fa4fa6","atk":"真空蜘蛛网","len":5.15,"cd":26,"stats":[[12.8,69.1,75,5.5,0,59.4],[12.1,67,69,5.1,4.1,43.2]],"action":"猎网收割","drive":"蛛丝收拢，将前车拖向网心。拉紧的钢丝切开路障。","condition":"先看网内的车数，再按 F 收网。等两辆车都进到网里，可以打出完美追击。","trial":"收网追击击毁一名对手","part":"真空切轮","edition":"月蚀银蛛","detail":"五轮双刃沿赛道交叉切割。瞄准车阵中心，让两侧刀锋同时命中。","x":"空气刀","wait":5,"tease":"车群堵住去路？试试巨无霸的重锤","fit":["扭力马达","一星后可换。收网时被挤停，重新提速更快，极速稍低。"]},{"id":5,"name":"巨无霸","code":"GIGANT","color":"#ff8018","atk":"重锤震地","len":5.5,"cd":28,"stats":[[14,90.8,60,4.9,0,58.2],[14.2,87.8,60,4.6,3.6,41.2]],"action":"陨星重落","drive":"液压双锤连续三次砸地，碾碎近车，掀起路面追击前车。","condition":"向裂纹对线，接近时按空格砸下。也可以按 F，让巨无霸帮你瞄准并起跳。","trial":"单场摧毁 9 个障碍","part":"破碎颚钳","edition":"暗夜泰坦","detail":"钢颚从车头伸出，咬住前车再夹碎。连续三次开合，也能咬穿重型路障。","x":"大钢牙","wait":5.36,"tease":"遇到断桥？让旋风冲锋借风圈再跳一次","fit":["短齿比","重车起步更快，跟在车群后找机会咬住前车。直道极速稍低。"]}]
 const pictures=catalogue.map(c=>'../assets/car-'+c.id+'.webp')
 const el=id=>document.getElementById(id)
+const game=el('launch').getAttribute('href')
 let which=1,mode=1
 function draw(i){
    which=i
    const car=catalogue[which]
-   const [gap,near,intervals]=car.stats[mode]
+   const [gap,near,intervals,links,casts]=car.stats[mode]
    Array.from(el('carsList').children).forEach((b,j)=>b.setAttribute('aria-pressed',String(j===which)))
    document.querySelectorAll('.pick button').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.mode===mode)))
    el('profile').style.setProperty('--color',car.color)
@@ -205,13 +225,19 @@ function draw(i){
    el('hero').alt=car.name+' 车模'
    el('carName').innerHTML='<small>0'+(which+1)+'</small>'+car.name
    el('facts').textContent=car.atk+'　·　基础冷却 '+car.cd+' 秒'
-   el('len').textContent='大招持续 '+car.len+' 秒'
-   el('interval').textContent='平均再等 '+gap.toFixed(1)+' 秒'
+   el('start').textContent='到车库看'+car.name
+   el('launch').href=game+'?car='+car.code.toLowerCase()+'&course=marina'
+   el('approach').textContent=car.atk+'　/　追击窗口 '+car.wait+' 秒'
+   el('len').textContent='主招持续 '+car.len+' 秒'
+   el('interval').textContent='平均冷却余时 '+gap.toFixed(1)+' 秒'
    el('fill').style.width=(car.len*100/(gap+car.len))+'%'
-   el('nearby').textContent=intervals+' 段等待时间内，附近有对手的采样占 '+near.toFixed(1)+'%。'
-   for(const k of ['action','drive','condition','risk','tease'])el(k).textContent=car[k]
-   el('goal').textContent=car.trial
-   el('next').setAttribute('aria-label','查看下一辆车的设计，'+catalogue[(which+1)%catalogue.length].name)
+   el('nearby').textContent='模拟每局追击 '+links.toFixed(1)+' 次'+(mode?'，武器出手 '+casts.toFixed(1)+' 次。':'。')+intervals+' 个完整冷却间隔中，附近有车的采样占 '+near.toFixed(1)+'%。'
+   for(const k of ['action','drive','condition','tease'])el(k).textContent=car[k]
+   el('fit').innerHTML='<b>'+car.fit[0]+'</b>　'+car.fit[1]
+   el('goal').textContent=car.trial+'。三星涂装「'+car.edition+'」。'
+   el('weaponKey').textContent=mode?'X 武器':'解锁 X'
+   el('risk').innerHTML=mode?'<b>'+car.x+'</b>　'+car.detail:'完成两项挑战后，在改装盒装上「'+car.part+'」，可用第二绝招「'+car.x+'」。'
+   el('next').setAttribute('aria-label',car.tease)
 }
 for(const [i,c] of catalogue.entries()){
    const b=document.createElement('button')
@@ -226,12 +252,13 @@ el('next').onclick=()=>{
    draw((which+1)%catalogue.length)
    if(el('profile').getBoundingClientRect().top<0)el('profile').scrollIntoView({block:'start'})
 }
-el('carsList').onkeydown=e=>{
+document.addEventListener('keydown',e=>{
+   if(e.altKey||e.metaKey||e.ctrlKey)return
    if(!['ArrowLeft','ArrowRight'].includes(e.code))return
    e.preventDefault()
    draw((which+(e.code==='ArrowLeft'?-1:1)+catalogue.length)%catalogue.length)
    el('carsList').children[which].focus()
-}
+})
 draw(which)
 </script>
 </body>

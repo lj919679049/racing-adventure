@@ -68,6 +68,11 @@
     <section id="pit" aria-label="改装盒" hidden>
       <div id="pitCar"><div><em>04</em><b id="pitName"></b><small id="pitLivery"></small></div><p id="pitSkill"></p></div>
       <div id="pitDials"></div>
+      <button id="armory" data-action="armory" aria-haspopup="dialog">
+        <span id="weaponView" aria-hidden="true"></span>
+        <span class="item-label"><small id="weaponLabel">第二绝招</small><b id="weaponName"></b></span>
+        <strong id="weaponState"></strong><span data-ico="next"></span>
+      </button>
       <div id="pitHeading"><b>改装盒</b><small>点选零件，或拖到赛车上</small></div>
       <div id="pitCase" role="group" aria-label="选择马达、轮胎和传动齿轮"><div id="sockets"></div></div>
       <div id="fittingNote" role="status"></div>
@@ -144,7 +149,7 @@
     <button type="button" id="linkPrompt" data-action="cast" data-id="3" hidden><kbd id="linkKey">F</kbd><b id="linkName"></b><span id="linkMove"></span><em id="linkClock"></em><i></i></button>
     <div id="drive" hidden>
        <div class="stick" id="stick" aria-label="左右转向，上推加速，下拉刹车"><div id="lever"></div></div>
-       <button type="button" id="handbrake" aria-pressed="false" aria-label="转向时按住漂移，松开喷射">
+       <button type="button" id="handbrake" aria-keyshortcuts="E J" aria-pressed="false" aria-label="转向时按住漂移，松开喷射">
           <svg viewBox="0 0 52 36" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true">
             <path d="M4 33Q29 31 20 20T16 2M12 35Q41 30 29 16Q20 7 28 3" stroke-dasharray="7 2.2"/>
             <g transform="rotate(36 34 15)"><path d="M23 10 26 4H42L45 10V22H23Z" fill="currentColor" stroke-linejoin="round"/>
@@ -154,7 +159,7 @@
        <button data-action="jump" id="jump" data-ico="jump" title="跳跃" aria-label="跳跃"></button>
        <button data-action="rescue" id="rescue" data-ico="reset" title="回到赛道" aria-label="回到赛道"></button>
     </div>
-    <div class="key-help"><span><kbd>A</kbd><kbd>D</kbd> 转向</span><span><kbd>W</kbd> 加速</span><span><kbd>S</kbd> 刹车</span><span><kbd>空格</kbd> 跳跃</span><span><kbd>X</kbd> 漂移</span><span><kbd>R</kbd> 复位</span></div>
+    <div class="key-help"><span><kbd>A</kbd><kbd>D</kbd> 转向</span><span><kbd>W</kbd> 加速</span><span><kbd>S</kbd> 刹车</span><span><kbd>空格</kbd> 跳跃</span><span class="drift-shortcut" id="driftKey"><kbd>E</kbd> 漂移</span><span><kbd>R</kbd> 复位</span></div>
     <div class="power-time" hidden><span id="castName"></span><i id="castTime"></i></div>
   </section>
   <canvas id="burst" aria-hidden="true" hidden></canvas>

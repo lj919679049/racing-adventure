@@ -200,7 +200,7 @@ async function desktop(browser){
  }
  await pics(p,'tornado')
  await key('2');await play(15);await key('q');await play(4)
- assert.equal(await p.locator('.ability.cooling').count(),4)
+ assert.equal(await p.locator('.ability.cooling').count(),3)
  await key('c');await key('r');await play(4);await check()
  await key('c');await key('c')
  await key('Escape');await check();await pics(p,'paused')
@@ -215,7 +215,7 @@ async function desktop(browser){
        if(current==='results')break
        if(current==='run'&&!await shown('#burst')){
           if(j%2===0){await key('f');await play(3)}
-          await key(['Shift','q','e'][j%3])
+          await key(['Shift','q'][j%2])
        }
        await play(10)
        const part=(await text('#distance')).slice(0,2)
@@ -372,15 +372,16 @@ async function duel(browser){
     }
  }
  await layouts()
- await click('#controls [data-id="1"]');await play(2,30)
- assert.equal(await text('#alertName'),'脉冲反制')
+ assert.equal(await p.locator('#controls [data-id="1"]').count(),0)
+ await click('#controls [data-id="2"]');await play(2,30)
+ assert.equal(await text('#alertAction'),'护盾保护')
  await check();await pics(p,'mobile-counter')
  await scenario(9,5.5)
  await play(65,50)
  assert.equal(await text('#alertName'),'车身重组')
  assert.equal(await text('#deaths'),'1');assert.equal(await text('#kills'),'0')
  assert.equal(await p.locator('#armor').getAttribute('data-hp'),'0')
- assert.equal(await p.locator('.ability[aria-disabled=true]').count(),4)
+ assert.equal(await p.locator('.ability[aria-disabled=true]').count(),3)
  await check();await pics(p,'mobile-rebuild')
  const left=await text('#alertAction')
  await click(pause);await play(18,80)
@@ -411,7 +412,7 @@ async function duel(browser){
  await click('#useKit');await click('#start');await click('#route')
  assert.equal(await text('#routeTitle'),'日落港城')
  assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem('mini4wd-save-v3')).replay),false)
- console.log('  Legacy kits, fresh records, warnings, touch counter, paused rebuild, revival and slow motion OK')
+ console.log('  Legacy kits, fresh records, warnings, touch shield, paused rebuild, revival and slow motion OK')
  await finish()
 }
 // Drive the same two physical bends with the keyboard and with two fingers.
@@ -453,14 +454,14 @@ async function corners(browser,phone){
     }
  }else{
     await p.keyboard.down('w')
-    slide=async dir=>{await p.keyboard.down(dir<0?'a':'d');await p.keyboard.down(dir<0?'x':'j')}
-    release=async dir=>{await p.keyboard.up(dir<0?'x':'j');await p.keyboard.up(dir<0?'a':'d')}
+    slide=async dir=>{await p.keyboard.down(dir<0?'a':'d');await p.keyboard.down('e')}
+    release=async dir=>{await p.keyboard.up('e');await p.keyboard.up(dir<0?'a':'d')}
  }
  const mark=phone?'mobile-':'desktop-'
  await frames(83)
  assert(await shown('#navigator'))
  assert.match(await text('#turnName'),/左/)
- assert(await shown('#slideCue'));assert.equal(await text('#slideCue'),phone?'左推 + 漂移':'按住 A + X')
+ assert(await shown('#slideCue'));assert.equal(await text('#slideCue'),phone?'左推 + 漂移':'按住 A + E')
  await pics(p,mark+'prompt')
  await slide(-1)
  await frames(32);assert.match(await text('#driftLabel'),/蓝焰/)
@@ -624,8 +625,8 @@ async function soundAndSkills(browser,phone){
  await key('4');await play()
  assert(!await shown('.ability.queued'))
  await key('1');await play()
- await click('.ability[data-id="1"]');await play()
- assert(await shown('.ability[data-id="1"].queued'))
+ await click('.ability[data-id="2"]');await play()
+ assert(await shown('.ability[data-id="2"].queued'))
  await key('p');await tap('#content [data-action=resume]')
  assert(!await shown('.ability.queued'))
  await key('f');await play(1)
@@ -642,7 +643,7 @@ async function soundAndSkills(browser,phone){
  await key('Shift');await play(5)
  await key('2');await play(5)
  await key('q');await play(5)
- assert.equal((await save()).learned,15)
+ assert.equal((await save()).learned,13)
  await check()
  await key('p');await tap('#content [data-action=settings]')
  await tap('[data-setting=hints]');assert.equal((await save()).hints,false)

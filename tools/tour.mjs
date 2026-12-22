@@ -87,8 +87,9 @@ for(const id of CAR_ORDER){
  step(late,Math.ceil((late.link.left+.1)/STEP))
  assert(!late.command(3)&&!late.link.live&&!late.stats.chases)
  const web=open(4)
- assert(web.command(1))
- assert(web.stats.chases===1&&web.powers[1].left>0)
+ assert(!web.command(1))
+ assert(web.command(3))
+ assert(web.stats.chases===1&&!web.powers[1].left)
  const wolf=open(7)
  for(let j=0;j<630&&wolf.link.waiting;j++){
    const l=wolf.link,tgt=l.team.left

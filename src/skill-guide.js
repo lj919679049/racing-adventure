@@ -1,4 +1,4 @@
-import {SKILLS} from './data.js'
+import {skillSlots} from './data.js'
 
 // The hint clock follows the race. Pausing, watching a cut-in, or replaying
 // an impact cannot spend a player's chance to see a hint.
@@ -40,12 +40,14 @@ export class SkillGuide{
     }
     if(this.queued>=0){
        this.focus=this.queued
-       this.text='起跑释放'+(SKILLS[this.queued]?.name||g.spec.skill)
+       this.text='起跑释放'+(this.queued===3?g.spec.skill:skillSlots(g.model,g.weapon)[this.queued].name)
        return
     }
     if(!settings.hints){this.clear();return}
     if(state==='grid'){
-       if(!(seen&8)){
+       if(g.weapon&&!(seen&2)){
+          this.focus=1;this.text='预备武器 · '+g.weapon.name
+       }else if(!(seen&8)){
           this.focus=3;this.text='预备大招 · 起跑释放'
        }else this.clear()
        return
@@ -55,8 +57,12 @@ export class SkillGuide{
     }
     if(ultimate.active)this.after=t+5.7
     if(t>=this.until||this.focus>=0&&g.powers[this.focus].left>0)this.clear()
-    if(t<.74||busy||g.cut||g.focus||p.rebuild||p.fall||p.skid||g.lock||ultimate.active||g.ended){
+    if(t<.74||busy||g.cut||g.focus||p.rebuild||p.fall||p.skid||g.lock||ultimate.active||g.overdrive||g.ended){
        this.clear();return
+    }
+    if(g.weapon&&!(seen&2)&&!(this.shown&2)&&!g.powers[1].left){
+       this.start(t,1,'第二绝招 · '+g.weapon.name,4.16)
+       return 'ready'
     }
     if(this.refill>t&&!this.cooling){
        this.refill=0
@@ -78,9 +84,7 @@ export class SkillGuide{
        return 'ready'
     }
     const can=i=>!g.powers[i].left&&!(this.shown&1<<i)&&!(seen&1<<i)
-    if(can(1)&&this.crowded(g)){
-       this.start(t,1,'脉冲冲击 · 震开车群',2.68)
-    }else if(can(0)&&!p.pad&&!g.road.turnAt(p.s,Math.max(85,p.v*1.3))){
+    if(can(0)&&!p.pad&&!g.road.turnAt(p.s,Math.max(85,p.v*1.3))){
        this.start(t,0,p.rank===1?'氮气加速 · 拉开距离':'氮气加速 · 追上前车',2.68)
     }else if(can(2)&&t>11&&!p.shield&&p.hp<3){
        this.start(t,2,'磁力护航 · 抵挡撞击',2.68)

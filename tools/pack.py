@@ -43,6 +43,7 @@ def pack():
     subprocess.run(['node','tools/build.mjs'], cwd=ROOT, check=True)
     subprocess.run(['node','tools/test.mjs'], cwd=ROOT, check=True)
     subprocess.run(['node','tools/tour.mjs'], cwd=ROOT, check=True)
+    subprocess.run(['node','tools/weapons.mjs'], cwd=ROOT, check=True)
     names = inputs()
     hashes = {n: hashlib.sha256((ROOT/n).read_bytes()).hexdigest() for n in names}
     manifest = ''.join(f'{digest}  {name}\n' for name,digest in hashes.items())

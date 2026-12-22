@@ -190,7 +190,6 @@ export class EngineAudio{
      case 'boost':case 'pad':
        this.note(94,675,.62,.19,0,'triangle')
        this.noise(580,5700,.52,.42);this.noise(7600,791,.27,.18,.1);break
-     case 'pulse':this.note(171,38,.63,.39);this.noise(2317,88,.66,.61);break
      case 'slip':case 'rescue':[379,506,754].forEach((f,i)=>this.note(f*.5,f,.37,.13,i*.039));break
      case 'energy':{
         // One softer pentatonic run per row. A magnet can pull a whole
@@ -206,12 +205,57 @@ export class EngineAudio{
      }
      case 'cut':
        this.stopEngine()
-       if(this.settings.voice)this.voices.say(g.model)
+       if(this.settings.voice&&!g.cut?.weapon)this.voices.say(g.model)
        this.note(900,54,.26,.27,0,'triangle');this.noise(5301,301,.34,.41)
        this.note(81,47,.98,.48,.06);this.note(271,1081,.29,.14,.11,'sawtooth')
        this.note(782,2350,.82,.092,.07,'sine')
        this.noise(112,5200,g.cut?.duration||1.16,.59,.06)
        break
+     case 'weapon':{
+       const pitch=[287,642,167,928,1171,186,498,411][g.model]
+       this.noise(675,3448,.35,.322)
+       this.note(124,43,.548,.284,.034)
+       this.note(pitch*.23,pitch,.338,.111,0,'triangle')
+       this.note(pitch,pitch*.528,.549,.093,.108)
+       break
+     }
+     case 'detonate':{
+       // The moving image and spatial transients share a simulation event.
+       // The sustained layer can therefore follow a slow-motion interruption.
+       switch(g.model){
+         case 0:
+           this.note(157,31,.631,.298);this.noise(366,86,.37,.41)
+           this.note(124,551,.341,.127,.098,'triangle');break
+         case 1:
+           this.noise(861,5541,.531,.517);this.noise(4928,743,.696,.477,.16)
+           this.note(772,169,.593,.115,.084);break
+         case 2:
+           this.noise(723,60,.691,.666);this.note(123,29,.817,.283)
+           this.noise(6100,1149,.471,.353,.056);break
+         case 3:
+           for(let i=0;i<4;i++){
+              this.noise(9147,966,.117,.433,i*.041)
+              this.note(2396-231*i,214,.086,.042,i*.041,'sawtooth')
+           }
+           this.note(176,66,.294,.191);break
+         case 4:
+           this.noise(2104,8126,.213,.394)
+           this.note(2110,527,.351,.054,.076,'triangle')
+           this.note(1581,399,.41,.048,.097)
+           break
+         case 5:
+           this.noise(2430,131,.193,.553);this.note(194,29,.348,.322)
+           this.noise(4856,248,.116,.301,.137);this.note(962,612,.238,.063,.068,'triangle')
+           break
+         case 6:
+           this.note(279,44,.48,.323);this.note(452,60,.39,.137,.029,'triangle')
+           this.noise(4382,82,.461,.498);break
+         case 7:
+           this.noise(512,4397,.477,.535);this.noise(2724,213,.72,.481,.188)
+           this.note(418,1146,.681,.077,.093);this.note(103,28,.67,.241);break
+       }
+       break
+     }
      case 'special':{
         const i=g.model,k=[62,67,60,74,65,55,58,70][i]
         for(let j=0;j<6;j++){
