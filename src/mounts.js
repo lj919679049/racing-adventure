@@ -1,8 +1,8 @@
 // Car-space coordinates shared by the intact car, assembly and wreckage.
 // Local +Z points to the rear. The road coordinate s grows toward the nose.
-export const radius=[.358,.367,.374,.36,.36,.402,.363,.377]
+export const radius=[.358,.367,.374,.36,.36,.402,.375,.377]
 export const track=[.971,.943,.956,.972,.985,1.004,.98,.962]
-export const axles=[[-1.12,1.13],[-1.09,1.09],[-1.07,1.17],[-1.18,1.08],[-1,1.1],[-1.16,1.23],[-1.09,1.13],[-1.136,1.157]]
+export const axles=[[-1.12,1.13],[-1.09,1.09],[-1.07,1.17],[-1.18,1.08],[-1,1.1],[-1.16,1.23],[-1.19,1.053],[-1.136,1.157]]
 export const PANEL_X=.84,WING_H=1.17,WING_Z=1.44,SHELL_H=.57
 export const ROLL_Y=.53,GROUND_Y=.56
 

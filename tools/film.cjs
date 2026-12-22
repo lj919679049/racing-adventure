@@ -148,6 +148,7 @@ async function film(){
     await take(354,{69:'exploded',121:'axle',165:'wheels',252:'canopy',334:'assembled'})
     await page.evaluate(()=>{viewer.shop.velocity=2.86})
     await take(49)
+    await click('#start');await take(56,{42:'choice'})
     await click('#route');await take(62,{41:'courses'})
   }
   const boot=async(id,course,weather,seed=150,start=0,replay=true,grid=false)=>{

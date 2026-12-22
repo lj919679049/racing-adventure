@@ -11,11 +11,12 @@ async function capture(){
   await p.goto('http://127.0.0.1:8955/tools/studio.html')
   await p.waitForFunction(()=>!!window.photo,null,{timeout:9000})
   for(let i=0;i<8;i++){
+    if(process.env.ONLY&&i!==Number(process.env.ONLY))continue
     const shot=async(...a)=>Buffer.from((await p.evaluate(args=>window.photo(...args),a)).split(',')[1],'base64')
-    const data=await shot(i,-.918,.439,2130,1278,1.294)
+    const data=await shot(i,i===6?-.838:-.918,i===6?.53:.439,2130,1278,i===6?1.256:1.294)
     await sharp(data).resize(1320).webp({quality:95,effort:4}).toFile(path.join(base,'assets','car-'+i+'.webp'))
     await sharp(data).resize(750).flatten({background:'#323947'}).jpeg({quality:94}).toFile(path.join(dir,'car-'+i+'.jpg'))
-    const second=await shot(i,-.946,.48,1512,908,1.287,1)
+    const second=await shot(i,i===6?-.838:-.946,i===6?.548:.48,1512,908,i===6?1.242:1.287,1)
     await sharp(second).resize(840).webp({quality:93,effort:4}).toFile(path.join(base,'assets','edition-'+i+'.webp'))
     const rear=await shot(i,Math.PI-.15,.419,960,656,1.12)
     await sharp(rear).resize(580).flatten({background:'#39413f'}).jpeg({quality:91}).toFile(path.join(dir,'back-'+i+'.jpg'))

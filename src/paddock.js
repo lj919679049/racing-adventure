@@ -1,7 +1,8 @@
 import {CARS,ROUTES,CAR_ORDER,ROUTE_ORDER,asset,pad,timer} from './data.js'
+import {trackArt} from './events.js'
 import {CLIMATES} from './conditions.js'
 import {icon} from './icons.js'
-import {PARTS,EDITIONS,CUP,board,tune,stars,objectives,permit,pointsFor} from './career.js'
+import {EDITIONS,CUP,board,stars,objectives,pointsFor,prizes} from './career.js'
 import {LINKS} from './follow-up.js'
 import {trialScore,readGhost} from './telemetry.js'
 const carPic=(id,finish=0)=>'<img loading="eager" draggable="false" alt="" src="'+asset((finish?'edition-':'car-')+id+'.webp')+'">'
@@ -23,44 +24,27 @@ export function editionView(app){
     carPic(i,1)+'<h3>'+finish[0]+'</h3><span>'+CARS[i].name+'　'+rankLine(kit)+'</span></div>'+
     label('专属挑战',ready?kit.paint?'已装备':'已获得':'再完成 '+(3-stars(kit))+' 项即可解锁')+
     '<div class="kit-tasks">'+tasks+'</div>'+
-    (ready?pair(button('tuning','返回改装'),switchKit):button('tuning','返回改装','primary'))
+    (ready?pair(button('close','返回'),switchKit):button('close','返回','primary'))
 }
 export function tuneView(app){
- const i=app.settings.model,kit=app.settings.career.garage[i],m=tune(i,kit),base=CARS[i],set=EDITIONS[i]
- const stat=(label,k)=>{
-   const d=m[k]-base[k]
-   return '<div><small>'+label+'</small><b>'+m[k].toFixed(1)+'</b><span class="'+(d<0?'minus':d>0?'plus':'')+'">'+(Math.abs(d)<.01?'原厂':(d>0?'+':'')+d.toFixed(1))+'</span></div>'
- }
- const rows=PARTS.map(({name,choices},slot)=>{
-    return '<div class="slot"><strong>'+name+'</strong>'+choices.map(([item,v,a,t],j)=>{
-       const ready=permit(kit,slot,j),on=j===kit.loadout[slot]
-       const sub=['极速','加速','操控'].map((s,k)=>{
-          const d=[v,a,t][k];return d?s+(d>0?'+':'')+d:''
-       }).filter(Boolean).join(' ')
-       return '<button data-action="part" data-id="'+(slot*3+j)+'" aria-pressed="'+on+'"'+(ready?'':' disabled')+'>'+item+
-           '<small>'+(ready?sub||'均衡':(slot?2:1)+' 星解锁')+'</small></button>'
-    }).join('')+'</div>'
- }).join('')
+ const i=app.settings.model,kit=app.settings.career.garage[i],m=CARS[i]
  const missions=objectives(i).map(([title,note],j)=>{
    const done=kit.badges&(1<<j)
    return '<div class="task-line'+(done?' claimed':'')+'"><i>'+(done?'✓':'◇')+'</i><b>'+title+'</b><span>'+note+'</span></div>'
  }).join('')
- const can=stars(kit)===3
- const paint=(idx,name,colors)=>'<button data-action="paint" data-id="'+idx+'" aria-pressed="'+(kit.paint===idx)+'"'+(idx&&!can?' disabled':'')+'><i style="--one:'+colors[0]+';--two:'+colors[1]+';--three:'+colors[2]+'"></i>'+name+'</button>'
+ const rewards=prizes.map((item,j)=>'<div class="task-line'+(stars(kit)>j?' claimed':'')+'"><i>★</i><b>'+(j+1)+' 星</b><span>'+item+(j===2?' · '+EDITIONS[i][0]:'')+'</span></div>').join('')
  return '<div class="spec-top">'+button('edition',carPic(i,kit.paint)+'<em>预览稀有涂装 ›</em>','see-paint')+'<div><strong>'+m.name+' '+rankLine(kit)+'</strong><p>完赛 '+kit.races+'　冠军 '+kit.wins+'　追击 '+kit.links+'</p></div></div>'+
-    '<div class="garage-stats">'+stat('极速','speed')+stat('加速','thrust')+stat('操控','grip')+'</div>'+
-    '<div class="part-grid">'+rows+'</div>'+
-    '<div class="paint-wrap">'+paint(0,'经典原色',base.colors)+paint(1,set[0]+(can?' · 稀有':' · 3 星解锁'),set.slice(1,4))+'</div>'+
     label('专属挑战','每项 1 星 · 正式比赛计入')+
     '<div class="kit-tasks">'+missions+'</div>'+
-    '<p class="kit-tip">'+LINKS[i].name+'　'+LINKS[i].hint+'。每台车独立解锁零件和涂装。</p>'+
-    button('close','返回车库','primary')
+    '<p class="kit-tip">'+LINKS[i].name+'　'+LINKS[i].hint+'。</p>'+
+    label('改装奖励','每台车单独解锁')+'<div class="kit-tasks">'+rewards+'</div>'+
+    button('close','返回改装盒','primary')
 }
 function agenda(cup){
  const done=cup?.rounds.length||0
  return '<div class="calendar">'+CUP.map((event,i)=>{
     const route=ROUTES[event.course]
-    return '<div class="round '+(done>i?'completed':done===i?'next':'')+'" style="--img:url(&quot;'+asset(route.bg+(event.weather===3?'-winter':'')+'.webp')+'&quot;)">'+
+    return '<div class="round '+(done>i?'completed':done===i?'next':'')+'" style="--img:url(&quot;'+trackArt(event.course,event.weather)+'&quot;)">'+
          '<small>ROUND '+pad(i+1)+'</small><b>'+route.title+'</b><span>'+(done>i?'第 '+cup.rounds[i][0]+' 名　+'+pointsFor(cup.rounds[i][0])+' 分':'8 km　'+CLIMATES[event.weather])+'</span></div>'
  }).join('')+'</div>'
 }

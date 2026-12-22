@@ -63,21 +63,23 @@
         <button class="primary" data-action="assemble" id="buildKit" hidden><span data-ico="tools"></span>一键组装<span data-ico="next"></span></button>
         <button data-action="useKit" id="useKit" hidden><span data-ico="check"></span>使用已组装赛车</button>
         <button data-action="skipBuild" id="skipBuild" hidden>跳过动画<span data-ico="next"></span></button>
-        <button id="route" data-action="tracks" hidden>
-          <span class="route-symbol" data-ico="route"></span>
-          <span class="journey"><b id="routeTitle">全境大奖赛</b><small id="length">8.00 KM</small></span>
-          <span data-ico="change"></span>
-        </button>
-        <button class="primary" data-action="go" id="start" hidden><span data-ico="flag"></span>开始竞赛</button>
-      </div>
-      <div id="tourDock" hidden>
-        <button data-action="tuning" id="tuneCar"><span data-ico="tools"></span><b>改装与挑战</b><small id="kitGrade"></small></button>
-        <button data-action="cup" id="cupCar"><span data-ico="cup"></span><b id="cupName">三站锦标赛</b></button>
       </div>
     </div>
+    <section id="pit" aria-label="改装盒" hidden>
+      <div id="pitCar"><div><em>04</em><b id="pitName"></b><small id="pitLivery"></small></div><p id="pitSkill"></p></div>
+      <div id="pitDials"></div>
+      <div id="pitHeading"><b>改装盒</b><small>点选零件，或拖到赛车上</small></div>
+      <div id="pitCase" role="group" aria-label="选择马达、轮胎和传动齿轮"><div id="sockets"></div></div>
+      <div id="fittingNote" role="status"></div>
+      <div id="pitButtons">
+        <button id="tuneCar" data-action="challenges"><span data-ico="cup"></span>专属挑战 <small id="kitGrade"></small></button>
+        <button id="paintCar" data-action="edition"><span data-ico="paint"></span>涂装</button>
+        <button class="primary" data-action="entry" id="start"><span data-ico="flag"></span>参赛<span data-ico="next"></span></button>
+      </div>
+    </section>
     <div id="collection"><b>赛车图鉴</b><span id="collected"></span><i></i><small id="shelfSeries">MINI 4WD SERIES</small><button id="cupResume" data-action="cup" hidden>继续锦标赛</button></div>
     <div id="roster" role="group" aria-label="选择赛车"></div>
-    <div id="benchFoot" hidden><span>01　选车</span><i></i><span>02　开盒</span><i></i><span>03　组装</span><i></i><span>04　参赛</span></div>
+    <div id="benchFoot" hidden><span>01　选车</span><i></i><span>02　开盒</span><i></i><span>03　组装</span><i></i><span>04　改装</span><i></i><span>05　参赛</span></div>
   </section>
   <section id="race" hidden aria-label="比赛">
     <div class="race-dim"></div>

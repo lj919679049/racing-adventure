@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {texture,radial} from './mesh.js'
 import {CARS,follow,clamp,ease,asset,TAU} from './data.js'
-import {finishes,racingCar,deploySwords} from './models.js'
+import {finishes,racingCar,deploySwords,fitCar} from './models.js'
 
 export function environment(renderer){
  const map=texture(1024,512,(g,w,h)=>{
@@ -67,6 +67,9 @@ export class Garage{
    this.root.add(this.car)
    this.current=id;this.paint=paint;this.time=0;this.motion=0;this.spin=0;this.lean=0;this.auto=0
    this.pool.material.color.set(CARS[id].colors[4])
+ }
+ outfit(loadout){
+   fitCar(this.car,this.current,this.materials,loadout,this.paint)
  }
  point(w,h,cx,cy,size,elev=.455,az=-.90){
    const camera=this.camera

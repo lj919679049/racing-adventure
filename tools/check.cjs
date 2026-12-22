@@ -96,8 +96,11 @@ async function setup(browser,phone){
    assert.deepEqual(issues,[])
  }
  const start=async(sel='#start')=>{
-   await click(sel)
-   for(let j=0;j<58;j++){
+   if(sel==='#start'){
+      if(!await shown('#launch')){await click('#start');await click('#route')}
+      await click('#launch')
+   }else await click(sel)
+   for(let j=0;j<190;j++){
       await play(1)
       if(!await shown('#boot'))break
       await p.waitForTimeout(75)
@@ -160,13 +163,15 @@ async function desktop(browser){
  await play(56);assert(await shown('#start'));await check();await pics(p,'assembled')
  await p.mouse.move(347,356);await p.mouse.down();await p.mouse.move(496,305,{steps:7});await p.mouse.up()
  await play(9)
+ assert.equal(await p.locator('.socket').count(),9)
+ await click('#start');await pics(p,'choice');await check()
+ assert.equal(await text('#title'),'选择赛事')
  await click('#route');await check();await pics(p,'courses')
- assert.deepEqual(await p.locator('.routes button').evaluateAll(ns=>ns.map(n=>+n.dataset.id)),[0,4,1,2,3])
- assert.equal(await p.locator('.route-km').evaluateAll(ns=>ns.filter(n=>n.textContent==='8.00 KM').length),5)
+ assert.deepEqual(await p.locator('.courses button').evaluateAll(ns=>ns.map(n=>+n.dataset.id)),[0,4,1,2,3])
+ assert.match(await text('.track-num'),/8 km/)
  await click('[data-action=choose][data-id="4"]');assert.equal(await text('#routeTitle'),'日落港城')
- await click('#route')
  await click('[data-action=choose][data-id="3"]');assert.equal(await text('#routeTitle'),'霓虹夜城')
- await click('#route');await click('[data-action=choose][data-id="0"]')
+ await click('[data-action=choose][data-id="0"]')
  await start();await check()
  await p.keyboard.down('w');await p.keyboard.down('a');await play(7);await p.keyboard.up('a')
  await key('Space');await play(2)
@@ -241,7 +246,7 @@ async function desktop(browser){
        if(i===1)await click('#skipBuild')
        else await play(64)
        assert(await shown('#start'))
-       await click('#route');await click('[data-action=choose][data-id="'+(i%4+1)+'"]')
+       await click('#start');await click('#route');await click('[data-action=choose][data-id="'+(i%4+1)+'"]')
        await start()
        await key('4');await play(7)
        assert(await shown('#burst'))
@@ -282,7 +287,7 @@ async function mobile(browser){
  await click('#partNav [data-id="4"]');assert.equal(await text('#partId'),'E')
  await click('#buildKit');await play(16);await check();await pics(p,'mobile-assembly')
  await play(56);await check();assert(await shown('#start'))
- await click('#route');await pics(p,'mobile-course')
+ await click('#start');await click('#route');await pics(p,'mobile-course')
  await click('[data-action=choose][data-id="2"]')
  assert.equal(await text('#routeTitle'),'赤岩峡谷')
  await start();await play(14);await check();await pics(p,'mobile-racing')
@@ -333,11 +338,11 @@ async function duel(browser){
  await p.reload({waitUntil:'load'});await ready();await play(9)
  assert.equal(await text('#collected'),'已组装 3 / 8')
  assert.equal(await text('#name'),'铁狼号')
- assert.equal(await text('#routeTitle'),'蔚蓝海湾')
  const migrated=await p.evaluate(()=>JSON.parse(localStorage.getItem('mini4wd-save-v3')))
  assert.equal(migrated.sound,false);assert.equal(migrated.replay,true)
  assert.deepEqual(migrated.records,{});assert.deepEqual(migrated.built,legacy.built)
- await click('#useKit');await play(7);await click('#route')
+ await click('#useKit');await play(7);await click('#start');await click('#route')
+ assert.equal(await text('#routeTitle'),'蔚蓝海湾')
  await click('[data-action=choose][data-id="4"]')
  await start();await p.keyboard.down('w')
  const scenario=async (seed,seconds=0)=>{
@@ -403,6 +408,7 @@ async function duel(browser){
  assert(!await shown('#shot'))
  assert.deepEqual(await p.evaluate(()=>JSON.parse(localStorage.getItem('mini4wd-save-v1'))),legacy)
  await p.reload({waitUntil:'load'});await ready();await play(7)
+ await click('#useKit');await click('#start');await click('#route')
  assert.equal(await text('#routeTitle'),'日落港城')
  assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem('mini4wd-save-v3')).replay),false)
  console.log('  Legacy kits, fresh records, warnings, touch counter, paused rebuild, revival and slow motion OK')
@@ -415,7 +421,7 @@ async function corners(browser,phone){
  await play(14)
  await click('#roster [data-id="6"]');await play(9)
  await click('#openKit');await play(14);await click('#buildKit');await play(72)
- await click('#route');await click('[data-action=choose][data-id="4"]')
+ await click('#start');await click('#route');await click('[data-action=choose][data-id="4"]')
  await start()
  await p.evaluate(async()=>{
     const a=(await import('mini4wd/src/main.js')).app
@@ -590,8 +596,8 @@ async function soundAndSkills(browser,phone){
  await click('#openKit');await play(16)
  await click('#buildKit');await play(79)
  const grid=async()=>{
-   await click('#start')
-   for(let j=0;j<80;j++){
+   await click('#start');await click('#route');await click('#launch')
+   for(let j=0;j<190;j++){
       await play(1)
       if(!await shown('#boot'))break
       await p.waitForTimeout(75)
@@ -652,7 +658,8 @@ async function soundAndSkills(browser,phone){
  await finish()
  console.log('  Independent volume, keyboard discovery, queue, cancellation, saved learning and replay OK')
 }
-;(async()=>{
+module.exports={setup,pics,macChrome,offline,safari}
+if(require.main===module)(async()=>{
  const browser=safari?await webkit.launch({headless:true}):await chromium.launch({headless:true,executablePath:envChrome||(fs.existsSync(macChrome)?macChrome:undefined),args:['--enable-unsafe-swiftshader']})
  try{
    console.log(browser.browserType().name(),offline?'offline':url)

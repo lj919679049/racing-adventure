@@ -15,7 +15,7 @@ import {Precipitation} from './precipitation.js'
 import {Breakup} from './breakup.js'
 import {repairPose} from './repair.js'
 import {GROUND_Y,ROLL_Y,track as gauge,axles} from './mounts.js'
-import {finishes,carGeometry,racingCar,deploySwords,falconGeometry} from './models.js'
+import {finishes,carGeometry,racingCar,fitCar,deploySwords,falconGeometry} from './models.js'
 import {radial,texture,PI2} from './mesh.js'
 import {follow,ease,clamp,lerp,CARS,TAU} from './data.js'
 
@@ -287,6 +287,7 @@ export class World{
       this.scenery.setTrack(g.road)
    }
    this.pack.pick(g.model,g.paint)
+   fitCar(this.pack.player,g.model,this.pack.mat,g.loadout,g.paint)
    this.shake=0;this.impact=0;this.kick=0;this.sway=0;this.camHeight=0;this.camX=g.p.x;this.roll=0;this.zoom=0
    this.fx?.reset();this.weather.reset();this.optics.reset();this.reflections.reset()
  }

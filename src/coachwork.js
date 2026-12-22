@@ -1,6 +1,7 @@
 // Original lofts for the model kits. Each section is [Z, centre X, half
 // width, sill, crown]. All racing, assembly and break-up meshes use these
 // coordinates. Paint follows the actual skin, including the wheel arches.
+import {diospada} from './diospada.js'
 import {span,slab,PI2} from './mesh.js'
 import {lerp,clamp,TAU} from './data.js'
 const noir=0x090d14,shadow=0x141821,steel=0xa1adbe,ivory=0xf8faff,copper=0xe88526
@@ -84,114 +85,11 @@ function sideKit(b,i,c,s,h,low){
  b.add('box','paint',i===5||i===6?c[0]:c[1],s*(x-.056),h+.111,.042,.112,.026,1.024)
  if(!low)for(const z of [-.45,.52])b.add('hex','trim',steel,s*(x-.054),h+.14,z,.064,.029,.064)
 }
-// The gold fascia is a curved lamp assembly. Four inner reflectors and the
-// horizontal ribs trace the same arc. Hinges sit behind the lower lip.
-function diospadaMask(b,c,low){
- const cols=low?16:42
- const face=(x,t,d=0)=>{
-   const a=Math.abs(x),k=clamp((a-.41)/.28)
-   const y=lerp(.275+.042*a,.527+.07*a+.196*k+.102*a*a,t)
-   return [x*(1+.058*t),y,-2.209+.137*a+.121*a*a+.284*t-d]
- }
- const patch=(start,end,bot,top,delta,color,mat='stripe',n=cols)=>{
-    const edges=Array.from({length:n+1},(_,i)=>lerp(end,start,i/n))
-    b.add(span([bot,top],f=>edges.map(x=>face(x,typeof f==='function'?f(x):f,delta)),false),mat,color)
- }
- const edge=x=>.247+.086*Math.abs(x)
- const upper=x=>.583+.237*clamp((Math.abs(x)-.358)/.237)
- const xs=Array.from({length:cols+1},(_,j)=>lerp(-1.145,1.145,j/cols))
- b.add(span(xs,x=>{
-   const [l,y,z]=face(x,0),[u,h,k]=face(x,1)
-   return [[l,y,z+.264],[l,y,z+.041],[l,y+.037,z],[u,h-.049,k-.023],[u,h,k+.025],[u,h+.005,k+.13],[l,h-.058,k+.346],[l,y+.087,z+.399]]
- }), 'paint',c[0])
- patch(-1.034,1.034,x=>edge(x)-.046,x=>upper(x)+.033,.037,0x49170a)
- patch(-1.009,1.009,edge,upper,.044,0xffcd51,'bright')
- // The lens continues below a divided trapezoidal badge on the centre fin.
- const tab=(s,a,d,col)=>{
-    const corners=[[.004,.551],[.134*a,.551],[.004,.568+.255*a],[.094*a,.568+.255*a]]
-    b.add(span([corners.slice(0,2),corners.slice(2)],r=>r.map(([x,t])=>face(s*x,t,d)),false),'stripe',col)
- }
- for(const s of S){tab(s,1,.072,0x441f08);tab(s,.827,.078,0xffd954)}
- patch(-.012,.012,.569,.818,.086,0x422007,'stripe',2)
- if(!low){
-   for(const s of S){
-     for(const [center,r] of [[.596,.099],[.804,.071]]){
-       const points=[]
-       for(let j=0;j<=26;j++){
-         const a=j*TAU/26,x=s*(center+Math.cos(a)*r)
-         points.push([x,.585+Math.sin(a)*(r>.08?.192:.139)-.517*(Math.abs(x)-center)])
-       }
-       b.add(span(points,([x,t])=>[face(x,t-.013,.062),face(x,t+.013,.062)],false),'stripe',0x5c2d0d)
-     }
-     for(let j=0;j<3;j++){
-       const a=lerp(.372,.517,j/2),z=lerp(.957,1,j/2)
-       patch(s*a,s*z,x=>.411+.133*j,x=>.428+.133*j,.065,0x704214,'stripe',14)
-     }
-     for(const [x1,x2,h] of [[.328,.521,.744],[.849,.941,.809]]){
-       b.add(span([[x1,edge(x1)],[x2,h]],([x,t])=>[face(s*x-.006,t,.068),face(s*x+.006,t,.068)],false),'stripe',0x603008)
-     }
-   }
-   patch(-.39,.39,.385,.408,.071,0x703508,'stripe',16)
-   patch(-.955,.955,x=>edge(x)+.039,x=>edge(x)+.062,.067,0xfff3a5,'bright')
- }
-}
-function spada(b,cabin,wing,c,low,split){
- const body=shell(b,[[-2.009,0,.112,.33,.531],[-1.81,0,.101,.34,.578],[-1.49,0,.086,.267,.634],[-1.12,0,.105,.272,.711],[-.836,0,.203,.26,.791],[-.58,0,.362,.232,.813],[-.229,0,.506,.22,.872],[.19,0,.628,.208,.91],[.719,0,.715,.22,.967],[1.107,0,.711,.26,.857],[1.62,0,.516,.251,.605],[1.87,0,.421,.262,.497]],c[0],'paint',true)
- stripe(b,body,c[1],[[-1.262,0,.129],[-.941,0,.96],[-.19,0,.975],[.83,0,.91],[1.46,0,.56],[1.69,0,.12]])
- stripe(b,body,c[0],[[-1.94,0,.85],[-1.197,0,.81],[-.754,0,.009]],.021)
- const lid=[[-.831,0,.024,.728,.797],[-.58,0,.231,.72,.927],[-.229,0,.387,.723,1.064],[.153,0,.503,.761,1.17],[.51,0,.487,.736,1.196],[.801,0,.419,.787,1.125],[1.08,0,.273,.668,1.022],[1.22,0,.174,.648,.888]]
- veil(cabin,lid,0x100f16,c[1],low)
- stripe(cabin,lid,0xffcd63,[[-.459,0,.008],[-.236,0,.591],[.281,0,.628],[.597,0,.57],[.735,0,.419]],.016,1,'glass')
- stripe(cabin,lid,0x181118,[[.19,0,.004],[.668,0,.498],[.792,0,.58],[1.115,0,.467]],.023)
- stripe(cabin,lid,c[0],[[.631,0,.008],[.887,0,.416],[1.187,0,.739]],.03)
- diospadaMask(b,c,low)
- for(const s of S){
-   split(s)
-   shell(b,[[-1.804,s*.312,.228,.317,.526],[-1.452,s*.333,.261,.301,.551],[-1.096,s*.402,.307,.273,.629],[-.695,s*.516,.292,.237,.721],[-.36,s*.508,.264,.246,.826]],0x110c15,'matte')
-   shell(b,[[-1.733,s*.879,.256,.33,.771],[-1.53,s*.856,.379,.427,.852],[-1.312,s*.878,.348,.638,.858],[-1.206,s*.915,.314,.711,.814],[-1.148,s*.948,.285,.731,.756]],c[0],'paint',true)
-   // Narrow opening above the tyre between the front and rear fairings.
-   const side=shell(b,[
-    [-.784,s*.91,.212,.68,.696],[-.715,s*.798,.339,.538,.728],[-.615,s*.718,.336,.272,.792],[-.49,s*.622,.423,.255,.832],[-.256,s*.647,.446,.262,.871],[.141,s*.722,.441,.25,.915],[.465,s*.749,.462,.27,.948],[.766,s*.787,.439,.556,.982],[1.146,s*.836,.409,.691,.958],[1.53,s*.826,.375,.398,.817],[1.839,s*.835,.305,.25,.578]
-   ],c[0],'paint',true)
-   if(!low){
-      b.add('box','matte',0x111318,s*.709,.613,-.928,.122,.11,.412,-.028)
-      for(let j=0;j<3;j++)b.add('box','paint',0x5b111a,s*.683,.693,-1.076+.093*j,.098,.028,.038,-.44)
-   }
-   stripe(b,side,c[1],[[-.662,-.943,.012],[-.469,-.71,.137],[-.231,-.757,.151],[.198,-.55,.224],[.971,-.06,.008]],.012,s)
-   stripe(b,side,ivory,[[-.392,.034,.003],[.071,.336,.121],[.183,.076,.091],[.581,.378,.008]],.022,s)
-   stripe(b,side,ivory,[[.047,.072,.012],[.146,.269,.071],[.43,.107,.112],[.795,.313,.014]],.023,s)
-   if(!low){
-      stripe(b,side,0x9b0714,[[.047,.606,.016],[.573,.78,.05],[1.254,.885,.039],[1.657,.8,.009]],.009,s)
-      vents(b,side,s,.63,.419,3,.084,.074)
-      pipes(b,s,.466,.398,1.836,c[4])
-      b.add('box','trim',0x713033,s*.772,.301,1.849,.441,.059,.065)
-      for(let j=0;j<3;j++)b.add('box','matte',0x1b121a,s*(.751+.079*j),.301,1.884,.043,.05,.016,-.31,0,.28*s)
-   }
-   backLamp(b,s,.843,.47,1.821,.394)
-   sideKit(b,6,c,s,.413,low)
- }
- split(0)
- // A swept bridge carries load through the rear haunches, without central struts.
- for(const s of S){
-   const arch=shell(wing,[[.583,s*.97,.091,.756,.886],[.852,s*.977,.141,.786,1.058],[1.152,s*.985,.181,.759,1.177],[1.421,s*.978,.19,.806,1.227],[1.686,s*.996,.19,.785,1.253],[1.887,s*1.004,.138,.799,1.23]],c[0])
-   if(!low)for(let j=-1;j<2;j++)stripe(wing,arch,noir,[[.889,j*.391,.066],[1.194,j*.391,.098]],.012)
- }
- shell(wing,[[1.268,0,.947,1.059,1.132],[1.367,0,1.116,1.087,1.186],[1.849,0,1.146,1.128,1.256],[1.937,0,1.092,1.181,1.239]],c[0])
- wing.add('box','paint',0x89101d,0,1.133,1.828,1.833,.093,.116,-.136)
- if(!low){
-    wing.add('box','trim',0x8b2330,0,1.191,1.935,2.01,.035,.032,-.136)
-    wing.add('box','matte',0x230d16,0,1.137,1.892,.619,.049,.028)
-    wing.add('box','bright',0xff3722,0,1.141,1.909,.552,.021,.008)
-    b.add('box','matte',0x0e1522,0,.364,1.874,.66,.168,.037)
-    for(let j=-3;j<4;j++)b.add('box','trim',0x636370,j*.086,.369,1.899,.021,.136,.028,-.17,0,.313)
- }
-}
-
 // Position, width and slant of the silk screen on each wing.
 export const wingPrint=[
  [1.18,1.558,2.11,.403,.154],[1.225,1.571,2.161,.476,.19],[1.105,1.521,1.638,.339,.144],
  [1.068,1.545,1.36,.331,.138],[1.194,1.524,1.934,.38,.17],[.735,1.627,1.512,.349,.113],
- [1.197,1.594,1.93,.42,.147],[1.241,1.581,2.189,.413,.157]
+ [1.244,1.707,1.976,.413,.171],[1.241,1.581,2.189,.413,.157]
 ]
 function plane(wing,i,col,stripeColor,width,depth,y0=.737){
  const [y,z,,,a]=wingPrint[i],h=y-.012
@@ -270,7 +168,7 @@ function kaiser(b,cabin,wing,c,low,split){
 
 export function coachwork(b,cabin,wing,i,c,low,shellOnly){
  const split=s=>{if(shellOnly)b.materialOverride=s===0?'wing':s===-1?'port':'starboard'}
- const build=[brothers,brothers,hunters,hunters,hunters,heavy,spada,kaiser][i]
+ const build=[brothers,brothers,hunters,hunters,hunters,heavy,diospada,kaiser][i]
  return build(b,cabin,wing,c,low,split,i)
 }
 

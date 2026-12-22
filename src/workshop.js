@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {CARS,asset,ease,clamp,TAU,lerp,follow} from './data.js'
+import {PitRig} from './pit-rig.js'
 import {racingCar} from './models.js'
 import {compartments,printedLid,contact,tray} from './packaging.js'
 import {radial,PI2} from './mesh.js'
@@ -124,6 +125,11 @@ export class Workshop{
      img.src=asset('car-'+id+'.webp')
    }
  }
+ equip(kit){
+    if(!this.rig)this.rig=new PitRig(this.garage,this.audio)
+    this.rig.show(this.id,kit)
+    this.rig.resize()
+ }
  set(mode){
     this.mode=mode;this.t=0;this.selected=-1;this.lastStep=-1
     this.spin=this.lean=this.velocity=0;this.drag=0;this.pointer=null
@@ -177,6 +183,7 @@ export class Workshop{
  }
  resize(){
    const zone=this.zone.getBoundingClientRect(),box=this.garage.renderer.domElement.getBoundingClientRect()
+   if(this.mode==='ready')this.rig?.resize()
    this.area={cx:(zone.x-box.x+zone.width/2)/box.width,cy:(zone.y-box.y+zone.height/2)/box.height,x:zone.width,y:zone.height}
  }
  tick(dt,reduced){
@@ -200,6 +207,7 @@ export class Workshop{
     }
  }
  draw(w,h,reduced){
+    if(this.mode==='ready'&&this.rig)return this.rig.draw(w,h,this,reduced)
     const {scene,camera,root,bed,base,lid,glow,mode,shadow,edge}=this
     if(!this.area)this.resize()
     const area=this.area

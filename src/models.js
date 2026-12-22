@@ -35,9 +35,10 @@ function fairing(b,points,y,thick,col,bevel=.018,material='paint'){
  const g=slab(points.map(([x,z])=>[x,-z]),thick,bevel)
  b.add(g,material,col,0,y,0,1,1,1,-PI2)
 }
-function wheel(i,low=false,c=CARS[i].colors){
+function wheel(i,low=false,c=CARS[i].colors,variant=0){
   const b=new Parts()
-  const r=radius[i],w=i===5?.443:.39
+  const r=radius[i],w=(i===5?.443:.39)*(variant===1?1.048:variant===2?.914:1)
+  if(variant)c=[...c.slice(0,3),variant===1?0xff4d2a:0x58ddf8,c[4]]
   if(low)b.materialOverride='lite'
   function disc(st,mat,col,x,rad,dep){b.add(st,mat,col,x,0,0,rad*2,dep,rad*2,0,0,PI2)}
   disc(low?'post':'cylinder','matte',0x10131c,0,r,w*.93)
@@ -57,10 +58,18 @@ function wheel(i,low=false,c=CARS[i].colors){
     disc('cylinder','matte',black,end+.04,.4*r,.01)
     b.add('rim','paint',c[3],end+.039,0,0,1.35*r,1.35*r,1.35*r,0,PI2)
     b.add('wire','trim',bolts,end+.052,0,0,1.29*r,1.29*r,1.29*r,0,PI2)
-    const n=[5,6,3,6,6,5,6,5][i]
+    const n=variant===1?8:variant===2?3:[5,6,3,6,6,5,5,5][i]
+    if(variant){
+       const band=variant===1?0xee5125:0x37d1ff
+       b.add('wire','paint',band,end+.009,0,0,1.745*r,1.745*r,1.745*r,0,PI2)
+       for(let j=0;j<12;j++){
+          const a=j*TAU/12
+          b.add('box','bright',0xe3dcd0,end+.019,Math.cos(a)*r*.823,Math.sin(a)*r*.823,.011,.024,.041,a)
+       }
+    }
     for(let j=0;j<n;j++){
       const a=j*TAU/n
-      b.add('box','paint',c[3],end+.048,Math.cos(a)*r*.36,Math.sin(a)*r*.36,.055,r*.56,r*(i===2?.27:.15),a+.18)
+      b.add('box','paint',c[3],end+.048,Math.cos(a)*r*.36,Math.sin(a)*r*.36,.055,r*.56,r*(i===2?.27:i===6&&!variant?.256:.15),a+.18)
       b.add('box','trim',alloy,end+.079,Math.cos(a)*r*.41,Math.sin(a)*r*.41,.008,r*.4,r*.03,a+.18)
     }
     disc('cylinder','paint',c[3],end+.063,.24*r,.07)
@@ -86,7 +95,48 @@ function roller(b,side,z,x,h,col,low){
     b.add('box','trim',0x8da1b8,pos+Math.cos(a)*.092,h+.141,z+Math.sin(a)*.092,.063,.011,.033,0,-a)
  }
 }
+// The narrow backbone is visible between the nose bridge and the front
+// wheels. A full-width side bumper here closes both openings in plan view.
+function spadaFrame(b,c,low,guards){
+  const rail=[[-1.94,.366],[-1.56,.399],[-1.22,.411],[-.93,.427],[-.687,.511],[-.42,.666],[.39,.669],[.73,.571],[1.17,.465],[1.51,.403],[1.708,.338]]
+  b.add(coach(rail.map(([z,w])=>[z,0,w,.132,.279]),.41),'matte',0x080b10)
+  b.add('box','matte',0x1e2330,0,.319,-.267,.969,.108,1.445)
+  // Compact roller stays sit in the shadow of the front and rear aerofoils.
+  for(const s of [-1,1]){
+     b.connect('box','matte',carbon,[s*.2,.226,-2.071],[s*.978,.231,-1.875],.16,.175)
+     b.connect('box','matte',carbon,[s*.23,.244,1.238],[s*.871,.233,1.624],.117,.141)
+     for(const [z,x] of [[-1.844,.939],[1.61,.874]]){
+        guards.add('cylinder','matte',0x0c1118,s*x,.242,z,.204,.087,.204)
+        if(!low){
+           guards.add('cylinder','trim',0x363846,s*x,.295,z,.171,.033,.171)
+           guards.add('hex','trim',alloy,s*x,.32,z,.067,.028,.067)
+        }
+     }
+     for(const z of axles[6]){
+        b.add('box','matte',0x101319,s*.411,.346,z,.423,.294,.326)
+        b.add('post','matte',0x14171e,s*.492,radius[6],z,.409,.226,.409,0,0,PI2)
+        b.add('post','matte',0x222734,s*.648,radius[6],z,.296,.113,.296,0,0,PI2)
+        if(!low){
+           b.add('post','trim',0x272831,s*.726,radius[6],z,.203,.076,.203,0,0,PI2)
+           for(let j=-1;j<=1;j++)b.add('box','matte',0x222832,s*.459,.493,z+j*.089,.293,.055,.053)
+        }
+     }
+     if(!low){
+        b.add('box','matte',0x272d3b,s*.478,.374,-.227,.096,.189,1.46)
+        b.add('box','matte',0x0a1019,s*.251,.342,-.235,.392,.084,1.311)
+        for(const end of [-1,1]){
+           b.add('box','trim',0xca8b42,s*.251,.385,-.242+.665*end,.236,.056,.051)
+           b.add('post','matte',0x202735,s*.522,.319,.513*end,.148,.201,.148)
+           b.add('hex','trim',bolts,s*.522,.43,.513*end,.08,.023,.08)
+        }
+     }
+  }
+  b.add('box','matte',0x10151f,0,.26,1.491,.916,.169,.596)
+  for(let j=-3;j<=3;j++)
+    b.add('box','matte',0x272936,j*.109,.24,1.709,.031,.169,.293,.257)
+}
 function chassis(b,i,c,low,guards){
+  if(i===6)return spadaFrame(b,c,low,guards)
   const wide=width[i]
   b.add('box','matte',graphite,0,.194,.04,1.53,.204,3.49)
   if(!low){
@@ -274,7 +324,7 @@ export function racingCar(i,materials,decals=true,paint=0){
  return car
 }
 
-function transmission(b,m,i){
+function transmission(b,m,i,engine=0,ratio=0){
  const axle=axles[i],r=radius[i]
  const gear=(x,z,rad,teeth,col)=>{
    b.add('cylinder','paint',col,x,r,z,2*rad,.073,rad*2,0,0,PI2)
@@ -291,14 +341,17 @@ function transmission(b,m,i){
      b.add('cylinder','trim',0xe7bb67,.731*side,r,z,.184,.122,.184,0,0,PI2)
      b.add('post','matte',carbon,.657*side,r,z,.164,.078,.164,0,0,PI2)
    }
-   gear(.52,z,.159,14,0xe7a626)
+   gear(.52,z,[.159,.179,.137][ratio],[14,16,12][ratio],[0xe7a626,0xf45d29,0x22ccee][ratio])
  }
- b.add('cylinder','trim',bolts,.615,.417,.035,.061,2.17,.061,PI2)
- gear(.512,axle[1]-.275,.11,9,0xe84b24)
+ b.add('cylinder',i===6?'matte':'trim',i===6?0x242833:bolts,i===6?.51:.615,.417,.035,.061,2.17,.061,PI2)
+ gear(.512,axle[1]-.275,[.11,.093,.129][ratio],[9,8,11][ratio],[0xe84b24,0xffdf77,0xe4f6f7][ratio])
  const z=.71
- m.add('cylinder','trim',0xbac9ca,0,.451,z,.395,.86,.395,0,0,PI2)
+ m.add('cylinder','trim',[0xbac9ca,0xe44828,0xc58c35][engine],0,.451,z,.395,.86,.395,0,0,PI2)
+ if(engine){
+   for(let j=-1;j<2;j++)m.add('cylinder','paint',engine===1?0x321f22:0x12232b,j*.15,.451,z,.407,.033,.407,0,0,PI2)
+ }
  for(const side of [-1,1]){
-    m.add('post','paint',0x1664b1,.398*side,.451,z,.407,.173,.407,0,0,PI2)
+    m.add('post','paint',[0x1664b1,0x141923,0x16aca1][engine],.398*side,.451,z,.407,.173,.407,0,0,PI2)
     m.add('hex','trim',0xe6ac31,.48*side,.451,z,.18,.073,.18,0,0,PI2)
     m.add('box','trim',0xc7863c,.291*side,.38,.375,.111,.084,.333)
  }
@@ -340,8 +393,31 @@ export function deploySwords(car,reach,spread=reach,phase=0){
  })
 }
 
+function spadaMark(pieces,paint){
+ const key=paint?512:511
+ if(!labels.has(key)){
+    const map=texture(512,236,(g,w,h)=>{
+      g.translate(242,h/2+8);g.rotate(-.102);g.transform(1,0,-.168,1,0,0)
+      g.textAlign='center';g.font='bold italic 111px Georgia,serif';g.lineJoin='round'
+      const line=(s,x,y)=>{
+        g.strokeStyle=paint?'#672507':'#190b10';g.lineWidth=16;g.strokeText(s,x,y,386)
+        g.lineWidth=4;g.strokeStyle='#fff3cc';g.strokeText(s,x,y,386)
+        g.fillStyle=paint?'#ffdf82':'#ffebc8';g.fillText(s,x,y,386)
+      }
+      line('Rosso',-22,-10);line('Strada',51,83)
+    })
+    labels.set(key,new T.MeshBasicMaterial({map,transparent:true,alphaTest:.35,depthWrite:false,side:T.DoubleSide,toneMapped:false}))
+ }
+ for(const side of [-1,1]){
+    const tag=new T.Mesh(new T.PlaneGeometry(.522,.198),labels.get(key))
+    tag.rotation.order='YXZ';tag.rotation.y=side*(PI2-.028);tag.rotation.x=-.035
+    tag.position.set(side*1.038,.492,.013)
+    pieces.body.add(tag)
+ }
+}
 const pod=i=>({x:[1.307,1.307,1.307,1.324,1.308,1.353,1.321,1.329][i],y:i===5?.578:.413})
 function livery(i,pieces,paint){
+ if(i===6)return spadaMark(pieces,paint)
  // Small screen-printed numbers, striping and a maker's mark on the side pods.
  const key=200+i+(paint?50:0)
  if(!labels.has(key)){
@@ -362,4 +438,39 @@ function livery(i,pieces,paint){
    m.position.set(side*pod(i).x,pod(i).y,.042)
    pieces.body.add(m)
  }
+}
+
+// A kit reuses the car's original transforms. The replacement parts have
+// the same mount points in the pit, in the cut-in, and in a live race.
+const equipment=new Map()
+export function mechanicalKit(i,slot,which=0,paint=0){
+ const key=i*64+slot*8+which*2+Number(!!paint)
+ if(!equipment.has(key)){
+   let geo
+   if(!which)geo=carGeometry(i,false,paint)[['motor','tyre','drive'][slot]]
+   else if(slot===1)geo=wheel(i,false,paint?rareColors(i):CARS[i].colors,which)
+   else{
+      const gear=new Parts(),motor=new Parts()
+      transmission(gear,motor,i,slot===0?which:0,slot===2?which:0)
+      geo=(slot===0?motor:gear).build()
+   }
+   equipment.set(key,geo)
+ }
+ return equipment.get(key)
+}
+export function fitCar(car,i,materials,loadout=[0,0,0],paint=0){
+ const prior=car.userData.fit||(car.userData.fit=[0,0,0])
+ const {parts,wheels}=car.userData
+ for(let slot=0;slot<3;slot++){
+    const option=loadout[slot]
+    if(prior[slot]===option)continue
+    const geo=mechanicalKit(i,slot,option,paint)
+    const nodes=slot===1?wheels:[slot===0?parts.motor:parts.drive]
+    for(const node of nodes){
+      node.clear()
+      meshes(geo,materials,node)
+    }
+    prior[slot]=option
+ }
+ return car
 }
