@@ -44,6 +44,11 @@ export class Breakup{
  }
  update(g,camera,eco){
    const p=this.pool,tr=g.road
+   if(this.ace!==g.duel.ace){
+      this.ace=g.duel.ace
+      const parts=shellGeometry(g.rival.type,true,false,this.ace)
+      for(const [key,geo] of Object.entries(parts))p.table['falcon'+key].geometry=geo
+   }
    if(this.model!==g.model){
       for(const i of [this.model,g.model]){
         if(i===undefined)continue

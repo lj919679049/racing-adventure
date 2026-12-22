@@ -1,8 +1,9 @@
+import {TEAM} from './rivals.js'
 import * as T from 'three'
 import {CARS,ease,rng,TAU} from './data.js'
 import {board} from './career.js'
 import {texture,radial,PI2} from './mesh.js'
-import {racingCar,fitCar,falconGeometry} from './models.js'
+import {racingCar,fitCar,rivalGeometry} from './models.js'
 
 const medals=['#ffcb39','#cce5ff','#ff9d61']
 const arrangement=[1,0,2]
@@ -79,17 +80,20 @@ function wall(){
 // races use exactly the same finish order as the timing and scoring code.
 export function winners(app){
  const g=app.g
- if(app.heatResult?.final)return board(app.settings.career.cup).slice(0,3).map(row=>g.cars[row.id])
+ if(app.heatResult?.final)return board(app.settings.career.cup).slice(0,3).map(row=>{
+    const car=g.cars[row.id]
+    return car.elite?{...car,name:TEAM}:car
+ })
  return g.order.slice(0,3)
 }
 export function podiumView(app){
  const top=winners(app)
  const names=arrangement.map(rank=>{
-   const c=top[rank],name=c.elite?'夜隼':c.name
+   const c=top[rank],name=c.name
    return '<li data-rank="'+(rank+1)+'" data-driver="'+c.id+'" style="--medal:'+medals[rank]+'">'+
-     '<b>'+(c.id?'':'<i>★</i> ')+name+'</b><small>'+(c.elite?'裂空脉冲':CARS[c.type].name)+'</small></li>'
+     '<b>'+(c.id?'':'<i>★</i> ')+name+'</b><small>'+(c.elite?app.g.duel.spec.skill:CARS[c.type].name)+'</small></li>'
  }).join('')
- const speech=top.map((c,i)=>'第 '+(i+1)+' 名 '+c.name+' '+(c.elite?'夜隼':CARS[c.type].name)).join('，')
+ const speech=top.map((c,i)=>'第 '+(i+1)+' 名 '+c.name+' '+(c.elite?app.g.duel.spec.skill:CARS[c.type].name)).join('，')
  return '<figure class="ceremony"><canvas id="rostrum" aria-label="'+speech+'"></canvas><ol>'+names+'</ol></figure>'
 }
 export class Podium{
@@ -108,7 +112,7 @@ export class Podium{
      light.position.set(x,y,z);this.scene.add(light)
    }
    this.mat=garage.materials
-   this.falcon=new T.Mesh(falconGeometry(),this.mat.lite)
+   this.falcon=new T.Mesh(rivalGeometry(),this.mat.lite)
    const dark=new T.MeshBasicMaterial({color:0x0a1524,toneMapped:false})
    const base=new T.MeshStandardMaterial({color:0x17243b,metalness:.63,roughness:.39})
    const warm=new T.MeshBasicMaterial({color:0xffe39f,toneMapped:false})
@@ -182,7 +186,7 @@ export class Podium{
       const finish=!c.id?g.paint||0:c.type===g.model?2:0
       const key=c.type+finish*100
       if(spot.children[1])spot.remove(spot.children[1])
-      if(c.elite)spot.add(this.falcon)
+      if(c.elite){this.falcon.geometry=rivalGeometry(c.ace);spot.add(this.falcon)}
       else{
          if(!cache.has(key))cache.set(key,racingCar(c.type,this.mat,finish!==2,finish))
          const car=cache.get(key)

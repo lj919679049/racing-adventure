@@ -18,7 +18,7 @@ export class Damage{
     const scatter=style===6?1.35:style===7?1.16:1
     const v=group?Math.max(38,g.p.v*.78+f()*21):10+f()*22
     const q={
-      id:++this.serial,kind,color,model,style,owner:source.id??-1,
+      id:++this.serial,kind,color,model,style,owner:source.id??-1,elite:!!source.elite,
       s:source.s+s,x:source.x+x,h:source.h+y,
       vx:dir*(heavy?5+f()*7:8+f()*11)*scatter+Math.cos(angle)*8,
       vy:(heavy?8+f()*7:6+f()*13)*(style===5?1.31:1),vs:Math.min(121,v+Math.sin(angle)*11),
@@ -33,9 +33,9 @@ export class Damage{
  }
  wreck(c,style){
     if(!c.id||c.wreck||c.finish||c.fall||c.invul>.01)return false
-    const g=this.g,f=this.rand,cols=CARS[c.type].colors
+    const g=this.g,f=this.rand,cols=c.elite?g.duel.spec.paint:CARS[c.type].colors
     const dir=Math.sign(c.x-g.p.x)||(c.id%2?1:-1)
-    g.emit('wreck',c,{style,model:c.type,side:dir,elite:!!c.elite,car:c.name,cast:g.special?.at,...g.scoreKill(c)})
+    g.emit('wreck',c,{style,model:c.type,side:dir,elite:!!c.elite,car:c.name,cast:g.special?.at,weapon:!!g.special?.weapon,...g.scoreKill(c)})
     const place=detachAt(c)
     const detach=(kind,color,x,h,z,r,side=0)=>{
        const q=this.piece(c,kind,color,x,h,-z,r,1,style,c.type,side)
@@ -43,10 +43,10 @@ export class Damage{
     }
     const hull=detach('hull',cols[0],0,SHELL_H,0,.571,dir)
     detach('frame',0x252c37,0,.341,0,.34,-dir)
-    detach('wing',c.elite?0xb032ff:cols[1],0,WING_H,WING_Z,.32,dir)
+    detach('wing',cols[1],0,WING_H,WING_Z,.32,dir)
     const r=radius[c.type]
     for(const side of [-1,1])for(const z of axles[c.type]){
-       detach('wheel',c.elite?0xff37aa:cols[3],side*track[c.type],r,z,r,side)
+       detach('wheel',cols[3],side*track[c.type],r,z,r,side)
     }
     // The two painted fenders inherit most of the shell's momentum.
     // Opposing impulses prise them apart before they tumble and bounce.
@@ -120,7 +120,7 @@ export class Damage{
     if(byPlayer){
        g.stats.broken++;g.stats.props++;g.combo()
        if(glass&&Math.abs(o.s-p.s)<6&&!p.rebuild){
-          p.pad=Math.max(p.pad,.84);p.v=Math.min(111,p.v+4.7)
+          p.pad=Math.max(p.pad,.84);p.v=Math.min(g.speedLimit,p.v+4.7)
        }
        if(type==='cache'&&!p.rebuild){
           heal=Number(p.hp<HP);p.hp=Math.min(HP,p.hp+1)
@@ -133,7 +133,7 @@ export class Damage{
           g.stats.drones++
           saved=Math.min(g.powers[3].left,2)
           g.powers[3].left-=saved
-          p.v=Math.min(111,p.v+4.25)
+          p.v=Math.min(g.speedLimit,p.v+4.25)
        }
     }
     g.emit('prop',p,{s:o.s,x:src.x,h:drone?src.h:o.height*.5,style,object:type,byPlayer,heal,saved})

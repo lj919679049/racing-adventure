@@ -279,7 +279,25 @@ export class EngineAudio{
        this.note(551,742,.176,.095,.259,'square')
        this.noise(471,2122,.5,.15)
        break
-     case 'volley':this.noise(7200,380,.344,.371);this.note(930,122,.41,.177,0,'sawtooth');break
+     case 'volley':{
+       const id=g?.duel?.ace||0
+       if(id===4){
+          this.note(134,33,.34,.24);this.noise(3430,114,.366,.45)
+          this.noise(236,1331,.33,.232,.109);this.note(540,82,.49,.108,.036,'triangle')
+       }else if(id===3){
+          for(let i=0;i<4;i++)this.note(1823-i*81,250+i*42,.094,.069,.061*i,'sawtooth')
+          this.noise(6122,337,.275,.219)
+       }else if(id===2){
+          this.note(116,29,.62,.32);this.noise(1881,184,.46,.472)
+          this.noise(2257,82,.33,.21,.135)
+       }else if(id===1){
+          this.noise(254,5840,.31,.281);this.noise(293,6730,.32,.232,.101)
+          this.note(830,99,.41,.122,0,'triangle')
+       }else{
+          this.noise(7200,380,.344,.371);this.note(930,122,.41,.177,0,'sawtooth')
+       }
+       break
+     }
      case 'struck':case 'dent':
        this.note(278,36,.47,.29);this.noise(1691,134,.35,.436)
        break

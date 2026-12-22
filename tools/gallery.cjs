@@ -21,7 +21,7 @@ const folder=root+'/final/movie60/', check=root+'/chromium/',tour=root+'/tour/',
 const files={
  'intro':'intro','garage':'garage','bergkaiser-box':'bergkaiser-box','diospada-box':'diospada-box','tray':'tray',
  'knockout':'cyclone-burst','approach':'entry-bend','fang':'fang-close','entry':'entry','choice':'choice',
- 'exploded':'exploded','assembled':'assembled','courses':'marina-course','start':'armed-grid','race':'armed-run',
+ 'exploded':'exploded','assembled':'assembled','courses':'marina-course','start':'armed-grid','race':'drift-right',
  'union':'union-trail','death-dance':'death-dance-wave','destruction':'death-dance-burst',
  'cyclone':'cyclone-wave','snow':'death-dance-intro','rain':'resonator-intro','slow-motion':'fang-burst',
  'armory':'armory','workshop':'workshop','keyboard-weapon':'armed-run','loans':'loans','trial':'trial'
@@ -66,5 +66,6 @@ async function sheet(name,cols,w,h,paths){
  await sheet('props',3,608,342,[619,507,402,755,7920].map(s=>root+'/props3/s'+s+'.jpg').concat(result('drone')))
  await sheet('battle',2,896,504,['slow-motion','destruction','duel','rebuild'].map(result))
  await sheet('mobile-duel',4,390,844,['lock','counter','rebuild','revive'].map(k=>check+'mobile-'+k+'.jpg'))
+ await sheet('rivals',2,792,446,['ace-4','volley-4','volley-0','volley-1','volley-2','volley-3'].map(k=>extra+k+'.jpg'))
  console.log('Rebuilt gallery in preview/ from '+root)
 })().catch(e=>{console.error(e.message);process.exitCode=1})

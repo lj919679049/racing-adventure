@@ -8,9 +8,9 @@ const HZ=10,INTERVAL=Math.round(1/STEP/HZ)
 const WIDTH=8,PERIOD=60
 export const TRIAL_SECONDS=20
 const TRIAL_TICKS=Math.round(TRIAL_SECONDS/STEP)
-// Even a loaner held at the speed cap along the inside of every corner
+// Even an airborne Cyclone coasting at maximum speed through every bend
 // needs a complete 20 s of track. Leave extra room for contact impulses.
-const RUNWAY=Math.ceil(TRIAL_SECONDS*111/.84)+80
+const RUNWAY=Math.ceil(TRIAL_SECONDS*140)+80
 const copyDuel=d=>{
  const {g,car,shot,...rest}=d
  return {...rest,shot:shot?{...shot,seen:new Set(shot.seen)}:null}
@@ -78,12 +78,12 @@ export class RunTape{
       }
       if(a.deaths>m.deaths)event('recover',9,'车身被击毁',4)
       if(a.falls>m.falls)event('gap',8,'掉下断桥',0)
-      if(a.rivalHits>m.rivalHits)event('duel',7,'被夜隼击中',4)
-      if(m.ahead&&p.rank>g.rival.rank)event('ace',6,'夜隼反超',7)
+      if(a.rivalHits>m.rivalHits)event('duel',7,'被'+g.rival.name+'击中',4)
+      if(m.ahead&&p.rank>g.rival.rank)event('ace',6,g.rival.name+'反超',7)
       if(rankDrop>0&&age>4)event('pack',3.8+Math.min(rankDrop,4)*.4,'被对手超越',6)
       if(a.rails>m.rails)event('rail',3.4,'弯中擦墙',1)
       if(p.knock>0&&!m.knock)event('crash',4.9,'撞上路障',5)
-      if(p.v>45&&age>6&&Math.abs(p.s-g.rival.s)<8.6)event('close',2.5,'与夜隼并排',3)
+      if(p.v>45&&age>6&&Math.abs(p.s-g.rival.s)<8.6)event('close',2.5,'与'+g.rival.name+'并排',3)
       if(p.v>45&&age>6)event('speed',1.2,'冲刺赛段',2)
    }
    Object.assign(m,{rank:p.rank,rails:a.rails,knock:p.knock,falls:a.falls,deaths:a.deaths,rivalHits:a.rivalHits,ahead:p.rank<g.rival.rank})

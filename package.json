@@ -1,8 +1,8 @@
 {
  "name":"racing-adventure",
  "private":true,
- "version":"5.0.0",
+ "version":"5.1.0",
  "type":"module",
- "scripts":{"start":"node tools/serve.mjs","build":"node tools/build.mjs","test":"node tools/test.mjs && node tools/tour.mjs && node tools/weapons.mjs","browser":"node tools/check.cjs && node tools/tour-check.cjs"},
+ "scripts":{"start":"node tools/serve.mjs","build":"node tools/build.mjs","test":"node tools/test.mjs && node tools/tour.mjs && node tools/weapons.mjs && node tools/rivals.mjs","browser":"node tools/check.cjs && node tools/tour-check.cjs"},
  "devDependencies":{"playwright":"1.62.1","sharp":"0.35.6"}
 }

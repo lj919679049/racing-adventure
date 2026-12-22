@@ -1,3 +1,4 @@
+import {TEAM,aceFor} from './rivals.js'
 import {CARS,ROUTES,CAR_ORDER,ROUTE_ORDER,asset,pad,timer} from './data.js'
 import {podiumView} from './podium.js'
 import {trackArt} from './events.js'
@@ -47,7 +48,7 @@ function agenda(cup){
  return '<div class="calendar">'+CUP.map((event,i)=>{
     const route=ROUTES[event.course]
     return '<div class="round '+(done>i?'completed':done===i?'next':'')+'" style="--img:url(&quot;'+trackArt(event.course,event.weather)+'&quot;)">'+
-         '<small>ROUND '+pad(i+1)+'</small><b>'+route.title+'</b><span>'+(done>i?'第 '+cup.rounds[i][0]+' 名　+'+pointsFor(cup.rounds[i][0])+' 分':'8 km　'+CLIMATES[event.weather])+'</span></div>'
+         '<small>ROUND '+pad(i+1)+'</small><b>'+route.title+'</b><span>'+(done>i?'第 '+cup.rounds[i][0]+' 名　+'+pointsFor(cup.rounds[i][0])+' 分':aceFor(event.course).name+'　'+CLIMATES[event.weather])+'</span></div>'
  }).join('')+'</div>'
 }
 function standings(cup,names,all=false){
@@ -55,7 +56,7 @@ function standings(cup,names,all=false){
  const ranking=board(cup)
  const rows=ranking.filter(r=>all||r.rank<=3||!r.id||r.id===5)
  return '<div class="leader-list"><table><thead><tr><th>总排名</th><th>车手</th><th>一站</th><th>二站</th><th>三站</th><th>积分</th></tr></thead><tbody>'+rows.map(r=>{
-   return '<tr class="'+(!r.id?'driver':r.id===5?'boss':'')+'"><td>'+pad(r.rank)+'</td><td>'+(r.id===0?'你':r.id===5?'夜隼':names?.[r.id]||'车手 '+pad(r.id))+'</td>'+
+   return '<tr class="'+(!r.id?'driver':r.id===5?'boss':'')+'"><td>'+pad(r.rank)+'</td><td>'+(r.id===0?'你':r.id===5?TEAM:names?.[r.id]||'车手 '+pad(r.id))+'</td>'+
         [0,1,2].map(n=>'<td>'+(r.places[n]?pointsFor(r.places[n]):'—')+'</td>').join('')+'<td>'+r.points+'</td></tr>'
  }).join('')+'</tbody></table></div>'
 }
@@ -69,7 +70,7 @@ export function cupView(app,all=false){
  return '<div class="spec-top">'+carPic(model,s.career.garage[model].paint)+'<div><strong>'+CARS[model].name+'</strong><p>'+info+'</p></div></div>'+
     agenda(cup)+label('车手积分榜','总冠军 '+c.titles+'　领奖台 '+c.podiums)+
     (table?table+button('table','查看全部 24 位车手','small-link'):'')+
-    '<p class="kit-tip">每站前十依次获得 25、18、15、12、10、8、6、4、2、1 分。同分先比获胜场数，再比三站名次之和、末站名次。首站发车后锁定车型，每站结束自动保存。</p>'+
+    '<p class="kit-tip">每站前十依次获得 25、18、15、12、10、8、6、4、2、1 分。同分先比获胜场数，再比三站名次之和、末站名次。首站发车后锁定车型，每站结束自动保存。各站劲敌代表王牌车队，积分合并计算。</p>'+
     button('heat',n===3?'开启下一届':cup?'继续第 '+(n+1)+' 站':'参加锦标赛','primary')
 }
 function trialInvite(app){
@@ -105,7 +106,7 @@ export function raceView(app){
  const unlock=award?.weapon?'解锁「'+award.weapon+'」':award?.prizes.length?'解锁 '+award.prizes.map(name=>name==='稀有涂装'?EDITIONS[g.model][0]:name).join('、'):
     objectives(g.model).find((o,i)=>!(kit.badges&1<<i))?.[1]||'全部专属挑战已完成'
  const stats=[['完赛时间',timer(g.p.finish)],['最高时速',Math.round(a.speed*3.6)+' KM/H'],['追击成功',a.chases+' / '+a.offers],
-     ['击杀 / 死亡',a.wrecks+' / '+a.deaths],['最高连杀',a.bestMulti],['击破夜隼',a.aceKills],
+     ['击杀 / 死亡',a.wrecks+' / '+a.deaths],['最高连杀',a.bestMulti],['击破'+g.rival.name,a.aceKills],
      ['收集能量',a.cells],['专属技次数',a.casts[3]],['大招命中',a.special],['漂移加速',a.drifts],['单命最高击杀',a.bestStreak],
      ['金焰喷射',a.goldDrifts],['摧毁障碍',a.broken],['碎片追击',a.ricochets],['最高连破',a.bestChain],['复活次数',a.revives],
      ['完美追击',a.perfect],['追击击毁',a.chaseWrecks]]
@@ -122,7 +123,7 @@ export function raceView(app){
        '<div class="prize-line'+(award?.prizes.length?' prize-earned':'')+'"><span>'+(award?.prizes.length?'挑战达成':'专属挑战')+'</span><b>'+unlock+'</b></div>')+
     trialInvite(app)+
     '<div class="results">'+stats.slice(0,6).map(v=>small(...v)).join('')+'</div>'+
-    '<details class="full-stats"><summary>完整战绩　'+(g.p.rank<g.rival.rank?'领先夜隼':'落后夜隼')+'</summary><div class="results">'+stats.slice(6).map(v=>small(...v)).join('')+'</div><div class="outcome"><span>反制 '+a.counters+'　闪避 '+a.dodges+'　格挡 '+a.parries+'</span></div></details>'+
+    '<details class="full-stats"><summary>完整战绩　'+(g.p.rank<g.rival.rank?'领先':'落后')+g.rival.name+'</summary><div class="results">'+stats.slice(6).map(v=>small(...v)).join('')+'</div><div class="outcome"><span>反制 '+a.counters+'　闪避 '+a.dodges+'　格挡 '+a.parries+'</span></div></details>'+
     pair(button('home','返回车库'),next)+'</section>'
 }
 export function ghostButtons(){

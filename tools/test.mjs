@@ -1,3 +1,4 @@
+import {ACES} from '../src/rivals.js'
 import assert from 'node:assert/strict'
 import {advanceScene,SPAN,HOLD,RATE} from '../src/impact.js'
 import {HP,REBUILD,LOCK,pursuit} from '../src/duel.js'
@@ -154,7 +155,7 @@ test('No input runs wide. Steering and slip hold a tighter line in a real bend',
 })
 test('Linked powerslides charge and release independently at 30, 60 and 120 Hz',()=>{
  const play=hz=>{
-    const g=start(6,4,{weather:1,seed:29})
+    const g=start(6,4,{weather:1,seed:4})
     g.advance(3.6,{gas:true})
     for(const [frames,turn] of [[83,0],[95,-1],[84,0],[122,1],[45,0]]){
        let left=frames/60
@@ -501,7 +502,7 @@ test('One stronger rival can lock, shoot in either direction, be disabled and re
     assert.equal(g.stats.aceKills,1)
     g.advance(1.81)
     assert(!g.rival.wreck&&g.rival.invul&&g.rival.v>48)
-    assert.equal(g.rival.name,'夜隼')
+    assert.equal(g.rival.name,ACES[id%5].name)
  }
  for(const sign of [-1,1]){
     const g=solo();g.rival.s=g.p.s-sign*25;g.rival.x=6;g.rival.v=55

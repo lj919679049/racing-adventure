@@ -1,3 +1,4 @@
+import {TEAM,ACES} from '../src/rivals.js'
 // Headless rules tests. Run in addition to the original race/handling suite.
 import assert from 'node:assert/strict'
 import {GrandPrix} from '../src/race.js'
@@ -167,7 +168,8 @@ console.log('✓ Eight 8 km recordings, independent exact checkpoint restores, r
  for(let n=0;n<3;n++){
    const event=CUP[n]
    const g=run(heat(series.model,event.course,series.seed,event.weather))
-   const roster=g.cars.map(q=>q.name)
+   const roster=g.cars.map(q=>q.elite?TEAM:q.name)
+   assert.equal(g.rival.name,ACES[event.course].name)
    if(names)assert.deepEqual(names,roster)
    names=roster
    g.heat=n+1

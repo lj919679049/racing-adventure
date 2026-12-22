@@ -88,6 +88,8 @@ export class GrandPrix{
    c.vy=v;c.h=Math.max(.02,c.h);c.lastJump=.26
    if(!c.id)this.emit('jump')
  }
+ get cyclone(){return this.model===0&&this.powers[3].active>0}
+ get speedLimit(){return this.cyclone?140:111}
  get overdrive(){return this.powers[1].active}
  get attacking(){return !!(this.powers[3].active||this.overdrive)}
  command(i){
@@ -138,7 +140,7 @@ export class GrandPrix{
    this.wallSide=Math.sign(input.turn||p.x||-this.road.at(p.s).bend||1)
    clearSlip(p)
    this.special={s:p.s,x:p.x,at:this.time,side:this.wallSide,hit:new Set(),wave:-1,wrecks:0,pulse:-1}
-   p.knock=0;p.v=Math.max(p.v,this.spec.power*.97)
+   p.knock=0;p.v=Math.max(p.v,this.spec.power*(this.model===0?1:.97))
    p.shield=Math.max(p.shield,k.duration+.31)
    p.vx*=.36
    this.emit('special')
@@ -399,7 +401,8 @@ export class GrandPrix{
    if(c.ember)cruise*=.71
    const gain=brake?(drift?2.39:3.38)*surface.grip:c.v>cruise?1.13:human?1.35:c.elite?2.46:1.73
    const thrust=human?style.thrust:c.elite?65:35+c.talent*9+(this.p.s-c.s>22?13:0)
-   c.v=clamp(c.v+(clamp((cruise-c.v)*gain,-67,boost||special||extra?65:thrust)-f.grade*(air?12:35))*dt,0,human?111:111+c.pressure)
+   c.v=clamp(c.v+(clamp((cruise-c.v)*gain,-67,boost||special||extra?65:thrust)-f.grade*(air?12:35))*dt,0,human?this.speedLimit:111+c.pressure)
+   if(skill===0)c.v=Math.max(c.v,this.spec.power)
    const limit=f.w-1.46
    const gripScale=(special||extra||mag||air||following)?1:surface.grip
    if(human)cornerForce(c,f,drift,gripScale,style.grip,air,special||extra||mag||following||link.steer!==null||c.returning)
@@ -418,7 +421,10 @@ export class GrandPrix{
    }
    c.vx=clamp(c.vx,-34,34)
    c.x+=dt*c.vx
-   c.s+=dt*c.v/clamp(1-f.bend*c.x,.84,1.18)
+   // The cyclone flies along the road tangent, independent of the
+   // length of the outer lane. A real tailwind gives it a flying start.
+   const forward=skill===0?c.v:c.v/clamp(1-f.bend*c.x,.84,1.18)
+   c.s+=dt*forward
    c.rotation+=dt*c.v*2.78
    c.spin*=Math.exp(-dt*2.9)
    if(human)faceTurn(c,f,drift,turn)
@@ -525,7 +531,7 @@ export class GrandPrix{
        this.used.add(o.id);this.stats.cells++
        const saved=Math.min(this.powers[3].left,.17)
        for(const [i,k] of this.powers.entries())k.left=dec(k.left,i===3||i===1?.17:.23)
-       c.v=Math.min(111,c.v+2.35)
+       c.v=Math.min(this.speedLimit,c.v+2.35)
        this.emit('energy',c,{s:o.s,x:o.x,h:o.h,saved})
        continue
      }
@@ -622,6 +628,13 @@ export class GrandPrix{
    // Fade the assist away before the final sprint, leaving earned gaps.
    const s=this.p.s
    this.tow=clamp((s/Math.max(this.time,7.6)-79)/9)*clamp((this.road.length-s-355)/512)
+   // Resolve the trailing face as a moving, one-way wall. Only a car
+   // that was behind at the beginning of this tick can hit it. A driver
+   // already ahead keeps the lead until the player passes on the road.
+   let wake=0
+   if(this.cyclone)for(const other of this.cars){
+      if(other.id&&!other.finish&&other.s<=s)wake|=1<<other.id
+   }
    const releasing=!!this.powers[3].active
    for(const k of this.powers){
       k.left=dec(k.left,STEP)
@@ -636,6 +649,17 @@ export class GrandPrix{
    weaponTick(this)
    for(const c of this.cars)this.move(c,input)
    this.contacts()
+   if(wake&&this.cyclone)for(const other of this.cars){
+      if(!(wake&(1<<other.id))||other.s<this.p.s||other.wreck)continue
+      if(this.p.finish&&other.finish>=this.p.finish)continue
+      // An inside runner, contact impulse or bridge recovery may cross
+      // the moving rear face between two physics samples. Resolve at contact.
+      other.s=this.p.s-.14;other.finish=0
+      other.v=Math.min(other.v,this.p.v*.84)
+      other.vx+=Math.sign(other.x-this.p.x||1)*5.5
+      other.flash=.17
+      this.emit('gust',other)
+   }
    this.damage.advance()
    this.jumpBuffer=dec(this.jumpBuffer,STEP)
    const p=this.p

@@ -176,6 +176,13 @@ export class FollowUp{
       const gate=this.gates[this.step]
       this.x=gate.x;this.s=gate.s
       if(this.guided)this.steer=steer(g,gate.x)
+      // The faster Cyclone can leave the ramp behind and place its first
+      // hoop just beyond a bridge. Riding the wake supplies a short hop
+      // at the lip. The driver still has to pass through both real rings.
+      if(k===0&&!this.step&&!p.fall&&p.h<.68&&p.vy<=0&&Math.abs(p.x-gate.x)<gate.r&&
+         (g.road.hole(p.s+p.v*.112,p.x)||g.road.hole(p.s,p.x))){
+         g.leap(p,9.14);p.shield=Math.max(p.shield,.48)
+      }
       if(p.s>=gate.s){
          if(Math.abs(p.x-gate.x)>gate.r||p.h>gate.h+gate.r){
             if(k===3&&this.step)p.shield=Math.max(p.shield,2.44)

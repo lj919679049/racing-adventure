@@ -1,4 +1,4 @@
-// Fresh, unsigned sessions with a real frame clock. Open the two featured
+// Fresh, unsigned sessions with a real frame clock. Open the three featured
 // boxes from a share link and verify the selected car survives into a race.
 const {chromium}=require('playwright')
 const assert=require('node:assert/strict')
@@ -8,7 +8,7 @@ const base=process.argv[2]||'http://127.0.0.1:8955/'
 ;(async()=>{
  const browser=await chromium.launch({headless:true,executablePath:process.env.CHROME||(fs.existsSync(mac)?mac:undefined),args:['--enable-unsafe-swiftshader']})
  try{
-   for(const [tag,car,skill,weather,phone] of [['diospada','神剑号','死亡之舞','雪天',false],['bergkaiser','铁狼号','合体气流','雨天',true]]){
+   for(const [tag,car,skill,weather,phone] of [['cyclone','旋风冲锋','冲锋龙卷风','晴天',false],['diospada','神剑号','死亡之舞','雪天',false],['bergkaiser','铁狼号','合体气流','雨天',true]]){
       const ctx=await browser.newContext({viewport:phone?{width:390,height:844}:{width:1366,height:768},hasTouch:phone,isMobile:phone})
       const p=await ctx.newPage(),errors=[]
       p.on('pageerror',e=>errors.push(e.message.slice(0,133)))
@@ -39,7 +39,7 @@ const base=process.argv[2]||'http://127.0.0.1:8955/'
       await hit('#launch')
       await p.waitForFunction(()=>document.querySelector('#game').dataset.screen==='run')
       assert((await read('#skyTag')).includes(weather))
-      await see('#armor');assert((await read('#battle')).includes('夜隼'))
+      await see('#armor');assert((await read('#battle')).includes('原始战神'))
       await p.waitForTimeout(1000)
       if(phone)await hit('.ability:last-child')
       else await p.keyboard.press('f')
@@ -50,6 +50,7 @@ const base=process.argv[2]||'http://127.0.0.1:8955/'
       await p.waitForTimeout(810)
       const speed=await read('#speed')
       assert(+speed>160)
+      if(tag==='cyclone')assert(+speed>=450)
       assert.deepEqual(errors,[])
       console.log(res.status(),tag,car,skill,weather,speed+' km/h',phone?'touch':'desktop','OK')
       await ctx.close()

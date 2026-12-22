@@ -102,6 +102,7 @@ export class Effects{
    let count=0,color=warm,duration=.57
    switch(e.kind){
      case 'linkFire':case 'linkHit':case 'linkGate':case 'linkLand':duration=.46;count=22;color=this.color||ice;break
+     case 'gust':duration=.29;count=14;color=ice;break
      case 'wreck':duration=.52;count=35;color=e.style===6?0xff4b24:e.style===0?ice:0xffbb22;break
      case 'prop':duration=e.object==='drums'?.71:.43;count=e.object==='drums'?36:14;color=e.object==='glass'?ice:e.object==='cache'?0xffc221:warm;break
      case 'parry':case 'counter':case 'revive':case 'rebuild':count=32;color=ice;duration=.56;break

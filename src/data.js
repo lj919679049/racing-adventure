@@ -20,7 +20,7 @@ export function timer(t){
 }
 export const asset=name=>globalThis.__RACE_ASSETS__?.[name]||'assets/'+name
 export const CARS=[
- {name:'旋风冲锋',english:'CYCLONE MAGNUM',skill:'冲锋龙卷风',move:'TORNADO BREAK',type:'旋风型',tag:'腾空突破',description:'钻入螺旋风眼，卷起车群并掀飞路障，凌空越过断桥。',colors:['#f2f6ff','#133bb7','#e3181b','#82cf28','#37e5ff'],speed:62.4,grip:33,thrust:32,cd:26,life:4.75,power:96},
+ {name:'旋风冲锋',english:'CYCLONE MAGNUM',skill:'冲锋龙卷风',move:'TORNADO BREAK',type:'旋风型',tag:'腾空突破',description:'加速冲上风眼，卷起车群并掀飞路障。后方气壁阻挡追兵，直至主招结束。',colors:['#f2f6ff','#133bb7','#e3181b','#82cf28','#37e5ff'],speed:62.4,grip:33,thrust:32,cd:26,life:4.75,power:125},
  {name:'飓风音速',english:'HURRICANE SONIC',skill:'音速风刃',move:'SONIC SLICER',type:'急弯型',tag:'超音速突防',description:'加力喷射突破音障，六道激波掀翻两侧赛车，击碎正前方的车阵。',colors:['#dc141d','#fffafa','#075244','#ffcf29','#ff6043'],speed:60.6,grip:41,thrust:35,cd:23,life:4.85,power:90},
  {name:'新三角箭',english:'NEO-TRIDAGGER ZMC',skill:'烈焰飞墙',move:'BLAZING RIDER',type:'贴壁型',tag:'飞墙强袭',description:'贴壁疾行，沿护栏引燃车阵。落地时炸碎前方路障。',colors:['#212737','#f7440f','#ffc328','#c61f1a','#ff9c19'],speed:63.6,grip:31,thrust:30,cd:27,life:4.6,power:101},
  {name:'疾速眼镜蛇',english:'SPIN COBRA',skill:'电光跑法',move:'LIGHTNING SHIFT',type:'闪电型',tag:'闪电穿梭',description:'闪电穿梭，连锁电击让前车失速，过载摧毁机械障碍。',colors:['#0d4ac2','#ffbd14','#e4411c','#e3e8ef','#2dfff0'],speed:60.2,grip:43,thrust:38,cd:22,life:4.4,power:92},

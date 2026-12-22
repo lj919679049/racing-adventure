@@ -1,3 +1,4 @@
+import {aceFor} from './rivals.js'
 import {asset,CARS,ROUTES,ROUTE_ORDER,pad,timer} from './data.js'
 import {icon} from './icons.js'
 import {CLIMATES} from './conditions.js'
@@ -54,12 +55,12 @@ const crests=[
 const colors=['#ffd457','#5affe8','#ff914f','#f899ff','#ffae75']
 const stamp=id=>'<svg class="venue" aria-hidden="true" viewBox="0 0 40 40" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.8" fill="none"><path d="'+crests[id]+'"/></svg>'
 const focusArt=(s)=>{
- const i=s.course,route=ROUTES[i],r=s.records[i],{map,turns,hard,km}=trace(i)
+ const i=s.course,ace=aceFor(i),route=ROUTES[i],r=s.records[i],{map,turns,hard,km}=trace(i)
  const best=r?'<span class="best-lap">个人最佳　'+timer(r.time)+'</span>':''
  return art(trackName(i,s.weather),'course-shot')+
     '<div class="track-copy"><div class="track-num"><small>COURSE '+pad(ROUTE_ORDER.indexOf(i)+1)+'</small>　'+km+' km</div>'+
     '<h3 id="routeTitle">'+route.title+'</h3><p>'+route.intro+'</p><div class="mini-line">'+map+'</div>'+
-    '<span class="turns">'+turns+' 处弯道　最大转角 '+hard+'°</span></div>'+best
+    '<span class="turns">'+turns+' 处弯道　最大转角 '+hard+'°</span></div><span class="course-ace" style="--ace:'+ace.tint+'"><b>劲敌　'+ace.name+'</b><small>'+ace.skill+'</small></span>'+best
 }
 export function tracksView(app){
  const s=app.settings

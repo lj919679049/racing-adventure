@@ -17,7 +17,7 @@ import {Precipitation} from './precipitation.js'
 import {Breakup} from './breakup.js'
 import {repairPose} from './repair.js'
 import {GROUND_Y,ROLL_Y,track as gauge,axles} from './mounts.js'
-import {finishes,carGeometry,racingCar,fitCar,deploySwords,falconGeometry} from './models.js'
+import {finishes,carGeometry,racingCar,fitCar,deploySwords,rivalGeometry} from './models.js'
 import {radial,texture,PI2} from './mesh.js'
 import {follow,ease,clamp,lerp,CARS,TAU} from './data.js'
 
@@ -52,7 +52,8 @@ class Pack{
       p.add('veil'+key,geo,veil,9,true)
    }
    for(let i=0;i<CARS.length;i++)add('racer'+i,carGeometry(i,true).body.lite,mat,24)
-   add('falcon',falconGeometry(),new T.MeshPhongMaterial({vertexColors:true,specular:0xc9a3ec,shininess:58,side:T.DoubleSide}),1)
+   p.add('airBrake','box',new T.MeshPhongMaterial({specular:0xe3f6ff,shininess:78}),9,true)
+   add('falcon',rivalGeometry(),new T.MeshPhongMaterial({vertexColors:true,specular:0xc9a3ec,shininess:58,side:T.DoubleSide}),1)
    const ghost=new T.MeshPhongMaterial({color:0xffde8e,vertexColors:true,specular:0xffefa9,shininess:79,emissive:0x794405,transparent:true,opacity:.91,side:T.DoubleSide})
    ghost.forceSinglePass=true
    const lead=carGeometry(7,true).body.lite
@@ -101,6 +102,12 @@ class Pack{
    const tr=g.road,t=g.time,p=this.pool
    p.reset()
    this.pick(g.model,g.paint)
+   const ace=g.duel.spec
+   if(this.ace!==g.duel.ace){
+      this.ace=g.duel.ace
+      const body=rivalGeometry(this.ace)
+      for(const name of ['falcon','veilfalcon'])p.table[name].geometry=body
+   }
    const ray=this.ray.copy(tr.point(g.p.s,g.p.x,g.p.h+.71)).sub(camera.position)
    const rayLength=ray.lengthSq()
    repairPose(this.player,g)
@@ -153,7 +160,7 @@ class Pack{
             const size=1-ease(c.h/.39)
             const wet=g.weather.wet,stop=c.braking||c.knock>.041
             const length=.886+wet*2.21+night*.513+(stop?.74:0)
-            const tail=this.tail.set(c.elite?0xf5119a:0xff190c).multiplyScalar((stop?.731:.103)*dusk*(.463+wet)*size)
+            const tail=this.tail.set(c.elite?ace.flare:0xff190c).multiplyScalar((stop?.731:.103)*dusk*(.463+wet)*size)
             for(const dir of [-1,1]){
                const tx=dir*gauge[c.type]
                for(const z of axles[c.type]){
@@ -188,19 +195,32 @@ class Pack{
         for(const mesh of car.userData.wheels)mesh.rotation.x=-c.rotation
       }
       p.base.matrix.copy(matrix)
+      if(c.ace===4&&coverage>.74){
+         // Split air brake on the rear deck. Blades pivot up at the
+         // leading edge, recoil at discharge and stow flush again.
+         const open=g.duel.lock?ease((1.42-g.duel.lock)/.45):ease(g.duel.flash/.31)
+         const tilt=.13+open*1.019
+         for(const s of [-1,1]){
+            const z=1.542+.207*Math.cos(tilt),y=1.31+.207*Math.sin(tilt)
+            p.put('airBrake',0x17244f,s*.566,y,z,1.045,.1,.414,-tilt)
+            p.put('airBrake',0xf13738,s*.566,y+.176*Math.sin(tilt)+.05,z+.176*Math.cos(tilt),1.062,.046,.092,-tilt)
+            p.put('airBrake',0xe6edf2,s*.75,y+.054,z,.14,.025,.323,-tilt,s*.29)
+         }
+         if(open>.08)p.put('light',0x9ceefe,0,.73,2.238,.76+open,.76+open,1)
+      }
       if(!c.id&&!active)lightRims(p,c,t)
-      const vivid=c.elite?0xfa3aff:CARS[c.type].colors[4]
+      const vivid=c.elite?ace.light:CARS[c.type].colors[4]
       if(d<55&&c.v>7&&coverage>.711){
          if(c.elite){
-            p.put('light',0xbd27ff,0,.18,0,4.57,6.29,1,-PI2)
-            for(const k of [-1,1])p.put('light',0xff3abc,k*.538,.456,2.059,1.46,1.21,1)
+            p.put('light',ace.light,0,.18,0,4.57,6.29,1,-PI2)
+            for(const k of [-1,1])p.put('light',ace.flare,k*.538,.456,2.059,1.46,1.21,1)
          }
          if(c.id&&c.shield)p.put('light',0x7aeaff,0,.71,.5,4.62,2.193,1)
          const strong=!c.id&&(active||c.pad||g.powers[0].active)
          for(const side of [-1,1]){
             const x=side*.802
             const bright=(c.braking||c.knock>.041)?1.72:.218+.556*dusk
-            this.emitter.set(c.elite?0xff328d:0xff1c12).multiplyScalar(bright)
+            this.emitter.set(c.elite?ace.flare:0xff1c12).multiplyScalar(bright)
             p.put('light',this.emitter,x,.467,1.946,.884+bright*.274,.324+bright*.161,1)
             if(strong)p.put('light',vivid,side*.48,.399,2.062,1.315,.966,1)
          }

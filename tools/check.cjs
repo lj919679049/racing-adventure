@@ -359,7 +359,7 @@ async function duel(browser){
  const resume='#content [data-action=resume]'
  await scenario(9,5.5)
  await play(23,50)
- assert.match(await text('#alertName'),/夜隼.*裂空脉冲/)
+ assert.match(await text('#alertName'),/原始战神.*后置空气炮/)
  assert.equal(await text('#alertAction'),'正在瞄准')
  await play(13,50)
  assert.equal(await text('#alertAction'),'换道或跳跃')
@@ -426,7 +426,7 @@ async function corners(browser,phone){
  await start()
  await p.evaluate(async()=>{
     const a=(await import('mini4wd/src/main.js')).app
-    const g=a.g=new a.g.constructor({model:6,circuit:a.tr,course:4,weather:1,seed:29})
+    const g=a.g=new a.g.constructor({model:6,circuit:a.tr,course:4,weather:1,seed:4})
     g.advance(3.6,{gas:true});g.events.length=0
     a.world.setup(g);a.hud.load(6,g.road);a.goto('run')
     a.world.follow(g,a.w,a.h,1,0,0);a.draw(0)

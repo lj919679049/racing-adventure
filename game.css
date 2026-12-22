@@ -1655,3 +1655,12 @@ nav button svg,#close svg{width:51%;height:auto}
 @media(max-aspect-ratio:9/10){
  #game:not(.touch) .key-help{right:auto;left:var(--pad);bottom:calc(var(--dock) + 17.3vw);font-size:clamp(12px,2.74vw,17px)}
 }
+
+/* Keep the rival visible alongside the selected course on small displays. */
+.course-ace{position:absolute;right:2.3%;top:9%;display:grid;gap:.19em;padding:.5em 1em .56em;text-align:right;transform:skewX(-6deg);border-right:.25em solid var(--ace);color:white;background:linear-gradient(110deg,#0a13269e,#050e20ec);text-shadow:0 .16em .4em #03071b;line-height:1.25}
+.course-ace b{font:900 1.02em/1.2 var(--heavy);letter-spacing:.04em}
+.course-ace small{font-size:.86em;font-weight:770;color:var(--ace)}
+#entryRival{display:inline-block;margin-top:.82em;font-size:max(12px,1.36*var(--unit));padding:.45em .78em;line-height:1.2;font-weight:800;background:#070e22d9;border-left:.21em solid var(--colour);color:var(--colour);transform:skew(-7deg)}
+@media(max-aspect-ratio:9/10){#race:has(#aceName) #battle{gap:.42em}#aceName{font-size:.95em}
+#race #alert{font-size:min(3.32vw,2vh);gap:.6em}.course-ace{font-size:.91em;top:7.2%;right:3%;padding:.42em .78em}}
+@media(max-height:500px) and (min-aspect-ratio:9/10){#entryRival{font-size:11px;margin-top:.38em;padding:.31em .69em}}

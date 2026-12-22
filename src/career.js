@@ -1,3 +1,4 @@
+import {ACES,TEAM} from './rivals.js'
 import {CARS,COUNT,NAMES} from './data.js'
 import {WEAPONS} from './arsenal.js'
 import {LINKS} from './follow-up.js'
@@ -60,7 +61,7 @@ export function careerFrom(saved){
  })
  const s=saved?.cup
  const cup=s&&validInt(s.model,CARS.length)&&validInt(s.seed,0x10000000)&&Array.isArray(s.rounds)&&s.rounds.length<=3&&s.rounds.every(inCup)?
-    {model:s.model,seed:s.seed,rounds:s.rounds.map(v=>v.slice()),names:Array.isArray(s.names)&&s.names.length===COUNT&&s.names.every((name,id)=>id===0?name==='你':id===5?name==='夜隼':NAMES.includes(name))?s.names.slice():null}:null
+    {model:s.model,seed:s.seed,rounds:s.rounds.map(v=>v.slice()),names:Array.isArray(s.names)&&s.names.length===COUNT&&s.names.every((name,id)=>id===0?name==='你':id===5?name===TEAM||ACES.some(a=>a.name===name):NAMES.includes(name))?s.names.slice():null}:null
  return {garage,cup,titles:natural(saved?.titles),podiums:natural(saved?.podiums),seasons:natural(saved?.seasons)}
 }
 export function tune(i,kit){
@@ -90,7 +91,7 @@ export function objectives(i){
  const [name,goal,fn]=missions[i]
  return [[LINKS[i].name,'完成一次专属追击',g=>g.stats.chases>0],
          [name,goal,g=>fn(g.stats)],
-         ['领奖台','进入前三并领先夜隼',g=>g.p.rank<=3&&g.p.rank<g.rival.rank]]
+         ['领奖台','进入前三并领先赛道劲敌',g=>g.p.rank<=3&&g.p.rank<g.rival.rank]]
 }
 export const prizes=['扭力马达','专属武器、轻量胎、长齿比','稀有涂装']
 export function grant(career,g){

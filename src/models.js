@@ -1,5 +1,6 @@
 import * as T from 'three'
-import {coachwork,wingPrint} from './coachwork.js'
+import {aceFor} from './rivals.js'
+import {protoShell,coachwork,wingPrint} from './coachwork.js'
 import {fitWeapon} from './weapon-mesh.js'
 import {rareColors} from './career.js'
 import {spear} from './maneuvers.js'
@@ -208,7 +209,8 @@ function modelParts(i,low,shellOnly=false,c=CARS[i].colors,elite=false){
  const unit=()=>low?b:new Parts()
  const under=unit(),guards=unit(),cabin=unit(),spoiler=unit()
  if(!shellOnly)chassis(under,i,c,low,guards)
- coachwork(b,cabin,spoiler,i,c,low,shellOnly)
+ if(elite?.code==='PROTO')protoShell(b,c,shellOnly)
+ else coachwork(b,cabin,spoiler,i,c,low,shellOnly)
  if(low&&!shellOnly){
    const r=radius[i]
    for(const side of [-1,1])for(const z of axles[i]){
@@ -223,7 +225,7 @@ function modelParts(i,low,shellOnly=false,c=CARS[i].colors,elite=false){
       b.add('hex','lite',alloy,side*(track[i]+.279),r,z,r*.283,.032,r*.283,0,0,PI2)
    }
  }
- if(elite&&!shellOnly){
+ if(elite?.code==='FALCON'&&!shellOnly){
      for(const side of [-1,1]){
        b.add('box','lite',0x1c142c,side*1.062,1.18,1.41,.082,.617,.786,-.29,0,-.22*side)
        b.add('box','lite',0xff3ac3,side*1.144,1.49,1.555,.094,.079,.821,-.29,0,-.22*side)
@@ -234,16 +236,32 @@ function modelParts(i,low,shellOnly=false,c=CARS[i].colors,elite=false){
        b.add('post','lite',0xff63f0,side*.53,.449,1.926,.243,.291,.243,PI2)
      }
    }
+   if(!shellOnly&&elite?.code==='TIDAL'){
+     for(const s of [-1,1]){
+       b.add('box','lite',c[0],s*.835,1.29,1.346,.086,.75,.773,-.45,0,-.37*s)
+       b.add('box','lite',c[4],s*.955,1.61,1.511,.092,.053,.72,-.45,0,-.37*s)
+     }
+   }else if(!shellOnly&&elite?.code==='FAULT'){
+     for(const s of [-1,1]){
+        b.add('hex','lite',alloy,s*.718,.618,1.74,.628,.47,.628,PI2)
+        b.add('hex','lite',c[3],s*.718,.618,1.997,.522,.11,.522,PI2)
+        b.add('hex','lite',black,s*.718,.618,2.061,.285,.1,.285,PI2)
+        b.add('post','lite',c[3],s*.681,.741,-1.633,.217,.91,.217,-1.04)
+     }
+   }else if(!shellOnly&&elite?.code==='CIRCUIT'){
+      for(const s of [-1,1])for(let j=0;j<4;j++)
+         b.add('box','lite',j%2?c[2]:c[4],s*(.547+j*.135),.862,1.422,.071,.543,.784,-.44,0,-.222*s)
+   }
    if(low)return {body:b.build()}
  const drive=new Parts(),motor=new Parts()
  transmission(drive,motor,i)
  return {body:b.build(),drive:drive.build(),motor:motor.build(),chassis:under.build(),guards:guards.build(),canopy:cabin.build(),wing:spoiler.build(),tyre:wheel(i,false,c)}
 }
 const caches=new Map()
-const falconPaint=[0x201336,0xa31cfd,0xffd5ea,0xff379b,0xd651ff]
-export function falconGeometry(){
-   if(!caches.has(300))caches.set(300,modelParts(4,true,false,falconPaint,true).body.lite)
-   return caches.get(300)
+export function rivalGeometry(id=0){
+   const ace=aceFor(id),key=300+id
+   if(!caches.has(key))caches.set(key,modelParts(ace.type,true,false,ace.paint,ace).body.lite)
+   return caches.get(key)
 }
 // Cars sharing the player's chassis run in a separate factory-team
 // livery. Their mass, wheelbase, AI seed and replay identity never change.
@@ -259,10 +277,11 @@ export function carGeometry(i,lod=false,paint=0){
  if(!caches.has(key))caches.set(key,modelParts(i,lod,false,paint===2?factory(i):paint?rareColors(i):CARS[i].colors))
  return caches.get(key)
 }
-export function shellGeometry(i,elite=false,club=false){
- const key=elite?301:(club?320:200)+i
+export function shellGeometry(i,elite=false,club=false,aceId=0){
+ const key=elite?310+aceId:(club?320:200)+i
  if(!caches.has(key)){
-   const mesh=modelParts(i,true,true,elite?falconPaint:club?factory(i):CARS[i].colors).body
+   const spec=elite?aceFor(aceId):null
+   const mesh=modelParts(i,true,true,spec?spec.paint:club?factory(i):CARS[i].colors,spec).body
    // Each detached section spins about its own mounting point.
    mesh.lite.translate(0,-SHELL_H,0)
    mesh.port.translate(PANEL_X,-SHELL_H,0)

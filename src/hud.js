@@ -5,7 +5,7 @@ import {stars} from './career.js'
 import {SkillGuide} from './skill-guide.js'
 import {Knockout} from './knockout.js'
 import {Navigator} from './navigator.js'
-import {LOCK,REBUILD,HP,RIVAL,SIGNATURE} from './duel.js'
+import {LOCK,REBUILD,HP} from './duel.js'
 import {SKY_IDS,CLIMATES} from './conditions.js'
 import {icon} from './icons.js'
 export const el=id=>document.getElementById(id)
@@ -118,9 +118,13 @@ export class Dashboard{
     if(show){
        const frame=g.focus
        txt('slowRate',frame.rate===0?'0.00 ×':frame.rate.toFixed(2)+' ×')
-       txt('finishMove',CARS[frame.hit.style].skill+'　/　'+(frame.hit.elite?'击破夜隼':CARS[frame.hit.model].name))
+       txt('finishMove',(frame.hit.weapon?WEAPONS[frame.hit.style].name:CARS[frame.hit.style].skill)+'　/　'+(frame.hit.elite?'击破'+r.name:CARS[frame.hit.model].name))
     }
     el('battle').hidden=g.ended||show
+    if(el('aceName').textContent!==r.name){
+       txt('aceName',r.name)
+       el('aceName').style.color=d.spec.tint
+    }
     const delta=r.s-p.s
     txt('versus',r.finish?'已冲线':r.wreck?'重组中':Math.abs(delta)<1.65?'并驾':(delta>0?'前方 ':'后方 ')+Math.round(Math.abs(delta))+' m')
     armor.dataset.hp=String(p.hp)
@@ -135,8 +139,8 @@ export class Dashboard{
     if(healing){
        txt('alertName','车身重组');txt('alertAction',(Math.ceil(p.rebuild*10-1e-8)/10).toFixed(1)+' 秒后复活')
     }else if(threat){
-       txt('alertName',RIVAL+'  ·  '+SIGNATURE)
-       const safe=Math.abs(d.x-p.x)>3.482
+       txt('alertName',r.name+'  ·  '+d.spec.skill)
+       const safe=!d.inPath(p.x)
        let command=shield?'护盾保护':d.lock>.93?'正在瞄准':safe?'保持路线':'换道或跳跃'
        if(!this.touch&&this.settings.hints&&!shield&&!safe&&d.lock>0){
           const keys=[]
@@ -336,16 +340,17 @@ export class Dashboard{
     if(g.focus||g.ended||pos.z>1||pos.z< -1||Math.abs(pos.x)>.986||pos.y<-.76||pos.y>.571)return
     const c=this.ctx,w=this.canvas.width,h=this.canvas.height
     const u=Math.max(11,Math.min(h*.021,w*.0327))
-    const x=clamp((pos.x*.5+.5)*w,2.39*u,w-2.39*u),y=(.5-pos.y*.5)*h
-    c.save();c.translate(x,y);c.scale(u,u)
-    c.fillStyle='#140d2beb';c.strokeStyle=g.duel.lock?'#ff1345':'#f849e4';c.lineWidth=.103
+    const k=g.rival.name.length>2?1.48:1
+    const x=clamp((pos.x*.5+.5)*w,2.39*u*k,w-2.39*u*k),y=(.5-pos.y*.5)*h
+    c.save();c.translate(x,y);c.scale(u*k,u)
+    c.fillStyle='#140d2beb';c.strokeStyle=g.duel.lock?'#ff1345':g.duel.spec.tint;c.lineWidth=.103
     c.beginPath();c.moveTo(-1.91,-2.16);c.lineTo(2.14,-2.16);c.lineTo(1.87,-.59);c.lineTo(.44,-.59)
     c.lineTo(0,-.074);c.lineTo(-.44,-.59);c.lineTo(-2.11,-.59);c.closePath();c.fill();c.stroke()
-    c.fillStyle='#ff4bcb'
+    c.fillStyle=g.duel.spec.tint
     for(let i=0;i<2;i++)c.fillRect(-1.63+i*.31,-1.78,.169,.78)
     c.fillStyle='#fff'
     c.setTransform(1,0,0,1,0,0);c.font='900 '+(u*.94)+'px Race,sans-serif'
-    c.textAlign='center';c.textBaseline='middle';c.fillText(RIVAL,x+u*.279,y-u*1.362)
+    c.textAlign='center';c.textBaseline='middle';c.fillText(g.rival.name,x+u*.279*k,y-u*1.362,2.74*u*k)
     c.restore()
  }
  identify(pos,t){

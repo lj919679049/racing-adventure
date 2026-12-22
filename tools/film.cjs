@@ -224,7 +224,7 @@ async function film(){
     throw Error('Stuck during '+label)
   }
   await step(0)
-  chapter('四驱大冒险 · Gene 测试版')
+  chapter('四驱大冒险 · Gene')
   await take(85,{13:'start-logo',44:'intro',68:'lights'})
   await take(69,{56:'garage'})
   await select(6);await take(59,{46:'diospada-box'})
@@ -259,7 +259,7 @@ async function film(){
   await take(54,{46:'armed-run'})
   await burst('fang',418,true)
   chapter('日落港城 · 按住 E 连续漂移')
-  await edit(6,4,1,29,3.6)
+  await edit(6,4,1,4,3.6)
   const keys=new Map([[83,[['KeyA',1],['KeyE',1]]],[178,[['KeyE',0],['KeyA',0]]],
      [262,[['KeyD',1],['KeyE',1]]],[384,[['KeyE',0],['KeyD',0]]]])
   const turns={18:'approach',80:'entry-bend',100:'drift-in',115:'drift-blue',130:'drift-purple',137:'drift-violet',
@@ -336,7 +336,7 @@ async function film(){
       '-f','s16le','-ar','44100','-ac','2','-i',folder+'/mix.pcm',
       '-f','ffmetadata','-i',folder+'/chapters.txt','-map','0:v:0','-map','1:a:0','-map_chapters','2',
       '-af','afade=t=out:st='+(frame/rate-1.18)+':d=1.18','-c:v','copy','-c:a','aac','-b:a','192k','-movflags','+faststart',
-      '-metadata','title=四驱大冒险 · Gene 测试版 · 双绝招与金焰漂移实机演示',folder+'/gameplay.mp4'],{stdio:'inherit'})
+      '-metadata','title=四驱大冒险 · Gene · 双绝招与金焰漂移实机演示',folder+'/gameplay.mp4'],{stdio:'inherit'})
     const [mux]=await once(audio,'close')
     if(mux!==0)throw Error('audio mix exit '+mux)
   }

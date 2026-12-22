@@ -11,6 +11,7 @@ import {GrandPrix} from './race.js'
 import {advanceScene} from './impact.js'
 import {selectEvent,tracksView,bindTracks,trackHotkey} from './events.js'
 import {Circuit} from './track.js'
+import {aceFor,TEAM} from './rivals.js'
 import {CARS,CAR_ORDER,ROUTE_ORDER,carNumber,BADGES,ORIGINS,skillSlots,ROUTES,WORLDS,LENGTH,clamp,pad,asset,timer} from './data.js'
 import {icons,icon} from './icons.js'
 import {Director} from './cinema.js'
@@ -324,6 +325,9 @@ export class Adventure{
    txt('entryEvent',trial?'换车试驾':heat?heat.tag:mode==='ghost'?'挑战个人幽灵':'常规赛')
    txt('entryCode',heat?'CHAMPIONSHIP   /   0'+(CUP.indexOf(heat)+1)+'   OF   03':trial?'TIME TRIAL   /   '+this.plan.reason:mode==='ghost'?'PERSONAL BEST':'SINGLE RACE   /   '+(data.id||'WORLD TOUR'))
    txt('entryCourse',data.title)
+   const ace=aceFor(course)
+   txt('entryRival','本场劲敌　'+ace.name+'  ·  '+ace.skill)
+   el('entryRival').style.setProperty('--colour',ace.tint)
    txt('entryDistance',trial?'20 SEC   /   '+(this.plan.at/1000).toFixed(2)+' KM':courseLength(course)+'   /   '+CLIMATES[weather])
    txt('entryName',car.name+'   /   '+car.english)
    txt('entryMove',!trial&&armed(this.settings.career.garage[model])?
@@ -368,7 +372,7 @@ export class Adventure{
         const kit=s.career.garage[model]
         g.spec=tune(model,kit);g.paint=kit.paint;g.loadout=kit.loadout.slice()
         g.heat=cup?cup.rounds.length+1:0
-        if(cup)this.roster=cup.names=g.cars.map(c=>c.name)
+        if(cup)this.roster=cup.names=g.cars.map(c=>c.elite?TEAM:c.name)
         g.ghost=(mode==='ghost'||s.ghost)?best:null
         g.recorder=new RunTape(g)
      }
@@ -754,7 +758,8 @@ export class Adventure{
       }).join('')+'</div>'+action('close','完成','primary')
    }
    if(kind==='help'){
-     data.innerHTML='<p class="help-keys">左右滑动选车，打开车盒，点选零件查看细节。组装后在改装盒点选零件，或把零件拖到赛车上。点参赛，选择三站锦标赛或常规赛，常规赛可自选赛道和天气。已组装的车型下次可直接使用。<br><strong>自动前进，率先冲线获胜。</strong><br>'+(this.touch?'用左摇杆转向，上推加速，下拉刹车。右手按住漂移，双箭头跳跃，回转键复位。':'A / D 或左右方向键转向，W 加速，S 刹车，转向时按住 E 漂移，松开 E 喷射。空格跳跃，R 复位，C 换镜头，P 暂停，M 静音。<br><strong>按 F 或 4 放大招</strong>，也可以直接点下方技能。倒数时按键可预备一项技能，起跑立即释放，再按同键取消。')+'<br><strong>大招后追击</strong>　大招结束，原按钮会变成追击键。再按 F 或点亮起的追击键可辅助走线，手动转向优先。穿圈、甩尾、贴墙和切出尾流都可以手动完成。神剑号和蜘蛛王需要手动收招，巨无霸也可用跳跃键。<br><strong>第二绝招</strong>　每辆车拿到两颗星后，在改装盒安装专属武器。按 X、数字 2 或点第二枚技能键释放。两招独立冷却，主招和追击期间不能同时发动第二招。<br><strong>漂移喷射</strong>　留意弯道预告，向弯内转向时按住漂移键，或同时转向和刹车。轮圈依次变为蓝、紫、金色，松开漂移键立即喷射。保持弧线才能蓄到金色，撞墙会丢失蓄能。</p><div class="skill-guide">'+skillSlots(g?.model??s.model,WEAPONS[g?.model??s.model]).map((k,i)=>'<div class="skill-row" style="--color:'+(k.tone||car.colors[4])+'">'+icon(k.id||'s'+(g?.model??s.model))+'<div><b>'+(k.skill||k.name)+'</b><kbd>'+(k.key||'F')+' / '+(i+1)+'</kbd>　'+k.cd+' 秒<p>'+(k.desc||k.description+'<br>追击 · '+LINKS[g?.model??s.model].name+'　'+LINKS[g?.model??s.model].hint)+'</p></div></div>').join('')+'</div><p><strong>劲敌「夜隼」</strong>　紫黑赛车会追击并发射裂空脉冲。紫色瞄准带变红后，及时换道、跳跃，或按 Q 开启护盾格挡。</p><p>耐久共 3 格。裂空脉冲扣 2 格，撞上机械障碍扣 1 格。耐久耗尽后，底盘保持滑行，1.35 秒后满耐久复活，附带护盾与加速。</p><p><strong>击杀与死亡</strong>　只在对手的车被你击毁时计分。4 秒内接力击毁可触发连杀。自己耐久耗尽算一次死亡，连杀中断。掉下断桥和手动复位不计死亡。</p><p><strong>连环破坏</strong>　撞碎蓝玻璃加速，爆破红桶击飞车群，弹飞的轮胎能追击对手。击碎金色补给箱修复 1 格并缩短冷却。跳起或用技能击落悬浮靶机，大招冷却缩短 2 秒。</p><p>金色能量可缩短冷却。蓝色箭头加速，橙色跳台自动起跳。遇到局部断桥，尽早转向或开启磁力护航。</p>'+action('close','知道了','primary')
+     const ace=aceFor(g?.road.id??s.course)
+     data.innerHTML='<p class="help-keys">左右滑动选车，打开车盒，点选零件查看细节。组装后在改装盒点选零件，或把零件拖到赛车上。点参赛，选择三站锦标赛或常规赛，常规赛可自选赛道和天气。已组装的车型下次可直接使用。<br><strong>自动前进，率先冲线获胜。</strong><br>'+(this.touch?'用左摇杆转向，上推加速，下拉刹车。右手按住漂移，双箭头跳跃，回转键复位。':'A / D 或左右方向键转向，W 加速，S 刹车，转向时按住 E 漂移，松开 E 喷射。空格跳跃，R 复位，C 换镜头，P 暂停，M 静音。<br><strong>按 F 或 4 放大招</strong>，也可以直接点下方技能。倒数时按键可预备一项技能，起跑立即释放，再按同键取消。')+'<br><strong>大招后追击</strong>　大招结束，原按钮会变成追击键。再按 F 或点亮起的追击键可辅助走线，手动转向优先。穿圈、甩尾、贴墙和切出尾流都可以手动完成。神剑号和蜘蛛王需要手动收招，巨无霸也可用跳跃键。<br><strong>第二绝招</strong>　每辆车拿到两颗星后，在改装盒安装专属武器。按 X、数字 2 或点第二枚技能键释放。两招独立冷却，主招和追击期间不能同时发动第二招。<br><strong>漂移喷射</strong>　留意弯道预告，向弯内转向时按住漂移键，或同时转向和刹车。轮圈依次变为蓝、紫、金色，松开漂移键立即喷射。保持弧线才能蓄到金色，撞墙会丢失蓄能。</p><div class="skill-guide">'+skillSlots(g?.model??s.model,WEAPONS[g?.model??s.model]).map((k,i)=>'<div class="skill-row" style="--color:'+(k.tone||car.colors[4])+'">'+icon(k.id||'s'+(g?.model??s.model))+'<div><b>'+(k.skill||k.name)+'</b><kbd>'+(k.key||'F')+' / '+(i+1)+'</kbd>　'+k.cd+' 秒<p>'+(k.desc||k.description+'<br>追击 · '+LINKS[g?.model??s.model].name+'　'+LINKS[g?.model??s.model].hint)+'</p></div></div>').join('')+'</div><p><strong>劲敌「'+ace.name+'」</strong>　'+ace.skill+'。'+ace.hint+'。也可以按 Q 开启护盾格挡。</p><p>耐久共 3 格。劲敌技能扣 2 格，撞上机械障碍扣 1 格。耐久耗尽后，底盘保持滑行，1.35 秒后满耐久复活，附带护盾与加速。</p><p><strong>击杀与死亡</strong>　只在对手的车被你击毁时计分。4 秒内接力击毁可触发连杀。自己耐久耗尽算一次死亡，连杀中断。掉下断桥和手动复位不计死亡。</p><p><strong>连环破坏</strong>　撞碎蓝玻璃加速，爆破红桶击飞车群，弹飞的轮胎能追击对手。击碎金色补给箱修复 1 格并缩短冷却。跳起或用技能击落悬浮靶机，大招冷却缩短 2 秒。</p><p>金色能量可缩短冷却。蓝色箭头加速，橙色跳台自动起跳。遇到局部断桥，尽早转向或开启磁力护航。</p>'+action('close','知道了','primary')
    }
    if(kind==='record'){
       data.innerHTML='<table class="record-table"><thead><tr><th>赛道</th><th>赛车</th><th>最快时间</th><th>名次</th></tr></thead><tbody>'+ROUTE_ORDER.map(i=>{

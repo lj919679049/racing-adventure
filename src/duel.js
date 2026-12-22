@@ -1,9 +1,8 @@
 import {clamp,follow,STEP} from './data.js'
 
 import {clearSlip} from './driving.js'
+import {aceFor,covered} from './rivals.js'
 
-export const RIVAL='夜隼'
-export const SIGNATURE='裂空脉冲'
 export const REBUILD=1.35
 export const LOCK=1.42
 const FLIGHT=1.16
@@ -34,7 +33,9 @@ export function pursuit(g,c){
    const catchup=clamp((d+25)/46)
    const slip=g.duel.rush>0?17.5:0
    const leaders=clamp((c.rank-3)/5)
-   const aim=Math.max(67.8,g.cruise+4.08)+catchup*33.15*(1-.79*end)+slip+leaders*8.3*(1-.78*end)
+   // The JB must first take the lead. It has no forward-firing mode.
+   const setup=c.ace===4&&g.duel.next-g.time<2.6&&d>-15&&d<90?9:0
+   const aim=Math.max(c.pace,g.cruise+4.08)+setup+catchup*33.15*(1-.79*end)+slip+leaders*8.3*(1-.78*end)
    // If clear ahead, reserve speed to keep the next shot in range.
    const excess=clamp((-d-22)/34)
    const reserve=clamp((-d-52)/40)
@@ -47,11 +48,15 @@ export function pursuit(g,c){
 export class Duel{
  constructor(g,rival){
    this.g=g;this.car=rival
-   Object.assign(rival,{name:RIVAL,elite:true,type:4,pace:67.8,talent:1})
+   const ace=g.road.id,spec=aceFor(ace)
+   this.ace=ace;this.side=1
+   Object.assign(rival,{name:spec.name,elite:true,ace,type:spec.type,pace:spec.pace,talent:1})
    this.next=6.38;this.nextRush=3.07;this.rush=0;this.lock=0;this.flash=0
    this.x=0;this.shot=null;this.last='';this.result=0
    Object.assign(g.p,{hp:HP,rebuild:0,returning:0,hurt:0})
  }
+ get spec(){return aceFor(this.ace)}
+ inPath(x){return covered(this.ace,this.x,this.side,x)}
  get guarded(){
     // A brief post-collision grace period can expire while the ace takes
     // aim. Only advertise protection that lasts through the whole volley.
@@ -112,11 +117,15 @@ export class Duel{
  }
  fire(){
     const g=this.g,c=this.car
+    if(this.ace===4&&c.s<=g.p.s+3){
+       this.next=g.time+.46;this.nextRush=Math.min(this.nextRush,g.time)
+       return false
+    }
     const sign=Math.sign(g.p.s-c.s)||1
-    this.shot={s:c.s,origin:c.s,sign,x:this.x,age:0,seen:new Set()}
-    this.flash=.346;this.next=g.time+9.77
+    this.shot={s:c.s,origin:c.s,sign,x:this.x,age:0,side:this.side,seen:new Set()}
+    this.flash=.346;this.next=g.time+this.spec.cd
     g.stats.duel++
-    g.emit('volley',c,{x:this.x})
+    g.emit('volley',c,{x:this.x,ace:this.ace});return true
  }
  tick(){
    const g=this.g,c=this.car,p=g.p,t=g.time
@@ -127,51 +136,72 @@ export class Duel{
       this.rush=0
       if(this.lock){this.lock=0;this.next=t+4.24}
    }else{
-      if(t>=this.nextRush&&behind>9&&!c.knock&&!c.loft&&!c.shock){
-         this.rush=2.142;this.nextRush=t+6.25
+      if(t>=this.nextRush&&behind>(this.ace===4?-6:9)&&!c.knock&&!c.loft&&!c.shock){
+         this.rush=this.ace===4?2.78:2.142;this.nextRush=t+(this.ace===4?5.45:6.25)
          g.stats.rushes++
          g.emit('pursuit',c)
       }
       if(this.lock){
-         if(c.knock||c.shock||c.web||c.loft||Math.abs(behind)>116||p.rebuild){
+         if(this.ace===4&&behind>=-3){
+            this.lock=0;this.next=t+.84
+            this.message('evade','切过炮口');g.stats.dodges++
+         }else if(c.knock||c.shock||c.web||c.loft||Math.abs(behind)>116||p.rebuild){
             this.lock=0;this.next=t+5.28
             if(!p.rebuild&&Math.abs(behind)<70){this.message('counter','打断蓄力');g.stats.counters++}
          }else{
             // Tracking ends with 0.93 s left on the wind-up. A late lane
             // change, jump, shield or ultimate is a valid dodge.
-            if(this.lock>.93)this.x=clamp(p.x+p.vx*.093,-10.5,10.5)
+            if(this.lock>.93){
+               this.x=clamp(p.x+p.vx*.093,-10.5,10.5)
+               this.side=this.x<0?1:-1
+            }
             this.lock=Math.max(0,this.lock-STEP)
             if(!this.lock)this.fire()
          }
-      }else if(t>=this.next&&Math.abs(behind)<84&&!p.fall&&!p.rebuild&&!p.invul
+       }else if(t>=this.next&&(this.ace!==4||behind<=-12)&&Math.abs(behind)<84&&!p.fall&&!p.rebuild&&!p.invul
         &&!c.shock&&!c.knock&&!c.web&&!c.loft&&!c.invul&&g.road.length-p.s>121){
          this.lock=LOCK;this.x=clamp(p.x,-10.5,10.5)
-         g.emit('lock')
+         this.side=this.x<0?1:-1
+         g.emit('lock',p,{ace:this.ace})
       }
    }
    const bolt=this.shot
    if(!bolt)return
    bolt.age+=STEP
-   bolt.s+=STEP*(bolt.sign===1?227:-116)
+   const ground=this.ace===2,arc=this.ace===3,air=this.ace===4
+   const v=ground?187:arc?236:227
+   bolt.s+=STEP*(bolt.sign===1?v:air?-132:ground?-75:-116)
    const passed=(bolt.s-p.s)*bolt.sign>=0
    for(const driver of g.cars){
       if(!driver.id||driver.elite||driver.finish||driver.wreck||driver.invul||bolt.seen.has(driver.id))continue
-      if(Math.abs(driver.s-bolt.s)>3.12||Math.abs(driver.x-bolt.x)>3.31||driver.h>2.6)continue
-      bolt.seen.add(driver.id);driver.shock=.45;driver.v*=.84;driver.flash=.2;driver.vy=5.1
+      if(Math.abs(driver.s-bolt.s)>3.12||!this.inPath(driver.x)||driver.h>this.spec.height+.52)continue
+      bolt.seen.add(driver.id);driver.shock=arc?1.24:.45
+      driver.v*=air?.66:.84;driver.flash=.2;driver.vy=ground?11.2:air?8.83:5.1
+      if(this.ace===1)driver.vx+=this.side*14
+   }
+   if(ground||air){
+      for(const obj of g.road.near(bolt.s)){
+         if(obj.s>bolt.s+3.5)break
+         if(obj.s<bolt.s-3.5||!obj.light||g.broken.has(obj.id)||!this.inPath(obj.x))continue
+         g.damage.break(obj,8,false)
+      }
    }
    if(!passed&&Math.abs(bolt.s-p.s)>2.01&&bolt.age<FLIGHT)return
    this.shot=null
    if(p.fall||p.rebuild||p.finish)return
-   if(Math.abs(p.x-bolt.x)>3.482||p.h>1.82||bolt.age>=FLIGHT){
+   if(!this.inPath(p.x)||p.h>this.spec.height||bolt.age>=FLIGHT){
       g.stats.dodges++;this.message('evade','闪避成功')
    }else if(!this.harm(2,'rival')){
       g.stats.parries++;this.message('parry','护盾格挡')
    }else{
       g.stats.rivalHits++
       if(!p.rebuild){
-         p.v*=.65;p.vx+=Math.sign(p.x-bolt.x||1)*12.75
-         p.vy=5.52;p.knock=.19;p.impact=.42;p.spin=.52
-         this.message('struck','裂空脉冲命中')
+         p.v*=air?.54:arc?.77:.65
+         p.vx+=this.ace===1?this.side*22:Math.sign(p.x-bolt.x||1)*(air?19:12.75)
+         p.vy=ground?13.4:air?8.9:5.52
+         if(arc)p.shock=.83
+         p.knock=.19;p.impact=.42;p.spin=air?.96:.52
+         this.message('struck',this.spec.skill+'命中')
       }
    }
  }
