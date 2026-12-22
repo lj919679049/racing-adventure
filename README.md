@@ -1,6 +1,10 @@
 # 赛车大冒险
 
-**本地试玩版 v4.0.0**　·　[单文件离线版](赛车大冒险.html)　·　[五条赛道](preview/courses.jpg)　·　[漂移喷射](preview/drift.jpg)　·　[连杀特写](preview/multikill.jpg)　·　[八车大招](preview/lineup.jpg)
+**[在线试玩 v4.0.0](https://lj919679049.github.io/racing-adventure/v4/)**　·　[神剑号 · 日落港城](https://lj919679049.github.io/racing-adventure/v4/?course=marina&car=diospada)　·　[铁狼号 · 日落港城](https://lj919679049.github.io/racing-adventure/v4/?course=marina&car=bergkaiser)
+
+[98 秒实机演示](https://github.com/lj919679049/racing-adventure/releases/download/v4.0.0/racing-adventure-v4.0.0.mp4)　·　[下载离线游戏](https://github.com/lj919679049/racing-adventure/releases/download/v4.0.0/racing-adventure-v4.0.0.html)　·　[完整项目](https://github.com/lj919679049/racing-adventure/releases/download/v4.0.0/racing-adventure-v4.0.0.zip)
+
+[五条赛道](preview/courses.jpg)　·　[漂移喷射](preview/drift.jpg)　·　[连杀特写](preview/multikill.jpg)　·　[八车大招](preview/lineup.jpg)
 
 双击「赛车大冒险.html」，用支持 WebGL 2 的浏览器打开。每局 24 辆车同场竞速，你要在 8 公里内冲过车群，还得提防会主动攻击的劲敌「夜隼」。
 
