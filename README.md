@@ -1,10 +1,24 @@
 # 四驱大冒险
 
-**Gene · v5.1.0**　[在线试玩](https://lj919679049.github.io/racing-adventure/v5/)　·　[旋风冲锋对战原始战神](https://lj919679049.github.io/racing-adventure/v5/?car=cyclone&course=marina)
+**Gene · v6.0.0**　[多人开房](https://lj919679049.github.io/racing-adventure/v6/?mode=online)　·　[车库与单人模式](https://lj919679049.github.io/racing-adventure/v6/)　·　[备用联机入口](https://gene-4wd-racing.agileguppy9.chatgpt.site/play/?mode=online)　·　[旋风冲锋对战原始战神](https://lj919679049.github.io/racing-adventure/v5/?car=cyclone&course=marina)
+
+## 和好友跑一场
+
+1. 进入[多人游戏](preview/online.jpg)，取一个车手名，点「开游戏房间」。把邀请链接或 8 位房间号发给朋友。**含房主 2 至 10 人**，只让入房的车手上场。
+2. 房主在[好友房间](preview/room.jpg)选好赛道和天气，点「开始整备」。**全员共用 30 秒**，在[改装盒](preview/friends-pit.jpg)选好零件后确认就绪。全员就绪会提前开始倒数，时间到就用最后同步成功的配置发车。
+3. 跟在别人的尾流里加速，靠近车群后释放大招。多人比赛中，菜单和大招特写期间比赛照常计时。被击毁或掉下断桥都要等 **1 秒** 才能复活，重返赛道时有短暂无敌。[触屏实战](preview/friends-mobile.jpg)
+4. [成绩页](preview/results10.jpg)按完赛时间排出前三，另列击杀王，允许并列。上下左右滑动表格能查看全员的死亡、掉落、极速、漂移、金焰和破坏统计。房主点「再来一局」就能保留原房间再选地图。
+
+![十名车手在日落港城发车](preview/grid10.jpg)
+
+请房主保持比赛页面在前台。可在原来的网页标签刷新重连。关闭房间会让全员退出。可在大厅取消「优先直连」改用中转，详见[房间规则和联机说明](net/README.md)。
+
+## 单人模式
+
 
 　[开场](preview/intro.jpg)　·　[八车驾驶指南](docs/next-race.html)　·　[车模对照](docs/cars.md)　·　[追击与第二绝招](docs/arsenal.md)　·　[五条赛道](preview/courses.jpg)　·　[声音](docs/sound.md)
 
-用支持 WebGL 2 的浏览器打开「四驱大冒险.html」即可离线比赛。每场 24 辆车，8 公里。选择赛道时可查看当站劲敌和招式。按住方向和 **E** 漂移，松开喷射。按 **F** 发动专属技，安装第二件武器后用 **X** 开火。
+用支持 WebGL 2 的浏览器打开「四驱大冒险.html」即可离线比赛。单人赛每场 24 辆车，8 公里。选择赛道时可查看当站劲敌和招式。按住方向和 **E** 漂移，松开喷射。按 **F** 发动专属技，安装第二件武器后用 **X** 开火。
 
 **向弯内转向并按住 E 漂移，松开喷射。F 放主招和追击，X 放装好的第二绝招。** 按 Q 开盾，按 Shift 加速。触屏使用独立漂移键，右下角最右侧是主招，装备武器后从左数第二枚是第二绝招。
 
@@ -154,7 +168,7 @@
 - 触屏可以同时转向和放技能。支持[横屏](preview/touch-landscape.jpg)与[竖屏](preview/mobile-racing.jpg)。动画敏感或设备发热时，可在设置里启用减弱动效、切到流畅画质或关闭声音。
 - 进度条显示领跑对手的位置，左上角显示能量数和前后车距。[成绩页](preview/results.jpg)列出本场名次、最高时速、技能命中、击毁和碎片追击等统计。
 - 金色能量每颗最多减少普通技能冷却 0.23 秒、专属技冷却 0.17 秒。蓝色箭头可加速。蓄能时轮圈、轮迹、车速表和蓄能弧线会同步变色。
-- 本作是单人对电脑竞赛，收藏和设置保存在当前浏览器。首次进入新版且能读到旧版存档时，会保留收藏和设置，8 公里赛道单独记录成绩，旧存档保持原样。换站点、换浏览器、清除站点数据或移动本地文件后，存档可能无法互通。
+- 单人和多人使用当前浏览器的车库与设置。星级、积分和个人幽灵纪录通过单人比赛获得。首次进入新版且能读到旧版存档时，会保留收藏和设置，8 公里赛道单独记录成绩，旧存档保持原样。换站点、换浏览器、清除站点数据或移动本地文件后，存档可能无法互通。
 
 ## 游戏声音
 
@@ -162,11 +176,14 @@
 
 ## 本地运行与验证
 
-单文件版已内置代码、图片和字体，可直接离线运行。修改项目后执行 `node tools/build.mjs` 更新单文件。浏览器测试需要 Node.js 环境，先执行 `npm install` 和 `npx playwright install chromium webkit`。可用 `CHROME` 指定 Chrome 可执行文件，`SCREENSHOTS` 指定截图目录。
+单文件版已内置代码、图片和字体，可直接离线运行。修改项目后执行 `node tools/build.mjs` 更新单文件。本地房间服务和自动化测试建议使用 Node.js 24，先执行 `npm install` 和 `npx playwright install chromium webkit`。可用 `CHROME` 指定 Chrome 可执行文件，`SCREENSHOTS` 指定截图目录。
 
 | 命令 | 用途 |
 | --- | --- |
 | `node tools/serve.mjs` | 启动[本机开发版](http://127.0.0.1:8955/)，按 Ctrl+C 关闭。可用[神剑号与日落港城](http://127.0.0.1:8955/?course=marina&car=diospada)直接预选车盒和路线。 |
+| `npm run rooms` | 在本机的 8977 端口启动开发房间服务，搭配上面的开发版使用。 |
+| `npm run test:rooms` | 测试座位权限、整备时钟、1 秒复活、延迟输入、五站成绩一致性和击杀王。 |
+| `npm run test:online` | 两项本机服务启动后验证邀请、移出、重新加入和多端起跑。完整比赛可执行 `SEATS=10 FULL_RACE=1 CHECK_RETURN=1 TIMEOUT=1 node net/play.cjs`。 |
 | `node tools/build.mjs` | 更新单文件离线版。 |
 | `node tools/build.mjs --music` | 按[本地曲目说明](docs/sound.md)准备两首歌后，生成仅在本机使用的双曲版。 |
 | `node tools/audio-check.cjs` | 在浏览器渲染并验证音效。附加 `--music` 可验证本地曲目。 |
@@ -220,6 +237,7 @@
 - `src/corners.js` 描述主弯、曲率变化和反向弯衔接。`src/driving.js` 计算转向、抓地力和漂移喷射。`src/navigator.js` 负责弯道预告与蓄能提示，`src/drift-fx.js` 绘制轮光、烟雾、火星与尾焰。
 - `src/track.js` 生成路线，`src/marina.js` 构建港城地标。`src/horizon.js`、`src/conditions.js`、`src/surface.js`、`src/precipitation.js` 分别处理天光、天气、路面、降水与车辙。
 - `src/maneuvers.js` 计算突刺和编队。`src/effects.js`、`src/airflow.js`、`src/combustion.js` 绘制风场、火焰、电弧、蛛网和冲击波。`src/audio.js` 合成引擎、天气与技能声音。
+- `src/race-club.js` 和 `src/room-views.js` 负责联机流程。`src/peer-lines.js` 和 `src/room-service.js` 处理传输。`src/network-heat.js` 和 `src/race-log.js` 按输入记录还原整场比赛。`net/rooms.mjs` 提供房间接口。
 - `src/main.js` 管理输入、设置、收藏和纪录，`src/hud.js` 绘制仪表、对手标记与行动提示。`src/knockout.js` 根据击杀事件绘制动态徽章。
 - `src/impact-audio.js` 根据比赛事件调度音效。 `src/soundtrack.js` 处理配乐与渐变，`src/mix-panel.js` 管理调音页，`src/skill-guide.js` 负责键盘操作提示。
 - `src/voices.js` 与 `src/voice-editor.js` 处理可选的本地音频片段。
@@ -236,4 +254,4 @@
 
 ### 历史版本
 
-[GitHub Pages 上的 v4.0.0](https://lj919679049.github.io/racing-adventure/v4/) 保留当时的键位和玩法。当前版本为 v5.1.0。
+[GitHub Pages 上的 v4.0.0](https://lj919679049.github.io/racing-adventure/v4/) 保留当时的键位和玩法。[v5.1.0 单人版](https://lj919679049.github.io/racing-adventure/v5/) 依然可用。当前版本为 v6.0.0。

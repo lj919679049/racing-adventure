@@ -21,12 +21,12 @@ export function selectEvent(app){
  return '<div class="e-grid">'+
     tile('cupCar','cup','gold','锦标赛',price,trackName(2,1),'trophy','CHAMPIONSHIP')+
     tile('route','tracks','blue','常规赛','自选赛道和天气 · 8 km',trackName(3,2),motor,'SINGLE RACE')+
-    '</div>'
+    '</div><button id="onlineEntry" data-action="online">'+icon('drivers')+'多人游戏 <span>好友开房 · 2 至 10 人</span></button>'
 }
 // An open point-to-point course. Plot every 20 metres along the race line,
 // x = forward travel, y = lateral displacement exaggerated to fit the card.
 const cache=[]
-function trace(course){
+export function trace(course){
  if(cache[course])return cache[course]
  const road=new Circuit(course),points=[]
  let lo=Infinity,hi=-Infinity,top=0

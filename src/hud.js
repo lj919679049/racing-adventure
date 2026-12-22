@@ -121,16 +121,28 @@ export class Dashboard{
        txt('finishMove',(frame.hit.weapon?WEAPONS[frame.hit.style].name:CARS[frame.hit.style].skill)+'　/　'+(frame.hit.elite?'击破'+r.name:CARS[frame.hit.model].name))
     }
     el('battle').hidden=g.ended||show
-    if(el('aceName').textContent!==r.name){
+    if(g.net){
+       txt('aceName',g.cars.length+' 人赛')
+       el('aceName').style.color='#6eeaff'
+    }else if(el('aceName').textContent!==r.name){
        txt('aceName',r.name)
        el('aceName').style.color=d.spec.tint
     }
     const delta=r.s-p.s
-    txt('versus',r.finish?'已冲线':r.wreck?'重组中':Math.abs(delta)<1.65?'并驾':(delta>0?'前方 ':'后方 ')+Math.round(Math.abs(delta))+' m')
+    if(g.net)txt('versus',p.wake>1.12?'尾流 +'+Math.round(p.wake*3.6):'好友对决')
+    else txt('versus',r.finish?'已冲线':r.wreck?'重组中':Math.abs(delta)<1.65?'并驾':(delta>0?'前方 ':'后方 ')+Math.round(Math.abs(delta))+' m')
     armor.dataset.hp=String(p.hp)
     armor.setAttribute('aria-label','车身耐久 '+p.hp+' / '+HP)
     for(const [i,part] of this.segments.entries())part.classList.toggle('spent',i>=p.hp)
     armor.classList.toggle('shielded',p.shield>0&&!healing)
+    if(g.net&&(p.rebuild||p.fall)){
+       const wait=p.rebuild||Math.max(0,p.reset-g.time)
+       alert.hidden=false;alert.dataset.kind='repair'
+       txt('alertName',p.fall?'掉落救援':'车身重组')
+       txt('alertAction',(Math.ceil(wait*10-1e-8)/10).toFixed(1)+' 秒后复活')
+       alert.style.setProperty('--fill',String(1-wait))
+       return
+    }
     alert.hidden=!raced||show||!(healing||threat||d.result>0)
     if(alert.hidden)return
     const shield=d.guarded
@@ -178,11 +190,12 @@ export class Dashboard{
    }
    let shown=0
    for(const opponent of g.order){
-     if(!opponent.id)continue
-     const d=this.dots[shown++]
+     if(!opponent.id||opponent.retired)continue
+     const d=this.dots[shown++];d.hidden=false
      d.style.left=clamp((opponent.s-start)/span)*100+'%'
      if(shown===3)break
    }
+   while(shown<this.dots.length)this.dots[shown++].hidden=true
    txt('speed',String(Math.round(p.v*3.6)).padStart(3,'0'))
    el('band').style.strokeDashoffset=String(100-clamp(p.v/111)*100)
    el('band').style.stroke=g.overdrive?g.weapon.tone:g.powers[3].active?'var(--accent)':p.pad||g.powers[0].active?'#41ffff':'var(--acid)'

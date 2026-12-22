@@ -53,9 +53,11 @@ export class GrandPrix{
  }
  rank(){
    this.order.sort((a,b)=>{
-     if(a.finish&&b.finish)return a.finish-b.finish||a.id-b.id
+     if(!!a.retired!==!!b.retired)return a.retired?1:-1
+     const tie=(a.laneID??a.id)-(b.laneID??b.id)
+     if(a.finish&&b.finish)return a.finish-b.finish||tie
      if(a.finish||b.finish)return a.finish?-1:1
-     return b.s-a.s||a.id-b.id
+     return b.s-a.s||tie
    })
    this.order.forEach((c,i)=>c.rank=i+1)
  }
@@ -102,7 +104,7 @@ export class GrandPrix{
    if(i===3||i===1){
      if(this.attacking||i===1&&this.link.live)return false
      this.focus=null;this.link.cancel()
-     this.cut={t:0,duration:this.reduced?.62:CUT_TIME,model:this.model,weapon:i===1}
+     this.cut={t:0,duration:this.net?.54:this.reduced?.62:CUT_TIME,model:this.model,weapon:i===1}
      this.emit('cut')
    }else{
      k.active=k.duration;k.left=k.cd;this.stats.casts[i]++;this.lock=.13
@@ -123,12 +125,17 @@ export class GrandPrix{
    if(this.ended)return
    if(this.cut){
      const n=Math.min(dt,this.cut.duration-this.cut.t)
-     this.cut.t+=n;dt-=n
-     if(this.cut.t<this.cut.duration-1e-7)return
-     const extra=this.cut.weapon
-     this.cut=null
-     if(extra)fireWeapon(this,input)
-     else this.release(input)
+     this.cut.t+=n
+     // A shared race keeps running while a skill cut-in is displayed.
+     if(!this.net)dt-=n
+     if(this.cut.t>=this.cut.duration-1e-7){
+        const extra=this.cut.weapon
+        this.cut=null
+        if(!this.p.fall&&!this.p.rebuild){
+           if(extra)fireWeapon(this,input)
+           else this.release(input)
+        }
+     }else if(!this.net)return
    }
    this.accum+=dt
    while(this.accum+1e-9>=STEP&&!this.ended){this.step(input);this.accum-=STEP}
@@ -279,6 +286,7 @@ export class GrandPrix{
    }
  }
  rescue(c=this.p,manual=true){
+   if(this.net&&manual)return
    if(this.ended||this.cut||c.finish||c.rebuild||(manual&&c.restore>.35))return
    let s=Math.max(Math.min(-15,c.s),c.s-(manual?4:13)),lane=0
    for(const hole of this.road.seams){
@@ -348,18 +356,22 @@ export class GrandPrix{
    if(c.finish)return
    if(c.wreck){this.damage.repair(c);return}
    if(!c.id&&c.rebuild){
+     if(this.net){this.net.assemble(this);return}
      this.duel.assemble()
      if(c.s>=this.road.length){c.s=this.road.length;c.finish=this.time}
      return
    }
    const dt=STEP,human=!c.id,road=this.road
-   if(c.tumble>0){
+   if(c.tumble>0&&!this.net){
       c.tumble=dec(c.tumble,dt)
       if(!c.tumble&&this.special&&this.special.wrecks<6&&this.damage.wreck(c,c.tumbleStyle))return
    }
    if(c.fall){
       c.vy-=dt*41;c.h+=dt*c.vy;c.s+=dt*c.v*.19;c.roll+=dt*3
-      if(this.time>=c.reset)this.rescue(c,false)
+      if(this.net?this.net.tick>=c.returnTick:this.time>=c.reset){
+         this.rescue(c,false)
+         if(this.net){this.stats.revives++;c.pad=1.2;c.v=77;this.emit('revive')}
+      }
       return
    }
    for(const key of ['knock','impact','flash','shield','pad','restore','lastJump','invul','web','shock','ember','land'])if(c[key]>0)c[key]=dec(c[key],dt)
@@ -385,6 +397,7 @@ export class GrandPrix{
    }
    const bank=f.bank
    let cruise=human?(input.gas?style.speed:style.speed-4.7):pursuit(this,c)
+   if(this.net)cruise+=c.wake||0
    if(c.pad>0)cruise+=human?15:9.5
    if(c.returning)cruise=Math.max(cruise,98.4)
    if(c.turbo>0)cruise=Math.max(cruise,64+9*c.tier)
@@ -485,6 +498,7 @@ export class GrandPrix{
        c.vy=0;c.h=0
      }else if(hole&&c.h<-.68){
        c.fall=true;c.reset=this.time+.58
+       if(this.net){c.returnTick=this.net.tick+120;c.reset=c.returnTick*STEP;this.cut=null;this.scoreDeath()}
        if(human){clearSlip(c);this.stats.falls++;this.emit('fall')}
        return
      }
@@ -632,7 +646,7 @@ export class GrandPrix{
    // that was behind at the beginning of this tick can hit it. A driver
    // already ahead keeps the lead until the player passes on the road.
    let wake=0
-   if(this.cyclone)for(const other of this.cars){
+   if(this.cyclone&&!this.net)for(const other of this.cars){
       if(other.id&&!other.finish&&other.s<=s)wake|=1<<other.id
    }
    const releasing=!!this.powers[3].active
@@ -644,11 +658,15 @@ export class GrandPrix{
    if(this.time>1.86)this.cruise=follow(this.cruise,clamp(this.p.v,48,96),1.17,STEP)
    if(releasing&&!this.powers[3].active)this.link.open()
    this.link.tick(input)
-   this.duel.tick()
+   if(this.net)this.net.defence(this)
+   else this.duel.tick()
    this.attack()
    weaponTick(this)
-   for(const c of this.cars)this.move(c,input)
-   this.contacts()
+   if(this.net)this.move(this.p,input)
+   else{
+      for(const c of this.cars)this.move(c,input)
+      this.contacts()
+   }
    if(wake&&this.cyclone)for(const other of this.cars){
       if(!(wake&(1<<other.id))||other.s<this.p.s||other.wreck)continue
       if(this.p.finish&&other.finish>=this.p.finish)continue

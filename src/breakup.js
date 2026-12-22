@@ -58,7 +58,7 @@ export class Breakup{
       this.model=g.model
    }
    p.reset()
-   for(const q of g.damage.items){
+   for(const q of g.net?g.net.debris(g):g.damage.items){
      const d=q.s-g.p.s
      if(d< -12||d>105||q.h< -3||(eco&&q.kind==='shard'&&q.id%2))continue
      const f=tr.frame(q.s)

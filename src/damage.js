@@ -63,6 +63,7 @@ export class Damage{
     // A wrecked chassis coasts while the car is being rebuilt. Never
     // credit a checkpoint, bridge crossing, or finish during that drift.
     c.coast=c.v*(c.elite?.949:.81)
+    if(g.net){g.net.knockout(g,c,style);return true}
     const gate=(Math.floor(c.s/SECTOR)+1)*SECTOR
     c.coastLimit=Math.min(g.road.length-4,gate-2)
     for(const seam of g.road.seams){

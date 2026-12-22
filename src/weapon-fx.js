@@ -98,7 +98,7 @@ export class WeaponFX{
    this.field=new Pressure(scene,f.transonic.u.noiseMap)
    edgeDisc(f.pool)
  }
- update(f,g){
+ update(f,g,other=false){
    this.field.node.visible=false
    if(!g.overdrive)return
    const p=g.p,a=g.special,t=g.time-a.at,fade=a.out*(g.reduced?.64:1)*(1-.67*(g.focus?.weight||0))
@@ -108,7 +108,7 @@ export class WeaponFX{
    this.set(p.s,p.x,.12)
    pool.put('glare',color,0,0,1.861,5.27*fade,7.17*fade,1,-PI2)
    for(const side of directions){
-      const trail=f.tail.slice(0,24).map(v=>{
+      const trail=(other?[]:f.tail.slice(0,24)).map(v=>{
          const z=1.534,dx=side*.761*cos(v.yaw)+z*sin(v.yaw)
          const pt=f.point(v.s-z*cos(v.yaw)+side*.761*sin(v.yaw),v.x+dx,v.h+.319)
          pt.a=ease(1-(g.time-v.time)/.199)

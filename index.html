@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
   <meta name="theme-color" content="#080e1c">
-  <meta name="description" content="开盒组装八款迷你四驱车，在 5 条 8 公里赛道上与劲敌较量。入弯漂移，蓄满金焰，释放专属技击毁对手。">
+  <meta name="description" content="开盒组装八款四驱车，挑战五条 8 公里赛道。邀请 2 至 10 人同场竞速，30 秒整备，击毁或掉落后 1 秒复活。">
   <title>四驱大冒险 · Gene</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' fill='%2308101d' rx='10'/%3E%3Cpath d='M4 33 17 12h23L26 34h-9l9-14h-4L13 33z' fill='%23dcff22'/%3E%3C/svg%3E">
   <script id="file-launch">if(location.protocol==='file:')location.replace(new URL('四驱大冒险.html',location.href))</script>
@@ -22,12 +22,18 @@
       <div class="brandline"><b>GENE</b><i></i> RACING ADVENTURE</div>
     </header>
     <nav id="nav" aria-label="游戏菜单">
+      <button id="playOnline" data-action="online" aria-label="多人游戏"><span data-ico="drivers"></span>多人游戏</button>
       <button data-action="record" aria-label="赛道纪录" title="赛道纪录" data-ico="cup"></button>
       <button data-action="help" aria-label="操作指南" title="操作指南" data-ico="help"></button>
       <button data-action="sound" aria-label="声音" title="声音 M"></button>
       <button data-action="settings" aria-label="设置" title="设置" data-ico="gear"></button>
       <button data-action="full" aria-label="全屏" title="全屏" data-ico="expand"></button>
     </nav>
+    <aside id="garageClock" hidden>
+      <button data-action="heatMenu" aria-label="查看参赛车手"><span data-ico="drivers"></span><b id="readyTotal"></b></button>
+      <div><label>整备倒计时</label><strong id="pitSeconds">30</strong><small>秒</small></div>
+      <i></i>
+    </aside>
     <div id="spin" role="img" aria-label="左右滑动选择车盒，点击打开"></div>
     <div id="browse">
       <button data-action="prev" data-ico="prev" aria-label="上一款"></button>
@@ -88,7 +94,9 @@
   </section>
   <section id="race" hidden aria-label="比赛">
     <div class="race-dim"></div>
-    <div id="place"><strong id="rank">15</strong><small>/ 24</small><b>名次</b></div>
+    <div id="driverTags" aria-hidden="true"></div>
+    <div id="roomNote" role="status" hidden></div>
+    <div id="place"><strong id="rank">15</strong><small id="rankTotal">/ 24</small><b>名次</b></div>
     <div id="tally"><span data-ico="cell"></span><b id="cells">00</b><span id="gap" hidden></span></div>
     <div id="lap">
       <div class="split"><b id="stage"></b><span id="skyTag"></span><small id="distance"></small></div>
@@ -169,6 +177,7 @@
       <div id="content"></div>
     </section>
   </div>
+  <section id="club" role="dialog" aria-modal="true" aria-label="多人游戏" tabindex="-1" hidden></section>
   <aside id="toast" role="status" hidden></aside>
   <div id="boot" role="status">
     <article id="firstLoad">

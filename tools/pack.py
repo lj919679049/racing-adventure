@@ -14,6 +14,7 @@ VERSION = json.loads((ROOT/'package.json').read_text(encoding='utf-8'))['version
 OUTPUT = ROOT.parent / f'{TITLE}-完整项目-v{VERSION}.zip'
 FOLDER = 'racing-adventure/'
 TYPES = {
+    'net': {'.js', '.cjs', '.mjs', '.md', '.sql'},
     'src': {'.js'}, 'lib': {'.js', '.txt'}, 'tools': {'.mjs', '.cjs', '.py', '.html'},
     'assets': {'.png', '.webp', '.woff2', '.mp3'}, 'docs': {'.md', '.html'}, 'preview': {'.jpg'},
 }
@@ -45,6 +46,8 @@ def pack():
     subprocess.run(['node','tools/tour.mjs'], cwd=ROOT, check=True)
     subprocess.run(['node','tools/weapons.mjs'], cwd=ROOT, check=True)
     subprocess.run(['node','tools/rivals.mjs'], cwd=ROOT, check=True)
+    subprocess.run(['node','net/test.mjs'], cwd=ROOT, check=True)
+    subprocess.run(['node','net/sim.mjs'], cwd=ROOT, check=True)
     names = inputs()
     hashes = {n: hashlib.sha256((ROOT/n).read_bytes()).hexdigest() for n in names}
     manifest = ''.join(f'{digest}  {name}\n' for name,digest in hashes.items())

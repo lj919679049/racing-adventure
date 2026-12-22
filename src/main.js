@@ -21,6 +21,7 @@ import {EngineAudio} from './audio.js'
 import {library} from './soundtrack.js'
 import {mixPanel,savedLevels,volumes} from './mix-panel.js'
 import {Podium} from './podium.js'
+import {RaceClub} from './race-club.js'
 import {StartLights} from './loading.js'
 import {PitDesk} from './pit-ui.js'
 import {Workshop,COMPONENTS,STAGES} from './workshop.js'
@@ -93,6 +94,7 @@ export class Adventure{
     Object.assign(this,makeRenderer(this.view))
     this.director=new Director(el('burst'),this.view,this.garage)
     this.shop=new Workshop(this.garage,this.audio)
+    this.club=new RaceClub(this)
     this.pit=new PitDesk(this)
     this.shop.bind(el('spin'),(kind,n)=>this.do(kind,n))
     this.touchUI()
@@ -117,6 +119,7 @@ export class Adventure{
     this.root.dataset.screen='home';this.busy=false
     el('home').inert=false;this.focusCar()
     this.last=0;this.needs=true
+    this.club.launch()
  }
  illustrations(){
     this.pending=skies().then(maps=>{this.maps=maps;return true},err=>{this.problem=err;return false})
@@ -293,7 +296,7 @@ export class Adventure{
    this.queuedPrep=setTimeout(()=>{
       this.queuedPrep=0
       if(this.state!=='home'||this.busy||this.world||!this.maps||
-         !['tray','ready'].includes(this.shop.mode))return
+         !this.club.prepping&&!['tray','ready'].includes(this.shop.mode))return
       this.warming=this.primeTrack().catch(e=>{this.preloadError=e}).finally(()=>{this.warming=null})
    },365)
  }
@@ -337,13 +340,14 @@ export class Adventure{
    txt('loadNote',trial?'正在还原车阵':'正在准备赛道')
  }
  async begin(mode='single',choice){
+   const online=mode==='online'
    const s=this.settings,trial=mode==='trial',cup=mode==='cup'?s.career.cup:null
    if(this.busy||trial&&(!this.plan||!CARS[choice]||choice===this.plan.model))return
    const heat=cup?CUP[cup.rounds.length]:null
    if(cup&&!heat)return
-   const model=trial?choice:cup?cup.model:s.model
-   if(!trial&&(!s.built[model]||this.shop.mode!=='ready'))return
-   const course=trial?this.plan.course:heat?heat.course:s.course
+   const model=online?choice.self.spec&7:trial?choice:cup?cup.model:s.model
+   if(!online&&!trial&&(!s.built[model]||this.shop.mode!=='ready'))return
+   const course=online?choice.info.course:trial?this.plan.course:heat?heat.course:s.course
    const best=readGhost(course)
    if(mode==='ghost'&&!best)return
    this.mode=mode
@@ -352,9 +356,15 @@ export class Adventure{
    this.busy=true;this.hidePanel()
    this.clear()
    this.goto('grid')
-   const weather=trial?this.plan.start.conditions:heat?heat.weather:mode==='ghost'?best.weather:s.weather
+   const weather=online?choice.info.weather:trial?this.plan.start.conditions:heat?heat.weather:mode==='ghost'?best.weather:s.weather
    try{
      this.briefing(model,course,mode,heat,weather)
+     if(online){
+        txt('entryEvent','好友大奖赛')
+        txt('entryCode','ONLINE   /   RACE '+pad(choice.info.heat))
+        txt('entryRival',choice.members.length+' 人同场　·　击毁或掉落 1 秒复活')
+        el('entryRival').style.setProperty('--colour','#79edff')
+     }
      await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))
      if(!await this.pending){this.illustrations();if(!await this.pending)throw this.problem}
      this.lights.mark(39)
@@ -366,9 +376,10 @@ export class Adventure{
      if(this.tr?.id!==course)this.tr=new Circuit(course)
      this.world.mode=camera;this.world.keyboard=!this.touch
      const seed=cup?cup.seed:mode==='ghost'?best.seed:Math.floor(Math.random()*0x10000000)
-     const g=this.g=trial?replaySegment(this.plan,model,this.tr,reduced):
+     if(online&&this.club.client!==choice){this.busy=false;return}
+     const g=this.g=online?this.club.buildHeat(this.tr):trial?replaySegment(this.plan,model,this.tr,reduced):
         new GrandPrix({circuit:this.tr,course,model,weather,seed,reduced,kit:s.career.garage[model]})
-     if(!trial){
+     if(!trial&&!online){
         const kit=s.career.garage[model]
         g.spec=tune(model,kit);g.paint=kit.paint;g.loadout=kit.loadout.slice()
         g.heat=cup?cup.rounds.length+1:0
@@ -387,7 +398,7 @@ export class Adventure{
      this.lights.mark(81)
      this.hud.load(model,this.tr,g.weapon,trial)
      this.audio.beat=0;this.audio.next=0;this.audio.lastKO=-1;this.audio.highestKO=0
-     this.finishTime=0;this.lastWreck=-3;this.grid=trial?1.9:2.85;this.replayStart=0
+     this.finishTime=0;this.lastWreck=-3;this.grid=online?this.club.gridTime():trial?1.9:2.85;this.replayStart=0
      this.draw(0)
      await this.lights.finish('赛车就位')
      this.started=true;this.audio.cue('count')
@@ -405,7 +416,7 @@ export class Adventure{
    this.root.focus({preventScroll:true})
  }
  key(e){
-   if(e.ctrlKey||e.metaKey||e.altKey||this.busy)return
+   if(e.ctrlKey||e.metaKey||e.altKey||this.busy||this.club.key(e))return
    const k=e.code
    if(k==='Tab'&&this.modal){
       const btns=[...el('panel').querySelectorAll('button:not([hidden]),input:not([hidden]),select')],first=btns[0],last=btns.at(-1)
@@ -528,7 +539,7 @@ export class Adventure{
     document.addEventListener('visibilitychange',()=>{
        this.clear();this.last=0
        if(document.hidden){
-          if(!this.busy&&['grid','run'].includes(this.state)&&!this.modal)this.openPanel('pause')
+          if(!this.busy&&!this.club.net&&['grid','run'].includes(this.state)&&!this.modal)this.openPanel('pause')
           this.audio.mute()
        }else{
           this.needs=true;this.audio.enable()
@@ -540,7 +551,7 @@ export class Adventure{
     this.root.addEventListener('contextmenu',e=>e.preventDefault())
     this.view.addEventListener('webglcontextlost',e=>{
        e.preventDefault()
-       if(!this.modal&&this.g)this.openPanel('pause')
+       if(!this.modal&&this.g&&!this.club.net)this.openPanel('pause')
        this.audio.mute();this.toast('画面恢复中')
     })
     this.view.addEventListener('webglcontextrestored',()=>location.reload())
@@ -549,8 +560,9 @@ export class Adventure{
    if(this.busy)return
    this.audio.enable()
    if(!['jump','cast','rescue','sound','song','audition'].includes(kind))this.audio.cue(kind==='pick'?'pick':'menu')
+   if(this.club.take(kind,n))return
    switch(kind){
-    case 'go':{
+     case 'go':{
        if(this.modal==='pause')this.begin(this.mode,this.loan)
        else this.begin(this.mode==='ghost'?'ghost':'single')
        break
@@ -679,7 +691,10 @@ export class Adventure{
  }
  cast(i){
    this.hud.guide.queued=-1
-   if(!this.g.command(i)||this.touch)return
+   if(this.club.net){
+      if(this.g.powers[i]?.duration)this.club.buttons|=128<<i
+      if(this.touch)return
+   }else if(!this.g.command(i)||this.touch)return
    const s=this.settings
    if(!(s.learned&1<<i)){s.learned|=1<<i;this.save()}
  }
@@ -837,9 +852,12 @@ export class Adventure{
  tick(dt){
     if(this.state==='grid'){
        const prev=Math.ceil(this.grid/.95)
-       this.grid=Math.max(0,this.grid-dt)
+       this.grid=this.club.net?this.club.gridTime():Math.max(0,this.grid-dt)
        if(!this.grid){this.goto('run');this.audio.cue('go')}
        else if(Math.ceil(this.grid/.95)!==prev)this.audio.cue('count')
+    }else if(this.state==='run'&&this.club.net){
+       this.club.drive()
+       if(this.club.visible)return
     }else if(this.state==='run'){
        const g=this.g
        if(this.hud.guide.queued>=0)this.cast(this.hud.guide.queued)
@@ -877,7 +895,8 @@ export class Adventure{
        this.world.draw(g,this.w,this.h,dt,{start:this.grid,finish:this.finishTime,eco:this.eco})
        this.hud.update(g,this.state,this.grid,this.finishTime,dt)
        const r=g.rival
-       if(!r.wreck&&!r.finish&&!r.fall&&r.s>g.p.s-2.34&&r.s<g.p.s+95){
+       if(this.club.net)this.club.project(this.world.camera)
+       else if(!r.wreck&&!r.finish&&!r.fall&&r.s>g.p.s-2.34&&r.s<g.p.s+95){
           const pos=new T.Vector3().copy(g.road.point(r.s,r.x,r.h+1.91)).project(this.world.camera)
           this.hud.rival(pos,g)
        }
@@ -903,7 +922,7 @@ export class Adventure{
  frame(ms){
    requestAnimationFrame(this.animate)
    if(this.audio.audible)this.audio.mix.sync(this.state,this.modal,this.g)
-   if(this.busy||document.hidden)return
+   if(this.busy||document.hidden||this.club.frame())return
    this.pollMix?.(this.audio.mix?.deck)
    if(this.modal){
       if(this.modal==='results')this.podium.draw(this,ms)
@@ -915,6 +934,7 @@ export class Adventure{
    if(this.state==='home'&&this.last&&!this.needs&&!this.shop.pointer&&['box','tray','ready'].includes(this.shop.mode)&&dt<.025)return
    this.last=ms
    if(this.state!=='home')this.tick(Math.min(.092,dt))
+   if(this.club.visible)return
    this.adapt(dt)
    this.draw(Math.min(.09,dt))
  }

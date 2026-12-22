@@ -558,6 +558,43 @@ export class Effects{
     }
  }
  armor(g,u,fade){engineFX(this,g,u,fade)}
+ // Keep opponents readable at speed. The closest attacks use the same
+ // moving geometry as their owner sees. Distant racers keep colour and jets.
+ racers(g,near,eco){
+    const pool=this.pool,t=g.time
+    const saved=this.eco
+    this.eco=true
+    let full=eco?1:3
+    for(const b of near){
+       const c=b.p,s=c.s-g.p.s,charge=b.cut?b.cut.t/b.cut.duration:0
+       const hue=gTone(c.type)
+       pool.at(this.tr.frame(c.s),c.x,c.h+.46)
+       if(charge){
+          for(let j=0;j<3;j++){
+             const r=4.2*(1-charge)+2.26,a=t*7+j*TAU/3
+             pool.put('orbit',hue,0,0,0,r*1.3,r,1,.26+cos(a)*.93,a,t)
+             pool.put('glare',hue,cos(a)*r,.35+sin(a)*.66,sin(a)*r,1.57,1.34,1)
+          }
+          continue
+       }
+       for(const side of [-1,1]){
+          const path=[]
+          for(let i=0;i<=8;i++){
+             const d=i/8,x=c.x+side*(.72+d*1.36)-c.vx*.13*d
+             const a=this.point(c.s-1.8-d*12,x,c.h+.52+.75*d*d+.17*sin(i*.95+t*12))
+             a.a=1-d;path.push(a)
+          }
+          this.laser(path,hue,.17,.9)
+       }
+       if(!b.powers[3].active||c.type===1||s< -3||s>67||full<=0)continue
+       const power=g.attacking?.36:.7
+       const u=t-b.special.at,fade=power*ease(b.powers[3].active/.49)*ease(u/.19)
+       this[['tornado',null,'burner','electric','web','armor','deathDance','slipstream'][c.type]](b,u,fade)
+       full--
+    }
+    this.eco=saved
+ }
+
  update(g,camera,dt,eco){
    const p=this.pool,t=g.time,q=g.p
    this.lastS=q.s;this.tr=g.road;this.color=g.spec.colors[4];this.eco=eco
@@ -566,8 +603,11 @@ export class Effects{
    p.reset()
    for(const k of [this.ink,this.light]){k.eye=camera.position;k.n=0}
    this.wake(g)
-   this.transonic.update(this,g)
-   this.weapon.update(this,g)
+   const nearby=g.net?.visibleSkills(g)
+   const sonic=g.model===1&&g.powers[3].active?g:nearby?.find(v=>v.model===1&&v.powers[3].active)
+   this.transonic.update(this,sonic||g)
+   const armed=g.overdrive?g:nearby?.find(v=>v.overdrive)
+   this.weapon.update(this,armed||g,!!armed&&armed!==g)
    this.drift.update(this,g)
    linkFX(this,g)
    this.shearing(g)
@@ -576,6 +616,7 @@ export class Effects{
       const u=t-g.special.at,fade=clamp(Math.min(g.powers[3].active*3.61,.42+u*4.2))
       this[['tornado',null,'burner','electric','web','armor','deathDance','slipstream'][g.model]](g,u,fade)
    }
+   if(nearby?.length)this.racers(g,nearby,eco)
    this.list=this.list.filter(e=>t-e.time<e.duration)
    for(const e of this.list)this.burst(e,t,g)
    for(const c of g.cars){

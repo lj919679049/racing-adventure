@@ -171,10 +171,12 @@ class Pack{
             }
          }
       }
-      const roll=!c.id&&active&&g.model===0?TAU*5*ease((t-g.special.at)/g.spec.life):0
+      const driver=c.id?g.net?.seats[c.slot]:g
+      const rotated=driver?.powers[3].active
+      const roll=rotated&&driver.model===0?TAU*5*ease((t-driver.special.at)/driver.spec.life):0
       const root=this.node
       root.position.set(0,c.h+GROUND_Y,0)
-      const blades=!c.id&&(active||g.link.running)&&g.model===6&&g.swords
+      const blades=driver?.model===6&&(rotated||driver.link.running)&&driver.swords
       const turn=blades?blades.angle:0
       root.rotation.set(c.pitch,c.yaw+c.spin+turn,c.roll+roll,'YXZ')
       root.updateMatrix();root.matrix.premultiply(p.base.matrix)
@@ -412,7 +414,7 @@ export class World{
     const shot=g.focus?.weight||0
     if(shot)impactCamera(g,cam,this.aim,portrait)
     if(p.rebuild&&!subtle){
-       const k=ease(p.rebuild/.31)*ease((1.35-p.rebuild)/.26)
+       const k=ease(p.rebuild/.31)*ease(((g.net?1:1.35)-p.rebuild)/.26)
        cam.position.lerp(tr.point(p.s-(portrait?10.2:7.7),p.x-1.86,4.29),k)
        this.aim.lerp(tr.point(p.s+2.43,p.x,1.86),k)
     }

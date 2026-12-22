@@ -21,7 +21,7 @@ export function bindDuel(pool){
 }
 export function duelFx(fx,g){
  const d=g.duel,c=d.car,q=g.p,t=g.time,p=fx.pool,track=g.road
- const visible=!c.wreck&&!c.finish&&!c.fall&&c.s-q.s<102&&c.s-q.s>-12
+ const visible=!g.net&&!c.wreck&&!c.finish&&!c.fall&&c.s-q.s<102&&c.s-q.s>-12
  const shot=d.shot,violet=d.spec.light,hot=d.spec.flare
  if(visible){
     p.at(track.frame(c.s),c.x,c.h)
@@ -154,7 +154,7 @@ export function duelFx(fx,g){
     }
  }
  if(q.rebuild){
-    const a=1-q.rebuild/REBUILD
+    const a=1-q.rebuild/(g.net?1:REBUILD)
     const k=ease(a/.2)*ease((1-a)/.24)
     p.at(track.frame(q.s),q.x,q.h)
     p.put('glare',blue,0,.63,0,3.7,2.21,1)

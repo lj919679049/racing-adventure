@@ -30,7 +30,7 @@ const css=read('game.css').replace(/url\("assets\/([^"]+)"\)/g,(_,name)=>{
   if(!assets[name])throw Error('Missing texture or font '+name)
   return 'url("'+assets[name]+'")'
 })
-for(const key of ['barlow.woff2','racing.woff2','garage.webp','workbench.webp','gene.png'])delete assets[key]
+for(const key of ['barlow.woff2','clubs.woff2','racing.woff2','garage.webp','workbench.webp','gene.png'])delete assets[key]
 const personal=process.argv.includes('--music')
 const score=personal?soundtrack(root,true):''
 if(personal&&!score)throw Error('Prepare the local tracks with python3 tools/soundtrack.py first')

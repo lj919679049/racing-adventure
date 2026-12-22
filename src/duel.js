@@ -88,7 +88,8 @@ export class Duel{
     if(!p.hp){
        // Keep the drive core attached to the player. The body, tyres and
        // wings separate, then are re-seated in the same world position.
-       p.rebuild=REBUILD;p.shield=REBUILD+.01;p.invul=REBUILD+.01
+       p.rebuild=g.net?1:REBUILD;p.shield=p.rebuild+.01;p.invul=p.shield
+       if(g.net)g.net.repairStart(g)
        p.vx=0;p.knock=0;p.v=Math.max(35,p.v*.63);p.vy=0;p.flash=0
        p.spin=0;p.fall=false;p.pad=0;clearSlip(p)
        g.jumpBuffer=0

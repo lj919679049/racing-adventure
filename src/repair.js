@@ -7,7 +7,7 @@ export function repairPose(car,g){
  const data=car.userData,c=g.p
  if(!data.repair&&!c.rebuild)return
  data.repair=!!c.rebuild
- const f=1-c.rebuild/REBUILD
+ const f=1-c.rebuild/(g.net?1:REBUILD)
  const amount=when=>ease(f/.23)*ease((when-f)/.39)*(g.reduced?.32:1)
  for(const [id,piece] of Object.entries(data.parts)){
     const rest=piece.userData.home??=piece.position.clone()
