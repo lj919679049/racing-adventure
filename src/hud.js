@@ -1,0 +1,184 @@
+import {CARS,SKILLS,ROUTES,WORLDS,SECTOR,TAU,clamp,pad,timer,ease,rng} from './data.js'
+import {icon} from './icons.js'
+export const el=id=>document.getElementById(id)
+export const txt=(name,value)=>{
+ const e=el(name),s=String(value)
+ if(e.textContent!==s)e.textContent=s
+}
+export class Dashboard{
+ constructor(){
+   const canvas=this.canvas=el('wind')
+   this.ctx=canvas.getContext('2d')
+   const f=rng(8127)
+   this.lines=Array.from({length:106},(_,i)=>[f()*TAU,f(),f()*.41+.41,.62+f()*.59,f()])
+   this.confetti=Array.from({length:340},()=>[f(),f(),f(),f(),f()])
+   this.reset()
+ }
+ reset(){
+   this.message='';this.until=0;this.priority=0;this.tint='';this.flash=0
+   el('count').hidden=true
+   el('notice').hidden=true
+   el('forecast').hidden=true
+ }
+ load(id,tr){
+   this.reset()
+   el('controls').innerHTML=[...SKILLS,CARS[id]].map((skill,i)=>{
+     const name=skill.skill||skill.name,key=skill.key||'F'
+     return '<button data-action="cast" data-id="'+i+'" class="ability" aria-label="'+name+'" title="'+name+' · '+key+' / '+(i+1)+'" style="--tone:'+(skill.tone||skill.colors[4])+'"><span class="ability-ring">'+icon(skill.id||'s'+id)+'<kbd>'+key+'</kbd><span class="cool"></span></span><label>'+name+'</label></button>'
+   }).join('')
+   this.keys=[...el('controls').querySelectorAll('button')].map(node=>({node,cool:node.querySelector('.cool')}))
+   el('lap').style.setProperty('--each',100/tr.gates.length+'%')
+   el('pursuit').innerHTML='<i></i><i></i><i></i>'
+   this.dots=Array.from(el('pursuit').children)
+   this.count=-1;this.hitUntil=0
+ }
+ say(g,text,seconds=1,priority=0){
+   if(this.until>g.time&&this.priority>priority)return
+   this.message=text;this.until=g.time+seconds;this.priority=priority
+ }
+ event(g,e){
+    if(e.id)return
+    const t=g.time
+    if(e.kind==='special'){this.flash=t+.34;this.tint=g.spec.colors[4]}
+    if(e.kind==='crash'){this.flash=t+.3;this.tint='#ff2b1b'}
+    if(e.kind==='split'){
+       const title=WORLDS[g.road.world(e.s)].chapters[e.index%4]
+       this.say(g,pad(e.index+1)+'   '+title,1.62,2)
+    }else if(e.kind==='pulse')this.say(g,'脉冲冲击'+(e.count?'  × '+e.count:''),1,1)
+    else if(e.kind==='drift')this.say(g,'漂移加速',.83)
+    else if(e.kind==='slip')this.say(g,'磁力护航',.87)
+    else if(e.kind==='fall')this.say(g,'即将回到赛道',.72,4)
+    else if(e.kind==='rescue')this.say(g,'已回到赛道',.82,4)
+    else if(e.kind==='boost')this.say(g,'氮气加速',.69)
+ }
+ update(g,state,countdown,finishTime){
+   const p=g.p,tr=g.road,t=g.time
+   const r=clamp(p.s/tr.length),sector=tr.section(p.s),world=WORLDS[tr.world(p.s)]
+   txt('rank',p.rank)
+   txt('clock',timer(p.finish||t))
+   txt('cells',pad(g.stats.cells))
+   const rival=p.rank===1?g.order[1]:g.order[p.rank-2]
+   const gap=Math.round(Math.abs(p.s-rival.s))
+   el('gap').hidden=t<1.9||g.ended
+   if(t>1.9){
+     txt('gap',p.rank===1?'领先 '+gap+' 米':rival.finish?'前车已冲线':'距前车 '+gap+' 米')
+     el('gap').classList.toggle('leader',p.rank===1)
+   }
+   let shown=0
+   for(const opponent of g.order){
+     if(!opponent.id)continue
+     const d=this.dots[shown++]
+     d.style.left=clamp(opponent.s/tr.length)*100+'%'
+     if(shown===3)break
+   }
+   txt('speed',String(Math.round(p.v*3.6)).padStart(3,'0'))
+   el('band').style.strokeDashoffset=String(100-clamp(p.v/111)*100)
+   el('band').style.stroke=g.powers[3].active?'var(--accent)':p.pad||g.powers[0].active?'#41ffff':'var(--acid)'
+   el('drift').style.transform='scaleX('+p.drift+')'
+   txt('stage',world.title)
+   txt('distance',pad(sector+1)+' / '+pad(tr.gates.length))
+   txt('remaining',(Math.max(0,p.s)/1000).toFixed(2)+' / '+(tr.length/1000).toFixed(2)+' KM')
+   txt('lapText',world.chapters[sector%4])
+   el('progress').style.transform='scaleX('+r+')'
+   el('mark').style.left=r*100+'%'
+   for(const [i,k] of g.powers.entries()){
+      const {node,cool}=this.keys[i],active=k.active>0
+      node.style.setProperty('--pct',Math.round((active?k.active/k.duration:1-k.left/k.cd)*100)+'%')
+      node.classList.toggle('cooling',k.left>0)
+      node.classList.toggle('active',active)
+      node.setAttribute('aria-disabled',String(!!(k.left>0||state!=='run')))
+      const v=active?k.active:k.left
+      const val=!v?'':v>5?String(Math.ceil(v)):v.toFixed(1)
+      if(cool.textContent!==val)cool.textContent=val
+   }
+   const main=g.powers[3]
+   el('castTime').parentElement.hidden=!main.active||g.ended
+   if(main.active){
+      el('castTime').style.transform='scaleX('+main.active/main.duration+')'
+      txt('castName',g.spec.skill+(g.special?.hit.size?' ×'+g.special.hit.size:''))
+   }
+   const count=state==='grid'?String(Math.max(1,Math.ceil(countdown/.95))):state==='finish'?'FINISH':t<.62?'GO!':''
+   el('count').hidden=!count
+   if(count){
+      txt('count',count)
+      const f=state==='grid'?1-(countdown%.95)/.95:state==='finish'?finishTime/2:t/.62
+      el('count').style.opacity=state==='run'?1-ease((f-.59)*2.44):1
+      el('count').style.scale=g.reduced?'1':String(1.04-.17*ease(f))
+      el('count').style.fontSize=state==='finish'?'min(18vw,17vh)':''
+   }
+   const show=t<this.until&&state==='run'&&t>.62
+   el('notice').hidden=!show
+   if(show){
+      txt('notice',this.message)
+      el('notice').style.opacity=String(clamp((this.until-t)*3))
+   }
+   let forecast=''
+   if(state==='run'&&!p.fall&&!p.shield){
+     const seam=tr.seams.find(o=>o.a-p.s>1&&o.a-p.s<Math.max(60,p.v*1.62))
+     if(seam){
+       if(seam.left===-20&&seam.right===20)forecast='断桥  ·  自动飞跃'
+       else if(p.x>seam.left-.65&&p.x<seam.right+.65)forecast=seam.left===-20?'左侧断桥  ·  靠右行驶':seam.right===20?'右侧断桥  ·  靠左行驶':'前方断桥  ·  从两侧通过'
+     }
+   }
+   el('forecast').hidden=!forecast
+   if(forecast)txt('forecast',forecast)
+   this.wind(g,finishTime)
+ }
+ identify(pos,t){
+    const c=this.ctx,w=this.canvas.width,h=this.canvas.height
+    const u=Math.max(12,Math.min(h*.026,w*.046))
+    const x=(pos.x*.5+.5)*w,y=(-pos.y*.5+.5)*h
+    c.save()
+    c.translate(x,y)
+    c.globalAlpha=clamp((2.94-t)*1.91)
+    c.scale(u,u)
+    c.fillStyle='#d7ff26';c.strokeStyle='#0a1528';c.lineWidth=.135
+    c.beginPath();c.moveTo(-1.11,-1.92);c.lineTo(1.11,-1.92);c.lineTo(.92,-.5);c.lineTo(.34,-.5)
+    c.lineTo(0,0);c.lineTo(-.34,-.5);c.lineTo(-1.24,-.5);c.closePath();c.stroke();c.fill()
+    c.setTransform(1,0,0,1,0,0)
+    c.fillStyle='#040c1a';c.font='900 '+u+'px Race, sans-serif'
+    c.textAlign='center';c.textBaseline='middle';c.fillText('你',x-.056*u,y-1.24*u)
+    c.restore()
+ }
+ wind(g,finishTime){
+   const c=this.ctx,w=this.canvas.width,h=this.canvas.height
+   c.clearRect(0,0,w,h)
+   const p=g.p,t=g.time,active=!!g.powers[3].active
+   const u=clamp((p.v-50)/52),speed=g.reduced?0:u
+   if(speed>.12){
+     c.save()
+     const z=Math.max(w,h)*.0017
+     const color=active?g.spec.colors[4]:'#ccedff'
+     c.lineCap='round'
+     for(const [a,b,r,s,k] of this.lines){
+        if(k>speed+.095)continue
+        const phase=(b+t*s*1.45)%1
+        const size=r*.58+phase*.32
+        const dx=Math.cos(a)*w,dy=Math.sin(a)*h
+        const midX=w*.5-p.steer*w*.05,midY=h*.44
+        const dist=size+(.07+k*.23)*phase
+        c.globalAlpha=speed*(.047+.74*phase)
+        c.strokeStyle=k>.39?color:'#ffffff'
+        c.lineWidth=z*(k+.43)
+        c.beginPath();c.moveTo(midX+dx*size,midY+dy*size);c.lineTo(midX+dx*dist,midY+dy*dist);c.stroke()
+     }
+     c.restore()
+   }
+   if(this.flash>t&&!g.reduced){
+      const q=clamp((this.flash-t)*3.25)
+      const grad=c.createRadialGradient(w*.5,h*.5,h*.16,w*.5,h*.5,Math.hypot(h,w)*.51)
+      grad.addColorStop(0,this.tint+'00');grad.addColorStop(.5,this.tint+'34');grad.addColorStop(1,this.tint+'97')
+      c.globalAlpha=q;c.fillStyle=grad;c.fillRect(0,0,w,h);c.globalAlpha=1
+   }
+   if(finishTime>0){
+      const j=h/750
+      for(const [a,b,r,v,k] of this.confetti){
+        const x=w*(a+.05*Math.sin(finishTime*5+b*18)),y=h*(-r*.58+finishTime*(.54+.5*v))
+        c.save();c.translate(x,y);c.rotate(finishTime*5+k*TAU)
+        c.fillStyle=['#ff3153','#d7ff35','#1eacff','#ffffff','#ffaa00'][Math.floor(b*5)]
+        c.fillRect(0,0,j*(5+Math.sin(r*24+finishTime*12)*4),13*j)
+        c.restore()
+      }
+   }
+ }
+}

@@ -1,0 +1,18 @@
+<!doctype html><html lang="zh"><meta charset="utf-8">
+<title>赛车大冒险 · 车型拍摄</title><link rel="icon" href="data:,"><style>body{margin:0;background:#29303a}canvas{width:100%;display:block}</style>
+<script type="importmap">{"imports":{"three":"../lib/three.module.js"}}</script>
+<canvas></canvas>
+<script type="module">
+import * as T from 'three'
+import {Garage,environment} from '../src/garage.js'
+const renderer=new T.WebGLRenderer({canvas:document.querySelector('canvas'),antialias:true,alpha:true,preserveDrawingBuffer:true})
+renderer.setPixelRatio(1);renderer.setClearColor(0,0)
+renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.21
+const garage=new Garage(renderer,environment(renderer))
+window.photo=(n=0,az=-.815,el=.53,w=1024,h=614,size=1.39)=>{
+ renderer.setSize(w,h,false)
+ garage.pick(n);garage.photo(w,h,az,el,size)
+ return renderer.domElement.toDataURL()
+}
+window.photo()
+</script></html>

@@ -1,0 +1,63 @@
+<!DOCTYPE html><meta charset="utf-8"><link rel="icon" href="data:,"><style>
+@font-face{font-family:'Race';src:url("../assets/racing.woff2")}@font-face{font-family:'Bar';src:url("../assets/barlow.woff2")}
+body{margin:0;overflow:hidden;background:#06142e}</style>
+<script type="importmap">{"imports":{"three":"../lib/three.module.js"}}</script>
+<canvas></canvas>
+<script type="module">
+import {makeRenderer,World} from '../src/world.js'
+import {Director} from '../src/cinema.js'
+import {GrandPrix} from '../src/race.js'
+import {WORLDS} from '../src/data.js'
+import * as T from 'three'
+await Promise.all([document.fonts.load("12px Race"),document.fonts.load("12px Bar")])
+const canvas=document.querySelector('canvas')
+const {renderer,env,garage}=makeRenderer(canvas)
+const banner=document.createElement('canvas')
+banner.style='position:absolute;inset:0';banner.hidden=true;document.body.append(banner)
+const director=new Director(banner,canvas,garage)
+const art=await Promise.all(WORLDS.map(async w=>{
+   const a=await new T.TextureLoader().loadAsync('../assets/'+w.bg+'.webp');a.colorSpace=T.SRGBColorSpace;a.wrapS=T.MirroredRepeatWrapping;return a
+}))
+const w=innerWidth,h=innerHeight
+renderer.setSize(w,h)
+const world=new World(renderer,env,art),g=new GrandPrix()
+world.setup(g)
+globalThis.show=(s=-14.3,x=0,type=0,id=0,far=0)=>{
+  g.model=type;g.p.type=type
+  if(s>=0){
+    g.p.s=s;g.p.x=x;g.p.v=63;g.time=s/63
+    g.cars.slice(1).forEach((c,i)=>{c.s=s+(i+1)*6.65;c.x=8.5*Math.cos(i*7)})
+  }
+  world.mode=far;world.camX=g.p.x
+  world.draw(g,w,h,.8,{start:id})
+  const a=renderer.info.render
+  return [a.calls,a.triangles,Math.round(performance.now())]
+}
+window.test={world,g,renderer}
+globalThis.cut=(i,t=.387)=>{
+ const race=new GrandPrix({model:i,circuit:g.road})
+ world.setup(race);race.p.s=102+i*1002;race.p.v=66
+ garage.pick(i)
+ world.draw(race,w,h,1/60);director.capture()
+ race.cast(3);race.advance(t*1.22)
+ director.draw(race,w,h,1)
+ return race.cut?.t
+}
+globalThis.fx=(i,age=.27,base=4210)=>{
+ const race=new GrandPrix({model:i,circuit:g.road})
+ world.setup(race)
+ race.p.v=65;race.p.s=base;race.p.x=0
+ for(const c of race.cars.slice(1)){c.s=base+10+c.id*4;c.x=7*Math.cos(c.id);c.v=57}
+ race.cast(3);race.advance(1.22)
+ for(let j=0;j<Math.floor(age*60);j++){
+   race.advance(1/60,{gas:true})
+   for(const e of race.events)world.event(e)
+   race.events.length=0
+   world.follow(race,w,h,1/60,0,0)
+   world.fx.update(race,world.camera,1/60,false)
+ }
+ world.draw(race,w,h,1/60)
+ return [race.time,renderer.info.render.calls,race.stats.special]
+}
+show()
+</script>

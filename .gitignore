@@ -1,0 +1,16 @@
+.DS_Store
+Thumbs.db
+node_modules/
+*.mp4
+*.MP4
+*.mov
+*.MOV
+*.pcm
+*.wav
+*.log
+*.zip
+*.part
+.env
+.env.*
+playwright-report/
+test-results/
