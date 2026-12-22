@@ -1,5 +1,6 @@
 import {CARS,NAMES,STEP,CUT_TIME,SKILLS,SECTOR,clamp,rng,lerp,TAU,ease,follow} from './data.js'
 import {Circuit} from './track.js'
+import {Duel,pursuit} from './duel.js'
 import {Conditions} from './conditions.js'
 import {Damage} from './damage.js'
 import {blades,wingmen,swordContact} from './maneuvers.js'
@@ -15,7 +16,7 @@ export class GrandPrix{
    this.powers=[...SKILLS,this.spec].map(k=>({duration:k.life,cd:k.cd,active:0,left:0}))
    this.climate=new Conditions(this.road,seed,weather);this.weather=this.climate.current
    this.damage=new Damage(this,seed);this.surface={}
-   this.stats={wrecks:0,broken:0,ricochets:0,cells:0,casts:[0,0,0,0],hits:0,special:0,speed:0,air:0,falls:0,drifts:0,boosts:0}
+   this.stats={drones:0,barrels:0,duel:0,rushes:0,revives:0,rivalHits:0,dodges:0,parries:0,counters:0,aceKills:0,props:0,bestChain:0,supplies:0,wrecks:0,broken:0,ricochets:0,cells:0,casts:[0,0,0,0],hits:0,special:0,speed:0,air:0,falls:0,drifts:0,boosts:0}
    this.lock=0;this.jumpBuffer=0;this.special=null;this.wallSide=1;this.slide=0
    let j=0
    const names=NAMES.slice()
@@ -34,6 +35,9 @@ export class GrandPrix{
      }
    }
    this.p=this.cars[0];this.order=this.cars.slice();this.rank()
+   this.cruise=64;this.rival=this.cars[5];this.duel=new Duel(this,this.rival)
+   this.focus=null
+   this.chain=0;this.chainAt=-20
  }
  emit(kind,b=this.p,data={}){
    if(!b.id||Math.abs(b.s-this.p.s)<93)this.events.push({kind,id:b.id,s:b.s,x:b.x,h:b.h,time:this.time,...data})
@@ -46,8 +50,13 @@ export class GrandPrix{
    })
    this.order.forEach((c,i)=>c.rank=i+1)
  }
+ combo(){
+   this.chain=this.time-this.chainAt<1.45?this.chain+1:1
+   this.chainAt=this.time
+   this.stats.bestChain=Math.max(this.stats.bestChain,this.chain)
+ }
  jump(){
-   if(this.ended||this.cut||this.p.fall)return false
+   if(this.ended||this.cut||this.p.fall||this.p.rebuild)return false
    this.jumpBuffer=.16;return true
  }
  leap(c,v){
@@ -56,8 +65,9 @@ export class GrandPrix{
  }
  cast(i){
    const k=this.powers[i],p=this.p
-   if(this.cut||this.ended||p.fall||!Number.isInteger(i)||!k||k.left>0||this.lock>0)return false
+   if(this.cut||this.ended||p.fall||p.rebuild||!Number.isInteger(i)||!k||k.left>0||this.lock>0)return false
    if(i===3){
+     this.focus=null
      this.cut={t:0,duration:this.reduced?.62:CUT_TIME,model:this.model}
      this.emit('cut')
    }else{
@@ -66,6 +76,7 @@ export class GrandPrix{
      if(i===0){
        p.v=Math.max(p.v,86);p.invul=Math.max(p.invul,.22);this.emit('boost')
      }else if(i===1){
+       this.duel.disrupt()
        let count=0
        for(const c of this.cars.slice(1)){
          if(c.finish||c.fall||c.wreck||Math.hypot(c.s-p.s,c.x-p.x,c.h-p.h)>17)continue
@@ -116,7 +127,7 @@ export class GrandPrix{
      if(o.s>s+radius+10)break
      if(o.s<s-radius-10||this.broken.has(o.id))continue
      const machine=['slider','piston','blade'].includes(o.type)
-     if(o.type!=='block'&&!(machine&&style>=0))continue
+     if(o.type!=='block'&&!o.light&&!(machine&&style>=0))continue
      const pos=this.road.moving(o,this.time)
      if(pos.h>4.43&&![0,3,5,7].includes(style))continue
      const reach=style<0?radius:radius+(o.type==='blade'?3.1:o.width*.46)
@@ -128,8 +139,14 @@ export class GrandPrix{
    for(const c of this.cars){
      if(!c.id||c.finish||c.fall||c.wreck||c.invul||Math.hypot(c.s-s,c.x-x)>radius)continue
      const dist=Math.hypot(c.s-this.p.s,c.x-this.p.x)
+     const axial=c.s-this.p.s,sideGap=Math.abs(c.x-this.p.x)
      const destroy=style===6&&swordContact(this.swords,this.p,c)
        ||style===5&&dist<11.42||style===2&&dist<6.75&&this.powers[3].active<.335
+       ||style===1&&a.wrecks<5&&Math.abs(c.s-s)<11&&Math.abs(c.x)<4.45
+       ||style===2&&a.wrecks<4&&c.ember>0&&c.ember<2.21&&sideGap<5.02&&axial>0&&axial<11
+       ||style===3&&a.wrecks<4&&c.shock>0&&dist<19
+       ||style===4&&a.wrecks<4&&c.web>0&&c.web<2.25&&sideGap<4.45&&axial<11&&axial>0
+       ||style===7&&a.wrecks<4&&dist<11&&sideGap<3.42&&axial>-.37
      if(style===6&&!destroy&&this.swords.spin<.08)continue
      if(destroy)this.damage.wreck(c,style)
      if(a.hit.has(c.id))continue
@@ -137,11 +154,24 @@ export class GrandPrix{
      const side=Math.sign(c.x-x)||(c.id%2===0?1:-1)
      if(!c.wreck){
      c.flash=.34;c.impact=.63;c.knock=.29
-     if(style===0){c.vx=-side*11;c.vy=17.7;c.v*=.61;c.spin=1.26*side;c.loft=.68;c.turnover=side}
+     if(style===0){
+       c.vx=-side*11;c.vy=17.7;c.v*=.61;c.spin=1.26*side;c.loft=.68;c.turnover=side
+       if(sideGap<6.4&&axial>-.32&&axial<23&&a.wrecks<6){
+         c.tumble=.158+dist*.009;c.tumbleStyle=0;c.v=this.p.v*.917;c.vy=12.03
+       }
+     }
      if(style===1){c.vx=side*27;c.vy=6.8;c.v*=.63;c.spin=.89*side}
-     if(style===2){c.vx=-a.side*27;c.v*=.56;c.vy=9.1;c.ember=2.4}
+     if(style===2){
+       c.vx=-a.side*27;c.v*=.56;c.vy=9.1;c.ember=2.4
+       if(axial>4&&axial<22&&a.wrecks<5){c.tumble=.173;c.tumbleStyle=2;c.v=this.p.v*.78}
+     }
      if(style===3){c.shock=1.7;c.v*=.5;c.vx=side*11;c.vy=5.1}
-     if(style===4){c.web=2.42;c.wire=x;c.v*=.22;c.vx=-side*13}
+     if(style===4){
+       c.web=2.42;c.wire=x;c.v*=.22;c.vx=-side*13
+       if(sideGap<5.27&&axial>11&&axial<26){
+          c.tumble=.182+axial*.003;c.tumbleStyle=4;c.v=this.p.v*.31
+       }
+     }
      if(style===5){c.vy=17.1;c.vx=side*30;c.knock=.49;c.v*=.32;c.spin=1.45*side}
      if(style===6){c.vx=-side*21;c.v*=.66;c.vy=1.51;c.spin=side*.83}
      if(style===7){c.vx=side*32;c.vy=10.6;c.v*=.63;c.spin=1.2*side;c.turnover=side}
@@ -223,7 +253,7 @@ export class GrandPrix{
    }
  }
  rescue(c=this.p,manual=true){
-   if(this.ended||this.cut||c.finish||(manual&&c.restore>.35))return
+   if(this.ended||this.cut||c.finish||c.rebuild||(manual&&c.restore>.35))return
    let s=Math.max(-15,c.s-(manual?4:13)),lane=0
    for(const hole of this.road.seams){
      if(s<hole.a-15||s>hole.b+6)continue
@@ -238,7 +268,7 @@ export class GrandPrix{
    if(!c.id&&this.splits.length)s=Math.max(s,this.splits.length*SECTOR)
    Object.assign(c,{s,x:lane,v:39,vx:0,vy:0,h:.21,fall:false,knock:0,invul:1.48,
      lastPad:-1,lastHit:-1,roll:0,pitch:0,spin:0,impact:0,web:0,shock:0,ember:0,
-     shield:1.1,loft:0,turnover:0,restore:1.21,drift:0,stuck:0,target:lane,think:0})
+     shield:1.1,loft:0,turnover:0,tumble:0,restore:1.21,drift:0,stuck:0,target:lane,think:0})
    if(!c.id){this.jumpBuffer=0;this.emit('rescue')}
  }
  pilot(c,frame){
@@ -247,13 +277,17 @@ export class GrandPrix{
      const f=this.random
      c.think=.105+f()*.105
      let x=c.target,importance=0
-     if(f()<.09)x=(f()*2-1)*(frame.w-2.49)
+     if(f()<(c.elite?.045:.09))x=(f()*2-1)*(frame.w-2.49)
      for(const o of this.road.near(c.s)){
        const d=o.s-c.s
        if(d< -2 || d>74 || this.broken.has(o.id))continue
        if(o.type==='gap'&&!(o.left<-15&&o.right>15)){
          if(blocked(o,x)||blocked(o,c.x))x=o.left<-15?6.8:o.right>15?-6.8:(c.x<0?-7.1:7.1)
          importance=6
+       }else if(o.type==='drone')continue
+       else if(o.light&&importance<3&&d<28&&Math.abs(c.x-o.x)<o.width*.51+1.24){
+         if(c.elite&&this.duel.rush)continue
+         if(d<22&&d>8)c.hop=.153
        }else if(importance<3&&o.type==='boost'&&Math.abs(o.x-c.x)<6&&f()<.23+.61*c.talent){
          x=o.x;importance=3
        }else if(o.type==='blade' && d<30&&d>6&&f()<.21+.67*c.talent)c.hop=.21
@@ -261,7 +295,7 @@ export class GrandPrix{
          const pos=this.road.moving(o,this.time+d/Math.max(25,c.v))
          if(o.type==='piston'&&pos.h>3.7)continue
          if(Math.abs(pos.x-x)<o.width*.5+1.7){
-           if(d<33&&f()<.17+.4*c.talent)c.hop=.17
+           if(d<33&&f()<(c.elite?.93:.17+.4*c.talent))c.hop=.17
            const gap=o.width*.5+2.84
            let side=c.x-pos.x>0?1:-1
            if(Math.abs(pos.x+side*gap)>frame.w-1.23)side=-side
@@ -278,7 +312,16 @@ export class GrandPrix{
  move(c,input){
    if(c.finish)return
    if(c.wreck){this.damage.repair(c);return}
+   if(!c.id&&c.rebuild){
+     this.duel.assemble()
+     if(c.s>=this.road.length){c.s=this.road.length;c.finish=this.time}
+     return
+   }
    const dt=STEP,human=!c.id,road=this.road
+   if(c.tumble>0){
+      c.tumble=dec(c.tumble,dt)
+      if(!c.tumble&&this.special&&this.special.wrecks<6&&this.damage.wreck(c,c.tumbleStyle))return
+   }
    if(c.fall){
       c.vy-=dt*41;c.h+=dt*c.vy;c.s+=dt*c.v*.19;c.roll+=dt*3
       if(this.time>=c.reset)this.rescue(c,false)
@@ -311,11 +354,9 @@ export class GrandPrix{
      }
    }
    const bank=f.bank
-   let cruise=human?(input.gas?style.speed:style.speed-4.7):c.pace
-   // A trailing rival can aim for a faster cruise. Acceleration, obstacles
-   // and traction still limit actual speed and movement every tick.
-   if(!human)cruise+=clamp((this.p.s-c.s)/54)*(4.4+18.4*c.talent*c.talent)
-   if(c.pad>0)cruise+=15
+   let cruise=human?(input.gas?style.speed:style.speed-4.7):pursuit(this,c)
+   if(c.pad>0)cruise+=human?15:9.5
+   if(c.returning)cruise=Math.max(cruise,98.4)
    if(brake)cruise=drift?44:19
    if(boost)cruise=Math.max(91,cruise+21)
    if(mag)cruise+=3.5
@@ -324,8 +365,8 @@ export class GrandPrix{
    if(c.web)cruise*=.27
    if(c.shock)cruise*=.43
    if(c.ember)cruise*=.71
-   const gain=brake?3.38*surface.grip:c.v>cruise?1.13:1.35
-   const thrust=human?style.thrust:29+c.talent*6
+   const gain=brake?3.38*surface.grip:c.v>cruise?1.13:human?1.35:c.elite?2.46:1.73
+   const thrust=human?style.thrust:c.elite?65:35+c.talent*9+(this.p.s-c.s>22?13:0)
    c.v=clamp(c.v+(clamp((cruise-c.v)*gain,-67,boost||special?65:thrust)-f.grade*(air?12:35))*dt,0,111)
    const limit=f.w-1.46
    const grip=human?style.grip:33.5
@@ -406,11 +447,15 @@ export class GrandPrix{
     if(c.lastHit===o.id&&c.impact>0)return
     c.lastHit=o.id
     const dir=Math.sign(c.x-o.x)||1
-    if(ram||c.invul||c.shield){
-      if(o.type==='block'||!c.id&&this.powers[3].active)
-        this.damage.break(o,!c.id&&this.powers[3].active?this.model:-1,!c.id)
+    if(ram||c.invul||c.shield||c.elite&&this.duel.rush){
+      if(o.type==='block'||!c.id&&this.powers[3].active||c.elite&&this.duel.rush)
+        this.damage.break(o,!c.id&&this.powers[3].active?this.model:c.elite&&this.duel.rush?8:-1,!c.id)
       c.impact=.26
       return
+    }
+    if(!c.id&&o.type!=='block'){
+       this.duel.harm(1,'barrier')
+       if(c.rebuild)return
     }
     c.flash=.27;c.knock=.32;c.impact=.65;c.invul=.67
     c.v=Math.max(16,c.v*(o.type==='block'?.58:.46))
@@ -450,6 +495,25 @@ export class GrandPrix{
        continue
      }
      if(this.broken.has(o.id)||c.lastHit===o.id&&c.impact)continue
+     if(o.type==='drone'){
+       if(c.id||Math.abs(ds)>2.72)continue
+       const target=this.road.moving(o,this.time)
+       if(Math.abs(c.x-target.x)<=o.width*.5+1.16&&Math.abs(c.h+.68-target.h)<o.height*.5+.745){
+          this.damage.break(o,this.powers[3].active?this.model:-1)
+       }
+       continue
+     }
+     if(o.light){
+       if(Math.abs(ds)>1.96+o.len*.5||Math.abs(dx)>o.width*.5+1.2||c.h>o.height+.33)continue
+       if(!c.id){
+          this.damage.break(o,this.powers[3].active?this.model:-1)
+       }else if(c.elite&&this.duel.rush){
+          this.damage.break(o,8,false)
+       }else if(c.lastHit!==o.id){
+          c.lastHit=o.id;c.vy=Math.max(c.vy,4.8);c.v*=.978
+       }
+       continue
+     }
      if(o.type==='blade'){
        if(c.h>1.48)continue
        const {angle}=this.road.moving(o,this.time)
@@ -507,6 +571,8 @@ export class GrandPrix{
       k.active=dec(k.active,STEP)
    }
    this.climate.sample(this.p.s,this.weather)
+   if(this.time>1.86)this.cruise=follow(this.cruise,clamp(this.p.v,48,96),1.17,STEP)
+   this.duel.tick()
    this.attack()
    for(const c of this.cars)this.move(c,input)
    this.contacts()

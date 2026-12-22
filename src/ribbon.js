@@ -4,12 +4,12 @@ import {Surface} from './surface.js'
 import {clamp,rng} from './data.js'
 
 const stripLength=132
-const accents=['#17caff','#ff521d','#eb31af']
-const lights=['#cbfbff','#ffec86','#32f9ff']
+const accents=['#17caff','#ff521d','#eb31af','#fd944f']
+const lights=['#cbfbff','#ffec86','#32f9ff','#ffe0a8']
 function asphalt(id){
  return texture(1024,1024,(g,w,h)=>{
    const f=rng(391+id),night=id===2
-   const base=id===0?[69,78,94]:night?[33,34,61]:[81,69,72]
+   const base=id===3?[80,77,79]:id===0?[69,78,94]:night?[33,34,61]:[81,69,72]
    const bits=g.createImageData(w,h)
    for(let x=0,i=0;x<w;x++){
       const edge=Math.abs(.5-x/w)*2
@@ -74,6 +74,18 @@ function asphalt(id){
      }
      g.restore()
    }
+   if(id===3){
+      for(const x of [503,517])fill(x,0,5,h,'#ffbc54')
+      for(let i=0;i<196;i++){
+         const lane=.18+.215*(i%4)
+         g.lineCap='round'
+         g.strokeStyle=i%2?'#1d0c1017':'#05071121';g.lineWidth=3+f()*7
+         const x=lane*1024+(i%3?36:-36)+f()*39,y=h*f()
+         g.beginPath();g.moveTo(x,y);g.lineTo(x+1.8,y+99*f());g.stroke()
+      }
+      for(const x of [0,993])fill(x,0,31,h,'#595354')
+      for(const x of [32,987])fill(x,0,5,h,'#fff0c6')
+   }
    shine(w*.54,172,'#abc8ff',night?'14':'11')
    for(let y of [0,512]){
      fill(0,y,w,2,'#030710c2');fill(0,y+2,w,1,'#cdd7e57d')
@@ -84,6 +96,18 @@ function wall(id,tunnel=false){
  return texture(1024,256,(g,w,h)=>{
    const night=id===2,c=accents[id],b=lights[id]
    const fill=(x,y,a,b,c)=>{g.fillStyle=c;g.fillRect(x,y,a,b)}
+   if(id===3&&!tunnel){
+     const r=rng(918)
+     fill(0,0,w,h,'#9e8d82')
+     for(let i=0;i<26500;i++)fill(r()*w,r()*h,r()*3,r()*6,i%2?'#433e3734':'#eee9db45')
+     for(const x of [0,512]){
+       fill(x,0,5,h,'#574e4e');fill(x+6,0,2,h,'#c6b9a6')
+       for(const y of [44,192])for(const dx of [53,459])fill(x+dx,y,9,9,'#6b5f54')
+       fill(x+170,27,160,31,'#29232a');fill(x+176,31,148,21,'#ffeacf');fill(x+181,32,117,18,'#f5893a')
+     }
+     fill(0,77,w,7,'#dfc6a2');fill(0,85,w,4,'#77695e');fill(0,183,w,73,'#58525362')
+     return
+   }
    fill(0,0,w,h,'#172031')
    if(tunnel){
      for(let x=0;x<w;x+=256){
@@ -134,9 +158,9 @@ export class Ribbon{
    this.scene=scene;this.chunks=[]
    const make=(map,lit=false)=>env.shade(new (lit?T.MeshLambertMaterial:T.MeshBasicMaterial)({map,vertexColors:true,side:T.DoubleSide}))
    this.surface=new Surface()
-   this.asphalt=[0,1,2].map(i=>this.surface.pave(make(asphalt(i),true)))
-   this.rail=[0,1,2].map(i=>make(wall(i)))
-   this.roof=[0,1,2].map(i=>make(wall(i,true)))
+   this.asphalt=[0,1,2,3].map(i=>this.surface.pave(make(asphalt(i),true)))
+   this.rail=[0,1,2,3].map(i=>make(wall(i)))
+   this.roof=[0,1,2,3].map(i=>make(wall(i,true)))
    this.flat=make(null)
  }
  setTrack(tr){

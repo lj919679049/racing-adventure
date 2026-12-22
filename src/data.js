@@ -4,7 +4,7 @@ export const ease=x=>(x=clamp(x),x*x*(3-2*x))
 export const follow=(a,b,k,t)=>lerp(a,b,1-Math.exp(-k*t))
 export const TAU=2*Math.PI
 export const STEP=1/120
-export const SECTOR=510
+export const SECTOR=500
 export const LENGTH=SECTOR*4
 export const COUNT=24
 export const pad=n=>String(n).padStart(2,'0')
@@ -37,9 +37,18 @@ export const WORLDS=[
  {title:'赤岩峡谷',bg:'mesa',id:'MESA',tint:'#ff9642',air:0xf7ae87,ambient:0xffddc8,key:0xffc375,sky:0xffb88a,
   chapters:['赤砂长坡','风蚀之环','飞越峡谷','落日之门'],intro:'峡谷飞桥 · 连续跳台'},
  {title:'霓虹夜城',bg:'midnight',id:'NIGHT',tint:'#eb75ff',air:0x423677,ambient:0xb6bdfa,key:0x9addff,sky:0x152057,
-  chapters:['星河湾区','幻彩隧道','夜幕回旋','终极直道'],intro:'霓虹高架 · 终夜冲刺'}
+  chapters:['星河湾区','幻彩隧道','夜幕回旋','终极直道'],intro:'霓虹高架 · 终夜冲刺'},
+ {title:'日落港城',bg:'marina',id:'PALMA',tint:'#ff9b6e',air:0xf8b194,ambient:0xffe6cb,key:0xffc786,sky:0xf9965b,
+  chapters:['棕榈大道','跨海公路','游艇码头','滨海酒店街'],intro:'棕榈海岸 · 从落日到蓝调时刻'}
 ]
-export const ROUTES=[{title:'全境大奖赛',worlds:[0,1,2],intro:'从海湾到夜城 · 12 个赛段'},...WORLDS.map((v,i)=>({...v,worlds:[i]}))]
+export const ROUTES=[{title:'全境大奖赛',worlds:[0,1,3,2],intro:'海湾、峡谷、港城、夜城 · 16 段'},...WORLDS.map((v,i)=>({...v,worlds:[i,i,i,i]}))]
+export const LAP_GROUPS=[
+ ['海湾','外岛','海崖','港口'],
+ ['赤岩','风谷','熔丘','台地'],
+ ['夜城','北环','星港','中城'],
+ ['西岸','群岛','南湾','东港']
+]
+export const DISTANCE=LENGTH*4
 export const NAMES=['疾风','环海','白夜','银线','极光','蓝焰','深潜','逆鳞','野火','急流','闪点','星火','空速','飞羽','凌空','雷驰','铁壁','风切','暮光','流星','雪隼','余烬','追日']
 export const BIG_KEY='F'
 export const CUT_TIME=1.22

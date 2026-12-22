@@ -2,11 +2,12 @@ import * as T from 'three'
 import {Parts,texture,PI2,radial} from './mesh.js'
 import {plants,cliffs} from './landscape.js'
 import {rng,LENGTH,TAU,clamp,WORLDS} from './data.js'
+import {bindMarina,planMarina,renderMarina,cityLamp} from './marina.js'
 import {Pool} from './pool.js'
 
 const aqua=0x18feff,pearl=0xf9ffff,gunmetal=0x24304b,shale=0x41475c,red=0xe51937
-const colors=[0x03bce8,0xff741c,0xbc29f8]
-const signal=[0x1dffff,0xffd336,0xf9289b]
+const colors=[0x03bce8,0xff741c,0xbc29f8,0x0b846f]
+const signal=[0x1dffff,0xffd336,0xf9289b,0xffb965]
 function sail(){
  const b=new Parts()
  b.add('hex','solid',0xf1f4ee,0,.15,0,10,2.23,2.87)
@@ -110,6 +111,7 @@ export class Scenery{
    const solid=shaded(new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}))
    const glow=shaded(new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide}))
    const mats={solid,glow}
+   bindMarina(p,sky,mats)
    plants(p,sky,solid)
    cliffs(p,sky,aggregate)
    for(const [name,fn] of Object.entries({sail,balloon,wheel,turbine,gateway}))p.bind(name,fn(),mats,50)
@@ -179,6 +181,7 @@ export class Scenery{
    }
    tr.map.forEach((id,i)=>{
      const base=i*LENGTH
+     if(id===3)planMarina(tr,base,add,clear)
      if(id===0){
         for(let d of [411,594,785,936]){
            add(base+d,'gateway')
@@ -230,7 +233,7 @@ export class Scenery{
  }
  update(s,t,eco,weather={snow:0,rain:0}){
    const snow=weather.snow>.45,rain=weather.rain>.4
-   const tr=this.track,p=this.pool
+   const tr=this.track,p=this.pool,dusk=tr.dusk(s)
    p.reset()
    for(const o of this.list){
       const d=o.s-s
@@ -272,6 +275,8 @@ export class Scenery{
              p.put('light',accent,side*(u*.84-.29),10.92,0,.22,6.8,.54,0,0,side*.706)
              p.put('pillar',gunmetal,side*u*.325,14.49,0,u*.73,.9,.91,0,0,-side*.19)
              p.put('light',pearl,side*u*.379,13.88,0,4.64,.29,.87,0,0,-side*.19)
+          }else if(o.lamp&&world===3){
+             cityLamp(p,a,side,eco,dusk+weather.rain*.46)
           }else if(o.lamp){
              p.put('pillar',gunmetal,a,4.12,0,.28,10.81,.34)
              p.put('pillar',gunmetal,a-side*1.49,9.56,0,3.6,.46,.95,0,0,-side*.12)
@@ -290,6 +295,7 @@ export class Scenery{
         }
         continue
       }
+      if(world===3&&renderMarina(this,o,t,d,eco,weather,dusk))continue
       if(kind==='cable'){
          const shoe=tr.point(o.s,x,h)
          this.beam(o.end,shoe,.174,0xffb993)

@@ -17,9 +17,9 @@ const mac='/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
       const {GrandPrix}=await import('/src/race.js')
       const {world}=window.test
       const caster=new T.Raycaster(),dir=new T.Vector3()
-      const counts={},examples=[]
+      const counts={},examples={}
       let cases=0,hit=0
-      for(const weather of [1,3])for(let course=0;course<4;course++){
+      for(const weather of [1,3])for(let course=0;course<5;course++){
          const tr=new Circuit(course)
          const g=new GrandPrix({course,circuit:tr,weather})
          g.time=2;g.p.v=68
@@ -62,7 +62,10 @@ const mac='/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
                         if(!caster.intersectObject(item.mesh,false).length)continue
                         counts[item.name]=(counts[item.name]||0)+1
                         hit++
-                        if(examples.length<20)examples.push([weather,course,s,side,mode,height,phone,item.name])
+                        if(counts[item.name]<=3){
+                           const pose=[weather,course,s,side,mode,height,phone,item.b.min.toArray().map(Math.round),item.b.max.toArray().map(Math.round)]
+                           ;(examples[item.name]??=[]).push(pose)
+                        }
                         break
                       }
                    }

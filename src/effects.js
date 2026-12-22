@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {bindDuel,duelFx,propFx} from './duel-fx.js'
 import {Pool} from './pool.js'
 import {Airflow} from './airflow.js'
 import {Combustion} from './combustion.js'
@@ -68,6 +69,7 @@ export class Effects{
     this.light=new Strokes(scene,true)
     this.ink=new Strokes(scene,false)
     const p=this.pool=new Pool(scene)
+    bindDuel(p)
     const energy=(opt={})=>new T.MeshBasicMaterial({transparent:true,blending:T.AdditiveBlending,depthWrite:false,fog:false,...opt})
     const map=radial([[0,1],[.17,.62],[.37,.27],[.7,.075],[1,0]])
     p.add('glare','plane',energy({map}),730,true).renderOrder=2
@@ -89,7 +91,10 @@ export class Effects{
    const f=this.rand
    let count=0,color=warm,duration=.57
    switch(e.kind){
-     case 'wreck':duration=.51;count=33;color=e.style===6?0xff4b24:0xffbb22;break
+     case 'wreck':duration=.52;count=35;color=e.style===6?0xff4b24:e.style===0?ice:0xffbb22;break
+     case 'prop':duration=e.object==='drums'?.71:.43;count=e.object==='drums'?36:14;color=e.object==='glass'?ice:e.object==='cache'?0xffc221:warm;break
+     case 'parry':case 'counter':case 'revive':case 'rebuild':count=32;color=ice;duration=.56;break
+     case 'struck':case 'dent':count=22;color=magenta;duration=.44;break
      case 'merge':duration=1.26;count=26;color=0xffcf3b;break
      case 'thrust':duration=.47;count=18;color=0xff273d;break
      case 'splinters':count=e.heavy?24:14;break
@@ -108,7 +113,7 @@ export class Effects{
    this.list.push({...e,duration})
    if(this.shards.length>344)return
    for(let i=0;i<count;i++){
-      const a=f()*TAU,v=5+f()*18,power=['slam','pulse','wreck','splinters'].includes(e.kind)
+      const a=f()*TAU,v=5+f()*18,power=['slam','pulse','wreck','splinters','prop','rebuild','revive','parry','counter','dent','struck'].includes(e.kind)
       this.shards.push({s:e.s,x:e.x,h:e.h+.37,born:e.time,
         vx:cos(a)*v,vs:sin(a)*v+(power?74:e.id?29:39),vh:f()*(power?30:18)+1,life:.21+f()*.55,
         color:i%4?color:0xffefab,r:.045+f()*.11,a})
@@ -150,6 +155,38 @@ export class Effects{
       }
     }
  }
+ // Short, curved showers of incandescent fragments follow the actual
+ // separation points of the tracked car, even during the exit ramp.
+ shearing(g){
+   const focus=g.focus
+   if(!focus||focus.weight<.01)return
+   const p=this.pool
+   for(const q of g.damage.items){
+      if(q.owner!==focus.hit.id||q.age>.254||!['panel','frame','hull'].includes(q.kind))continue
+      const heat=ease((.254-q.age)/.185)*focus.weight
+      const panel=q.kind==='panel'
+      const tint=panel?0xff7621:0xffbe40
+      const angle=q.ay+q.az*.51
+      const x=q.x+(panel?-q.side*.27:.51)*cos(angle),h=q.h+.082,s=q.s+.33*sin(angle)
+      p.at(this.tr.frame(s),x,h)
+      p.put('glare',tint,0,0,0,1.923*heat,.72*heat,1)
+      const count=this.eco?3:7
+      for(let j=0;j<count;j++){
+         const seed=13.531*q.id+j,age=q.age-.057*hash(seed)
+         if(age<.001)continue
+         const theta=seed*5.67,v=5+19*hash(seed+147)
+         const reach=Math.min(.044,age*.66)
+         const path=[]
+         for(let n=0;n<4;n++){
+            const t=age-reach*(1-n/3)
+            path.push(this.point(s-((q.vs*.21+17*hash(seed-54))*t),
+               x+(cos(theta)*v-q.vx*.47)*t,h+(sin(theta)*v-q.vy*.27)*t-17*t*t))
+         }
+         this.light.line(path,.049+j*.005,tint,heat)
+         this.light.line(path,.021,white,heat*.93)
+      }
+   }
+ }
  wake(g){
    const q=g.p,t=g.time,p=this.pool,k=g.powers
    const power=k[3].active>0,nitro=!!(q.pad||k[0].active)
@@ -183,7 +220,7 @@ export class Effects{
        }
      }
    }
-   if((slip||q.shield)&&!power){
+   if((slip||q.shield)&&!power&&!q.rebuild){
      p.at(this.tr.frame(q.s),q.x,q.h+.49)
      p.put('field',0x8b48ff,0,0,0,4.87,3.57,5.58)
      p.put('facet',0x598eff,0,0,0,5.41,3.87,5.7,0,t*1.31)
@@ -204,6 +241,18 @@ export class Effects{
  }
  burst(e,t,g){
     const a=t-e.time,u=clamp(a/e.duration),k=1-u,p=this.pool
+    if(e.kind==='prop')return propFx(this,e,u,g)
+    if(['revive','counter','parry','rebuild','struck'].includes(e.kind)){
+       const q=g.p,c=e.kind==='struck'?magenta:e.kind==='revive'?0x8affd6:ice
+       p.at(this.tr.frame(q.s),q.x,q.h+.57)
+       const w=2.36+8.96*Math.sqrt(u)
+       p.put('orbit',c,0,0,0,w,w*.88,1,PI2)
+       p.put('glare',c,0,.084,0,7.136*k,4.61*k,1)
+       for(let j=0;j<4;j++){
+          const a=j*1.57+t*3.66
+          p.put('core',c,cos(a)*w*.42,.43+u,sin(a)*w*.42,.136*k,3.27*k,.17*k,.94*sin(a),0,-.94*cos(a))
+       }
+    }
     if(e.kind==='thrust'){
        const q=g.p
        for(let j=-2;j<=2;j++){
@@ -227,14 +276,23 @@ export class Effects{
        p.put('glare',0xffc127,0,0,0,13*k,3.86*k,1)
     }
     if(e.kind==='wreck'||e.kind==='splinters'){
-       const s=e.s+Math.min(93,g.p.v)*a*.77,sig=e.style===6?0xff2446:0xffac24
+       const s=e.s+Math.min(93,g.p.v)*a*.77,sig=e.style===6?0xff2446:e.style===0?0x089dff:0xffac24
        p.at(this.tr.frame(s),e.x,e.h+.47+a*2.9)
-       p.put('glare',sig,0,0,0,11.62*k,9.26*k,1)
-       p.put('glare',0xffe7b9,0,0,.14,15*k,1.22*k,1)
+       const strength=k*(1-(g.focus?.weight||0)*(g.focus?.hit.id===e.id?.31:.65))
+       p.put('glare',sig,0,0,0,10.54*strength,7.26*strength,1)
+       if(e.kind==='wreck'&&g.focus?.hit.id===e.id){
+          const a=1.7+Math.sqrt(u)*7
+          p.put('orbit',sig,0,0,-.36,a,a,1,.32,.46*e.side)
+          for(let j=0;j<6;j++){
+             const x=cos(j*2.4)*a*.34,y=sin(j*2.4)*a*.25
+             p.put('smoke',0x393344,x,y,-.87,1.26+u,1.41+u,1)
+          }
+       }
+       p.put('glare',0xffe7b9,0,0,.14,13*strength,1.016*strength,1)
        for(let i=0;i<(e.kind==='wreck'?21:9);i++){
           const b=i*2.4+e.x,r=(1.3+hash(i+9)*6)*Math.sqrt(u)
           const x=Math.cos(b)*r,y=Math.sin(b)*r*.78
-          p.put('core',i%3?0xffb530:white,x,y,0,.059*k,r*.765*k,.124*k,0,0,b-PI2)
+          p.put('core',i%3?0xffb530:white,x,y,0,.064*strength,r*.79*strength,.124*k,0,0,b-PI2)
        }
     }
     if(e.kind==='slam'||e.kind==='pulse'){
@@ -545,6 +603,8 @@ export class Effects{
    p.reset()
    for(const k of [this.ink,this.light]){k.eye=camera.position;k.n=0}
    this.wake(g)
+   this.shearing(g)
+   duelFx(this,g)
    if(g.powers[3].active){
       const u=t-g.special.at,fade=clamp(Math.min(g.powers[3].active*3.61,.42+u*4.2))
       this[['tornado','slicer','burner','electric','web','armor','deathDance','slipstream'][g.model]](g,u,fade)

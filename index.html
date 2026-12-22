@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
   <meta name="theme-color" content="#080e1c">
-  <meta name="description" content="八款迷你四驱车，亲手开盒组装。在晴、雨、雪中与 23 位对手同场竞技，释放专属绝技，争夺全境大奖赛冠军。">
+  <meta name="description" content="开盒组装八款迷你四驱车，在 5 条 8 公里赛道上与劲敌较量。击碎路障，反击追袭，冲过日落港城。">
   <title>赛车大冒险 · MINI 4WD</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' fill='%2308101d' rx='10'/%3E%3Cpath d='M4 33 17 12h23L26 34h-9l9-14h-4L13 33z' fill='%23dcff22'/%3E%3C/svg%3E">
   <script id="file-launch">if(location.protocol==='file:')location.replace(new URL('赛车大冒险.html',location.href))</script>
@@ -65,7 +65,7 @@
         <button data-action="skipBuild" id="skipBuild" hidden>跳过动画<span data-ico="next"></span></button>
         <button id="route" data-action="tracks" hidden>
           <span class="route-symbol" data-ico="route"></span>
-          <span class="journey"><b id="routeTitle">全境大奖赛</b><small id="length">6.12 KM</small></span>
+          <span class="journey"><b id="routeTitle">全境大奖赛</b><small id="length">8.00 KM</small></span>
           <span data-ico="change"></span>
         </button>
         <button class="primary" data-action="go" id="start" hidden><span data-ico="flag"></span>开始竞赛</button>
@@ -89,6 +89,18 @@
       <button data-action="camera" data-ico="camera" title="切换镜头 C" aria-label="切换镜头"></button>
       <button data-action="pause" data-ico="pause" title="暂停 P" aria-label="暂停"></button>
     </nav>
+    <div id="battle">
+      <div id="armor" aria-label="车身耐久">
+        <svg viewBox="0 0 24 26" aria-hidden="true"><path d="m12 1 10 4v8q-1 7-10 12Q3 20 2 13V5z" fill="currentColor"/><path d="M10 6h4v5h4v4h-4v4h-4v-4H6v-4h4z" fill="#061420"/></svg>
+        <i></i><i></i><i></i>
+      </div>
+      <div id="competitor"><strong>夜隼</strong><span id="versus"></span></div>
+    </div>
+    <div id="alert" role="status" hidden><b id="alertName"></b><span id="alertAction"></span><i></i></div>
+    <div id="shot" hidden>
+       <div id="moment"><em>击毁瞬间</em><span id="slowRate"></span></div>
+       <div id="finishMove"></div>
+    </div>
     <div id="impactCount" hidden></div>
     <div id="notice" role="status" hidden></div>
     <div id="forecast" hidden></div>

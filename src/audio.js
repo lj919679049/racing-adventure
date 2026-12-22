@@ -117,6 +117,54 @@ export class EngineAudio{
        this.noise(468,4377,.69,.491);this.note(144,1273,.396,.143,0,'triangle')
        this.note(604,2416,.731,.104,.11);this.note(136,67,.576,.29)
        break
+     case 'lock':
+       this.note(484,673,.18,.105,0,'square')
+       this.note(551,742,.176,.095,.259,'square')
+       this.noise(471,2122,.5,.15)
+       break
+     case 'volley':this.noise(7200,380,.344,.371);this.note(930,122,.41,.177,0,'sawtooth');break
+     case 'struck':case 'dent':
+       this.note(278,36,.47,.29);this.noise(1691,134,.35,.436)
+       break
+     case 'evade':this.noise(763,3346,.28,.196);break
+     case 'counter':case 'parry':
+       this.noise(1763,5641,.38,.304)
+       this.note(391,1173,.431,.17);this.note(587,1568,.376,.129,.052)
+       break
+     case 'rebuild':
+       this.note(347,37,.68,.412,0,'triangle');this.noise(3040,138,.62,.492)
+       for(let j=0;j<4;j++)this.note(261*2**(j/12),392*2**(j/12),.18,.117,.542+j*.137)
+       this.noise(128,4276,.674,.213,.586)
+       break
+     case 'revive':
+       this.note(91,560,.68,.25,0,'triangle')
+       for(let j=0;j<4;j++)this.note(hz(66+j*3),hz(78+j*3),.47,.143,j*.049)
+       this.noise(451,5806,.63,.31)
+       break
+     case 'drone':case 'glass':case 'tyres':case 'cache':case 'drums':{
+       const now=this.ctx.currentTime
+       if(now-(this.lastObject??-3)<.093)break
+       this.lastObject=now
+       if(name==='glass'){
+          this.noise(9531,3012,.41,.38)
+          for(let j=0;j<7;j++)this.note(2109+277*j,1641+229*j,.265,.038,j*.021)
+       }else if(name==='drums'){
+          this.noise(651,32,.69,.74);this.note(138,25,.73,.421);this.noise(6404,251,.35,.21)
+       }else if(name==='tyres'){
+          this.noise(518,105,.25,.33);this.note(130,51,.33,.17,.09,'triangle')
+       }else if(name==='drone'){
+          this.noise(2712,240,.29,.51);this.note(750,89,.48,.11,0,'triangle')
+          for(const [i,m] of [76,88,95].entries())this.note(hz(m),hz(m),.22,.095,.074+i*.055)
+       }else{
+          for(const [i,m] of [71,78,83].entries())this.note(hz(m),hz(m),.315,.134,i*.071)
+       }
+       break
+     }
+     case 'slow':
+       this.note(113,19,1.23,.44);this.noise(478,58,1.12,.46)
+       this.noise(218,4373,.49,.34,.732)
+       for(let i=0;i<5;i++)this.note(1630+424*i,274+86*i,.664,.062,.066*i,'triangle')
+       break
      case 'wreck':
        this.note(149,39,.45,.41);this.noise(2191,154,.31,.671)
        for(let j=0;j<5;j++)this.note(635+j*181,264+j*53,.196,.095,.039*j,'triangle')
@@ -184,7 +232,9 @@ export class EngineAudio{
        }
        this.stormCycle=cycle
     }
-    const n=70+1.57*s+Math.min(23,s%24)*3.14+Math.sin(t*27)*1.4
+    const focus=g.focus?.weight||0
+    this.music.gain.setTargetAtTime(.62-.47*focus,t,.08)
+    const n=(70+1.57*s+Math.min(23,s%24)*3.14+Math.sin(t*27)*1.4)*(1-focus*.71)*(p.rebuild?.39:1)
     this.parts.forEach((o,i)=>o.frequency.setTargetAtTime(n*[.51,1.003,2.016][i],t,.057))
     this.motor.gain.setTargetAtTime(waiting?.06:lerp(.043,.124,clamp(s/99)),t,.06)
     if(!waiting&&this.settings.music)this.musicStep(g)

@@ -15,7 +15,7 @@ const duration=(prep+n+1)/rate
 const sampling=44100
 const totalSamples=Math.ceil(sampling*duration)
 const clip=!!process.env.CLIP
-const W=Number(process.env.W||1600),H=Number(process.env.H||900)
+const W=Number(process.env.W||1920),H=Number(process.env.H||1080)
 const output=folder+'/movie60'
 fs.mkdirSync(output,{recursive:true})
 async function film(){
@@ -26,8 +26,9 @@ async function film(){
   const ctx=await browser.newContext({offline:true,viewport:{width:W,height:H},deviceScaleFactor:1})
   const page=await ctx.newPage()
   const cdp=await ctx.newCDPSession(page)
-  page.on('pageerror',e=>console.log('js',e.message.slice(0,1400)))
-  page.on('console',m=>{if(m.type()==='error')console.error('page',m.text().slice(-800))})
+  const errors=[]
+  page.on('pageerror',e=>errors.push(e.message.slice(0,320)))
+  page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(-340))})
   await page.addInitScript(({sampling,totalSamples,prep,rate})=>{
     const first=10000-1000*prep/rate
     let t=first,idx=0,pending=new Map()
@@ -98,16 +99,18 @@ async function film(){
      viewer.audio.enable()
   })
   let frame=0,time=0
-  const log=[]
+  const log=[],chapters=[]
+  const chapter=title=>chapters.push({title,start:frame})
   const step=async(n=1,keys=[])=>{
     time+=n
     return page.evaluate(([t,k,f])=>{
       window.tick(t,k,f)
-      return [viewer.state,viewer.g?.time?.toFixed(2),viewer.g?.p.s,viewer.g?.p.rank,viewer.g?.stats.special,viewer.g?.cut?.t]
+      return [viewer.state,viewer.g?.time?.toFixed(2),viewer.g?.p.s,viewer.g?.p.rank,viewer.g?.stats.special,viewer.g?.focus?.age.toFixed(2),viewer.g?.duel.lock.toFixed(2),viewer.g?.p.rebuild.toFixed(2)]
     },[time,keys,frame])
   }
   const capture=async(nam='',keys=[])=>{
     const data=await step(1,keys)
+    if(errors.length)throw Error(errors[0])
     if(nam){log.push([frame,nam,...data]);console.log(frame,nam,...data)}
     if(clip||nam){
        const {data}=await cdp.send('Page.captureScreenshot',{format:'jpeg',quality:94,fromSurface:true,optimizeForSpeed:true})
@@ -116,6 +119,7 @@ async function film(){
        if(clip&&!encoder.stdin.write(jpg))await once(encoder.stdin,'drain')
     }
     frame++
+    return data
   }
   const take=async (len,map={})=>{
     for(let j=0;j<len;j++)await capture(map[j]||'')
@@ -126,101 +130,145 @@ async function film(){
   }
   await page.waitForFunction(()=>!!window.viewer.shop.lid,null,{polling:20})
   await step(0)
-  await take(68,{54:'garage'})
-  await select(6);await take(52,{39:'diospada-box'})
-  await select(7);await take(71,{52:'bergkaiser-box'})
-  await click('#openKit')
-  await take(89,{20:'opening',76:'tray'})
-  await click('#partNav [data-id="4"]')
-  await take(32,{19:'motor'})
-  await click('#buildKit')
-  await take(354,{69:'exploded',121:'axle',165:'wheels',252:'canopy',334:'assembled'})
-  await page.evaluate(()=>{viewer.shop.velocity=2.86})
-  await take(49)
-  await click('#route');await take(62,{41:'courses'})
-  const entries=[
-    // model, course, weather, pre-roll in game seconds, take frames, slug
-    [7,0,1,1.31,405,'union'],
-    [6,1,3,1.33,407,'death-dance'],
-    [0,1,1,1.18,353,'cyclone'],
-    [1,2,1,2.37,339,'sonic'],
-    [2,3,2,1.76,347,'blaze'],
-    [3,2,3,2.82,329,'cobra'],
-    [4,3,1,3.21,354,'spider'],
-    [5,2,1,25,418,'gigant']
-  ]
-  for(const [id,course,weather,seconds,frames,key] of entries){
-    if(id!==7){
-      await page.evaluate(i=>{
-        viewer.settings.sound=false;viewer.audio.mute();viewer.home()
-        viewer.pick(i);viewer.setBench('ready')
-      },id)
-      await step(2);await click('#route')
-    }
-    await click('[data-action=choose][data-id="'+course+'"]')
-    await page.evaluate(([i,w])=>{
-       viewer.settings.weather=w
-       const f=Math.random
-       Math.random=()=>{Math.random=f;return (i===7?17:150)/0x10000000}
-    },[id,weather])
-    await click('#start')
+  // The workshop contact sheet is separate from the race highlights.
+  if(!clip){
+    await take(68,{54:'garage'})
+    await select(6);await take(52,{39:'diospada-box'})
+    await select(7);await take(71,{52:'bergkaiser-box'})
+    await click('#openKit')
+    await take(89,{20:'opening',76:'tray'})
+    await click('#partNav [data-id="4"]')
+    await take(32,{19:'motor'})
+    await click('#buildKit')
+    await take(354,{69:'exploded',121:'axle',165:'wheels',252:'canopy',334:'assembled'})
+    await page.evaluate(()=>{viewer.shop.velocity=2.86})
+    await take(49)
+    await click('#route');await take(62,{41:'courses'})
+  }
+  const boot=async(id,course,weather,seed=150,start=0,replay=true,grid=false)=>{
+    await page.evaluate(([id,course,weather,replay])=>{
+      const a=viewer
+      a.settings.sound=false;a.audio.mute();a.home()
+      a.pick(id);a.setBench('ready');a.selectTrack(course)
+      a.settings.weather=weather;a.settings.replay=replay
+      a.begin()
+    },[id,course,weather,replay])
     for(let j=0;j<6;j++)await step(0)
-    if(id===7){
-       for(let j=0;j<171+Math.round(seconds*60);j++){
-          await capture(j===9?'start':j===185?'takeoff':j===239?'race':'',j===132?[['KeyW',1]]:[])
-       }
-    }else{
-       await step(1,[['KeyW',1]])
-       let metrics
-       const limit=id===5?760:106
-       for(let j=0;j<limit;j++){
-          const keys=[]
-          if(metrics&&(id===5?metrics[2]>1426:Number(metrics[1])>=seconds-.68))break
-          if(id===5){
-             if(metrics?.[2]>20)keys.push(['ShiftLeft',2])
-             keys.push(['KeyQ',2])
-          }
-          metrics=await step(5,keys)
-       }
-       await page.evaluate(()=>{viewer.settings.sound=true;viewer.audio.enable();viewer.audio.next=0})
-       await take(41,{26:key+'-intro'})
-    }
+    await page.evaluate(([model,course,weather,seed,start,grid])=>{
+      const a=viewer
+      if(a.busy||!a.g)throw Error('Race unavailable')
+      const g=a.g=new a.g.constructor({model,circuit:a.tr,course,weather,seed})
+      const hold={gas:true}
+      // Advance the actual race to the edit point. No changes to car
+      // positions, cooldowns, ranks, durability or the list of objects.
+      if(start>200){
+        while(!g.ended&&(g.p.s<start||g.p.rebuild||g.p.fall)){
+           g.advance(.05,hold);g.events.length=0
+        }
+      }else g.advance(start,hold)
+      if(g.ended)throw Error('Start too late')
+      g.events.length=0
+      a.world.setup(g);a.hud.load(model,g.road)
+      a.grid=grid?2.85:0;a.goto(grid?'grid':'run');a.keys.add('KeyW')
+      a.world.follow(g,a.w,a.h,1,grid?1:0,0)
+      a.settings.sound=true;a.audio.enable();a.audio.next=0
+      if(grid)a.audio.cue('count')
+      a.last=window.tau
+      a.draw(0)
+    },[id,course,weather,seed,start,grid])
+  }
+  const burst=async(key,frames,finish=false)=>{
+    const marks={31:'cut',78:'flare',88:'strike',98:'shatter',105:'hit',111:'impact',120:'burst',130:'close',145:'action',160:'drums',169:'rush',177:'jump',186:'wave',203:'streak',222:'speed',245:'chase',259:'trail',276:'surge',309:'last',346:'road',390:'after'}
     for(let j=0;j<frames;j++){
-       const keys=[]
-       if(j===0)keys.push(['KeyF',2])
-       if(j>=290&&id===5&&j%6===0)keys.push(['ShiftLeft',2])
-       const marks={31:'cut',88:'strike',102:'hit',111:'impact',125:'burst',145:'action',169:'rush',186:'wave',203:'streak',259:'trail',309:'last'}
-       const name=marks[j]||(j===frames-1?'exit':'')
-       await capture(name?key+'-'+name:'',keys)
+      const keys=[]
+      if(j===0)keys.push(['KeyF',2])
+      if(finish&&j>=100&&(j-100)%3===0)keys.push(['ShiftLeft',2])
+      const name=marks[j]||(j===frames-1?'exit':'')
+      const state=await capture(name?key+'-'+name:'',keys)
+      if(state[0]==='results')break
     }
+    const shot=await page.evaluate(()=>{
+      const g=viewer.g,s=g.stats
+      return {casts:s.casts[3],focus:g.shownCast!=null,hits:s.special,ko:s.wrecks,props:s.broken,drums:s.barrels}
+    })
+    console.log('shot',key,JSON.stringify(shot))
+    if(!shot.casts||!shot.hits)throw Error('Missed cast '+key)
   }
-  for(let j=0;j<242;j++){
-    const st=await page.evaluate(()=>viewer.state)
-    if(st==='results'){
-      await take(86,{48:'finish'})
-      break
-    }
-    await capture(j===12?'final':'')
+  chapter('日落港城 · 冲锋龙卷风')
+  await boot(0,4,1,150,0,true,true)
+  for(let j=0;j<180;j++){
+    const result=await capture(j===11?'start':'')
+    if(result[0]==='run')break
   }
+  await take(80,{13:'takeoff',66:'race'})
+  await burst('cyclone',391)
+  chapter('神剑号 · 死亡之舞')
+  await boot(6,1,3,150,.55)
+  await take(47,{27:'death-dance-intro'})
+  await burst('death-dance',381)
+  chapter('夜隼来袭 · 车身重组与复活')
+  await boot(7,4,1,149,5.5)
+  await take(351,{5:'port',83:'find',123:'lock',146:'volley',158:'attack',169:'wound',184:'dismantle',201:'rebuild',221:'return',237:'rejoin',258:'revive',294:'shield',337:'recovery'})
+  if(!await page.evaluate(()=>viewer.g.stats.revives===1&&!viewer.g.p.rebuild))throw Error('Missed rebuild')
+  chapter('打断蓄力 · 脉冲反制')
+  await boot(0,4,1,150,5.85)
+  await take(88,{47:'warning',81:'target'})
+  await capture('counter-tap',[['KeyE',2]])
+  await take(85,{15:'counter',41:'repel',72:'evade'})
+  if(!await page.evaluate(()=>viewer.g.stats.counters))throw Error('Missed counter')
+  // Take out a passing supply drone with an ordinary jump on the bridge.
+  chapter('跨海公路 · 跳跃击落靶机')
+  await boot(0,4,1,149,808)
+  await take(99,{9:'bridge',63:'drone',93:'approach'})
+  await capture('hop',[['Space',2]])
+  await take(72,{10:'air',16:'crush',24:'rotor',36:'gain',58:'landing'})
+  if(!await page.evaluate(()=>viewer.g.stats.drones===1))throw Error('Missed the drone')
+  // Alternate the player's slow-motion preference between race clips.
+  for(const [id,course,weather,start,count,key,replay] of [
+     [1,2,1,.75,331,'sonic',false],
+     [2,3,2,.75,338,'blaze',false],
+     [3,2,3,.75,335,'cobra',true],
+     [4,3,1,1350,339,'spider',false],
+     [5,4,0,4510,406,'gigant',true]
+  ]){
+    chapter(['飓风音速 · 音速风刃','新三角箭 · 烈焰飞墙','疾速眼镜蛇 · 电光跑法','蜘蛛王 · 真空蜘蛛网','巨无霸 · 重锤震地'][id-1])
+    await boot(id,course,weather,150,start,replay)
+    await take(35,{21:key+'-intro'})
+    await burst(key,count)
+  }
+  chapter('铁狼号 · 合体气流与冲线')
+  await boot(7,4,1,151,7412)
+  await burst('union',780,true)
+  if(!await page.evaluate(()=>viewer.state==='results'&&viewer.g.p.rank===1))throw Error('Missed finish')
+  await take(120,{68:'finish'})
+  if(frame>n)throw Error('Audio buffer too short')
   console.log('Final',frame,'frames',frame/rate,'seconds')
-  fs.writeFileSync(folder+'/timeline.json',JSON.stringify({frame,rate,log}))
+  fs.writeFileSync(folder+'/timeline.json',JSON.stringify({frame,rate,log,chapters}))
   if(clip){
     const wait=once(encoder,'close')
     encoder.stdin.end()
     const [code]=await wait
     if(code!==0)throw Error('ffmpeg exit '+code)
     const len=await page.evaluate(()=>window.audioBytes())
+    const samples=Math.round(frame*sampling/rate)
+    if(len<samples)throw Error('Truncated audio')
     console.log('audio',len)
     const fd=fs.openSync(folder+'/mix.pcm','w')
-    for(let start=0;start<frame*sampling/rate;start+=128000){
-      const data=await page.evaluate(([start,n])=>window.audioChunk(start,n),[start,Math.min(frame*sampling/rate-start,128000)])
+    for(let start=0;start<samples;start+=128000){
+      const data=await page.evaluate(([start,n])=>window.audioChunk(start,n),[start,Math.min(samples-start,128000)])
       fs.writeSync(fd,Buffer.from(data,'base64'))
     }
     fs.closeSync(fd)
+    const marks=[';FFMETADATA1']
+    for(const [i,ch] of chapters.entries()){
+      marks.push('[CHAPTER]','TIMEBASE=1/'+rate,'START='+ch.start,'END='+(chapters[i+1]?.start||frame),'title='+ch.title)
+    }
+    fs.writeFileSync(folder+'/chapters.txt',marks.join('\n')+'\n')
     const audio=spawn('ffmpeg',['-loglevel','error','-y','-i',folder+'/scene.mp4',
       '-f','s16le','-ar','44100','-ac','2','-i',folder+'/mix.pcm',
+      '-f','ffmetadata','-i',folder+'/chapters.txt','-map','0:v:0','-map','1:a:0','-map_chapters','2',
       '-c:v','copy','-c:a','aac','-b:a','192k','-movflags','+faststart',
-      '-metadata','title=赛车大冒险 · 八车组装与大招实机演示',folder+'/gameplay.mp4'],{stdio:'inherit'})
+      '-metadata','title=赛车大冒险 · 劲敌对决与击毁慢放实机演示',folder+'/gameplay.mp4'],{stdio:'inherit'})
     const [mux]=await once(audio,'close')
     if(mux!==0)throw Error('audio mix exit '+mux)
   }

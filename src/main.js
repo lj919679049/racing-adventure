@@ -2,6 +2,7 @@ import * as T from 'three'
 import {makeRenderer,World} from './world.js'
 import {skies} from './horizon.js'
 import {GrandPrix} from './race.js'
+import {advanceScene} from './impact.js'
 import {Circuit} from './track.js'
 import {CARS,BADGES,ORIGINS,SKILLS,ROUTES,WORLDS,LENGTH,clamp,pad,asset,timer} from './data.js'
 import {icons,icon} from './icons.js'
@@ -11,24 +12,32 @@ import {EngineAudio} from './audio.js'
 import {Workshop,COMPONENTS,STAGES} from './workshop.js'
 import {CLIMATES} from './conditions.js'
 
-const key='mini4wd-save-v1'
+const key='mini4wd-save-v3'
 const load=()=>{
  let v
- try{v=JSON.parse(localStorage.getItem(key))}catch{}
+ try{
+   v=JSON.parse(localStorage.getItem(key))
+   if(!v){
+     const earlier=JSON.parse(localStorage.getItem('mini4wd-save-v1'))
+     if(earlier)v={...earlier,records:{}}
+   }
+ }catch{}
  const index=(n,a)=>Number.isInteger(n)&&a[n]?n:0
  const requested=new URLSearchParams(location.search).get('car')?.toUpperCase()
  const featured=BADGES.indexOf(requested)
+ const slug=new URLSearchParams(location.search).get('course')
+ const track=ROUTES.findIndex(m=>(m.bg||'grand')===slug)
  const records={}
- for(let i=0;i<4;i++){
+ for(let i=0;i<ROUTES.length;i++){
    const q=v?.records?.[i]
    if(!q||!CARS[q.car]||![q.time,q.rank,q.max].every(Number.isFinite)||!Number.isInteger(q.car))continue
    records[i]={car:q.car,time:q.time,rank:q.rank,max:q.max}
  }
  return {
-   model:featured<0?index(v?.model,CARS):featured,course:index(v?.course,ROUTES),records,
+   model:featured<0?index(v?.model,CARS):featured,course:track<0?index(v?.course,ROUTES):track,records,
    weather:index(v?.weather,CLIMATES),
    built:CARS.map((_,i)=>v?.built?.[i]===true),
-   sound:v?.sound!==false,music:v?.music!==false,
+   sound:v?.sound!==false,music:v?.music!==false,replay:v?.replay!==false,
    reduced:v?.reduced??matchMedia('(prefers-reduced-motion:reduce)').matches,
    quality:index(v?.quality,[1,1,1]),camera:index(v?.camera,[1,1,1]),
    input:index(v?.input,[1,1,1])
@@ -175,6 +184,13 @@ export class Adventure{
  selectTrack(id){
    if(!ROUTES[id])return
    this.settings.course=id;this.save()
+   if(location.protocol.startsWith('http')){
+      const url=new URL(location.href)
+      if(url.searchParams.has('course')){
+         url.searchParams.set('course',ROUTES[id].bg||'grand')
+         try{history.replaceState(history.state,'',url)}catch{}
+      }
+   }
    txt('routeTitle',ROUTES[id].title)
    txt('length',courseLength(id))
  }
@@ -218,6 +234,7 @@ export class Adventure{
    s[k]=typeof s[k]==='boolean'?!s[k]:(s[k]+1)%(k==='weather'?CLIMATES.length:3)
    if(k==='sound'){if(s.sound)this.audio.enable();else this.audio.mute();this.soundUI()}
    if(k==='reduced'&&this.g)this.g.reduced=s.reduced
+   if(this.g&&(s.reduced||!s.replay))this.g.focus=null
    if(k==='quality'){this.quality=1;this.resize()}
    if(k==='input')this.touchUI()
    if(k==='camera'&&this.world)this.world.mode=s.camera
@@ -240,7 +257,7 @@ export class Adventure{
      this.world.setup(this.g)
      this.hud.load(model,this.tr)
      this.audio.beat=0;this.audio.next=0
-     this.finishTime=0;this.impactSlow=0;this.lastWreck=-3;this.grid=2.85;this.replayStart=0
+     this.finishTime=0;this.lastWreck=-3;this.grid=2.85;this.replayStart=0
      this.draw(0);this.audio.cue('count')
      this.last=0;this.secs=this.frames=0
      this.busy=false
@@ -417,25 +434,27 @@ export class Adventure{
    const titles={pause:'比赛暂停',settings:'设置',help:'操作指南',record:'赛道纪录',tracks:'选择赛道',results:g?.p.rank===1?'夺得冠军':'比赛结束'}
    txt('title',titles[kind])
    const data=el('content')
+   el('panel').dataset.dialog=kind
    const car=CARS[s.model]
    if(kind==='pause'){
      data.innerHTML='<p>'+ROUTES[s.course].title+'　'+g.spec.name+'　'+timer(g.time)+'</p><div class="menu-list">'+action('resume','继续比赛','primary')+'<div class="pair">'+action('help','操作指南')+action('settings','设置')+'</div>'+action('go','重新开始')+action('home','返回车库')+'</div>'
    }
    if(kind==='tracks'){
      data.innerHTML='<div class="routes">'+ROUTES.map((route,i)=>{
-        return '<button data-action="choose" data-id="'+i+'" aria-pressed="'+(i===s.course)+'" class="'+(i===s.course?'chosen':'')+'"><span class="route-image">'+route.worlds.map(n=>'<img alt="" src="'+asset(WORLDS[n].bg+(s.weather===3?'-winter':'')+'.webp')+'">').join('')+'</span><span class="route-text"><b>'+route.title+'</b><small>'+route.intro+'</small></span><span class="route-km">'+courseLength(i)+'</span></button>'
+        return '<button data-action="choose" data-id="'+i+'" aria-pressed="'+(i===s.course)+'" class="'+(i===s.course?'chosen':'')+'"><span class="route-image">'+[...new Set(route.worlds)].map(n=>'<img alt="" src="'+asset(WORLDS[n].bg+(s.weather===3&&n!==3?'-winter':'')+'.webp')+'">').join('')+'</span><span class="route-text"><b>'+route.title+'</b><small>'+route.intro+'</small></span><span class="route-km">'+courseLength(i)+'</span></button>'
      }).join('')+'</div><p>天气 · '+CLIMATES[s.weather]+'　可在设置中切换。雨雪天注意提前转向。</p>'
    }
    if(kind==='settings'){
       data.innerHTML='<div class="setting-list">'+[
        ['sound','声音','引擎、碰撞与技能音效'],['music','背景音乐','随赛段切换节奏'],['camera','跟车镜头','赛中可按 C 切换',names],
-       ['weather','天气','下一场生效。随机大奖赛会遇到晴、雨、雪',CLIMATES],
+       ['weather','天气','下一场生效，港城默认有阵雨',CLIMATES],
+       ['replay','击毁慢放','特写跟拍对手解体，减弱动效时自动关闭'],
        ['quality','画质','卡顿时可以切到流畅模式',qualities],['input','操作方式','触屏模式会显示摇杆和跳跃键',controls],
        ['reduced','减弱动效','关闭震屏，缩短大招特写']
       ].map(([id,label,note,options])=>'<div class="setting"><div><b>'+label+'</b><small>'+note+'</small></div><button data-action="option" data-setting="'+id+'" class="switch '+(s[id]&&!options?'on':'')+'">'+(options?options[s[id]]:s[id]?'开启':'关闭')+'</button></div>').join('')+'</div>'+action('close','完成','primary')
    }
    if(kind==='help'){
-     data.innerHTML='<p class="help-keys">左右滑动选车，打开车盒，点选零件查看细节。一键组装后可拖动查看赛车，选好大奖赛再出发。已组装的车型下次可直接使用。<br><strong>自动前进，率先冲线获胜。</strong><br>'+(this.touch?'用左摇杆转向，上推加速，下拉刹车。双箭头跳跃，回转键复位。':'A / D 或左右方向键转向，W 加速，S 刹车。空格跳跃，R 复位，C 换镜头，P 暂停，M 静音。')+' 刹车转向积攒漂移，过半后松开刹车即可加速。</p><div class="skill-guide">'+[...SKILLS,car].map((k,i)=>'<div class="skill-row" style="--color:'+(k.tone||car.colors[4])+'">'+icon(k.id||'s'+s.model)+'<div><b>'+(k.skill||k.name)+'</b><kbd>'+(k.key||'F')+' / '+(i+1)+'</kbd>　'+k.cd+' 秒<p>'+(k.desc||k.description)+'</p></div></div>').join('')+'</div><p>金色能量可缩短冷却。蓝色箭头加速，橙色跳台自动起跳。遇到局部断桥，尽早转向或开启磁力护航。</p>'+action('close','知道了','primary')
+     data.innerHTML='<p class="help-keys">左右滑动选车，打开车盒，点选零件查看细节。一键组装后可拖动查看赛车，选好大奖赛再出发。已组装的车型下次可直接使用。<br><strong>自动前进，率先冲线获胜。</strong><br>'+(this.touch?'用左摇杆转向，上推加速，下拉刹车。双箭头跳跃，回转键复位。':'A / D 或左右方向键转向，W 加速，S 刹车。空格跳跃，R 复位，C 换镜头，P 暂停，M 静音。')+' 刹车转向积攒漂移，过半后松开刹车即可加速。</p><div class="skill-guide">'+[...SKILLS,car].map((k,i)=>'<div class="skill-row" style="--color:'+(k.tone||car.colors[4])+'">'+icon(k.id||'s'+s.model)+'<div><b>'+(k.skill||k.name)+'</b><kbd>'+(k.key||'F')+' / '+(i+1)+'</kbd>　'+k.cd+' 秒<p>'+(k.desc||k.description)+'</p></div></div>').join('')+'</div><p><strong>劲敌「夜隼」</strong>　紫黑赛车会追击并发射裂空脉冲。紫色瞄准带变红后，换道、跳跃，或开护盾格挡。用脉冲冲击可以打断蓄力。</p><p>耐久共 3 格。裂空脉冲扣 2 格，撞上机械障碍扣 1 格。耐久耗尽后，底盘保持滑行，1.35 秒后满耐久复活，附带护盾与加速。</p><p><strong>连环破坏</strong>　撞碎蓝玻璃加速，爆破红桶击飞车群，弹飞的轮胎能追击对手。击碎金色补给箱修复 1 格并缩短冷却。跳起或用技能击落悬浮靶机，大招冷却缩短 2 秒。</p><p>金色能量可缩短冷却。蓝色箭头加速，橙色跳台自动起跳。遇到局部断桥，尽早转向或开启磁力护航。</p>'+action('close','知道了','primary')
    }
    if(kind==='record'){
       data.innerHTML='<table class="record-table"><thead><tr><th>赛道</th><th>赛车</th><th>最快时间</th><th>名次</th></tr></thead><tbody>'+ROUTES.map((route,i)=>{
@@ -445,9 +464,12 @@ export class Adventure{
    }
    if(kind==='results'){
      const stats=g.stats
+     const duelWin=g.p.rank<g.rival.rank
      data.innerHTML='<div class="summary"><div><b>'+g.p.rank+'</b><small> / 24</small><strong>'+car.name+'</strong></div><img alt="" src="'+modelPic(s.model)+'"></div>'+
        '<div class="item"><b>'+ROUTES[s.course].title+'　'+courseLength(s.course)+'</b><b style="color:var(--acid)">'+(this.record?'新纪录':'最快 '+timer(s.records[s.course].time))+'</b></div>'+
-       '<div class="results">'+[['完赛时间',timer(g.p.finish)],['最高时速',Math.round(stats.speed*3.6)+' KM/H'],['收集能量',stats.cells],['专属技次数',stats.casts[3]],['大招命中',stats.special],['漂移加速',stats.drifts],['击毁赛车',stats.wrecks],['摧毁障碍',stats.broken],['碎片追击',stats.ricochets]].map(([k,v])=>'<div><small>'+k+'</small><b>'+v+'</b></div>').join('')+'</div><div class="pair">'+action('home','返回车库')+action('go','再来一场','primary')+'</div>'
+       '<div class="results">'+[['完赛时间',timer(g.p.finish)],['最高时速',Math.round(stats.speed*3.6)+' KM/H'],['收集能量',stats.cells],['专属技次数',stats.casts[3]],['大招命中',stats.special],['漂移加速',stats.drifts],['击毁赛车',stats.wrecks],['摧毁障碍',stats.broken],['碎片追击',stats.ricochets],['最高连破',stats.bestChain],['击破夜隼',stats.aceKills],['复活次数',stats.revives]].map(([k,v])=>'<div><small>'+k+'</small><b>'+v+'</b></div>').join('')+'</div>'+
+       '<div class="outcome"><b>'+(duelWin?'领先夜隼':'落后夜隼')+'</b><span>反制 '+stats.counters+'　闪避 '+stats.dodges+'　格挡 '+stats.parries+'</span></div>'+
+       '<div class="pair">'+action('home','返回车库')+action('go','再来一场','primary')+'</div>'
    }
    if(prior!==kind)el('panel').scrollTop=0
    const focus=old&&kind==='settings'?data.querySelector('[data-setting="'+old+'"]'):el('panel')
@@ -482,10 +504,10 @@ export class Adventure{
        this.world.event(e);this.hud.event(g,e)
        if(e.kind==='wreck'&&g.time-this.lastWreck>.32){
            this.lastWreck=g.time
-           if(!g.reduced)this.impactSlow=.246
            this.audio.cue('wreck')
        }
-       if(!e.id)this.audio.cue(e.kind,g)
+       if(e.kind==='prop'&&e.byPlayer)this.audio.cue(e.object,g)
+       else if(!e.id&&e.byPlayer!==false||e.kind==='volley')this.audio.cue(e.kind,g)
     }
     g.events.length=0
  }
@@ -502,9 +524,7 @@ export class Adventure{
          this.world.draw(g,this.w,this.h,0,{eco:this.eco})
          this.director.capture()
        }
-       const slow=Math.min(dt,this.impactSlow)
-       this.impactSlow-=slow
-       g.advance(dt-slow*.59,this.input())
+       advanceScene(g,dt,this.input(),this.settings.replay)
        this.dispatch()
        if(g.ended)this.finish()
     }else if(this.state==='finish'){
@@ -532,6 +552,11 @@ export class Adventure{
        this.director.hide()
        this.world.draw(g,this.w,this.h,dt,{start:this.grid,finish:this.finishTime,eco:this.eco})
        this.hud.update(g,this.state,this.grid,this.finishTime)
+       const r=g.rival
+       if(!r.wreck&&!r.finish&&!r.fall&&r.s>g.p.s-2.34&&r.s<g.p.s+95){
+          const pos=new T.Vector3().copy(g.road.point(r.s,r.x,r.h+1.91)).project(this.world.camera)
+          this.hud.rival(pos,g)
+       }
       if(!g.ended&&g.time<2.94&&!g.powers[3].active){
          const p=g.p
          const at=new T.Vector3().copy(g.road.point(p.s,p.x,p.h+1.8)).project(this.world.camera)

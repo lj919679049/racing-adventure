@@ -13,6 +13,16 @@ export class Conditions{
      const j=Math.floor(f()*(i+1))
      ;[order[j],order[i]]=[order[i],order[j]]
    }
+   order.push(order[f()<.5?0:1])
+   if(!preference){
+      if(road.id===4){
+         // Start with a good view of the coast. Storms sweep over the
+         // causeway during the middle of a run, then clear at blue hour.
+         order.splice(0,4,...(f()<.52?[0,1,1,0]:[0,0,1,0]))
+      }else if(!road.id&&order[2]===2){
+         ;[order[2],order[3]]=[order[3],order[2]]
+      }
+   }
    this.order=road.map.map((_,i)=>preference>0&&preference<=3?preference-1:order[i])
    this.wind=.6+f()*.4;this.phase=f()*125
    this.current={}

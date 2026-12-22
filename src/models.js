@@ -1,14 +1,12 @@
 import * as T from 'three'
 import {spear} from './maneuvers.js'
 import {CARS,BADGES,TAU,pad,lerp,clamp} from './data.js'
+import {radius,track,axles,PANEL_X,WING_H,WING_Z,SHELL_H} from './mounts.js'
 import {Parts,span,slab,meshes,texture,radial,PI2} from './mesh.js'
 
 const graphite=0x161d2b, carbon=0x0b1119,alloy=0xb6cbdc, black=0x060913
 const bolts=0xe7f2fd
 const width=[1.03,.99,.955,1.015,1.02,1.085,.991,1.012]
-const radius=[.358,.367,.374,.36,.36,.402,.363,.377]
-const track=[.971,.943,.956,.972,.985,1.004,.98,.962]
-const axles=[[-1.12,1.13],[-1.09,1.09],[-1.07,1.17],[-1.18,1.08],[-1,1.1],[-1.16,1.23],[-1.09,1.13],[-1.136,1.157]]
 export const tyreRadius=i=>radius[i]
 const smoothMat=(o={})=>new T.MeshStandardMaterial({vertexColors:true,side:T.FrontSide,...o})
 export function finishes(studio){
@@ -309,8 +307,8 @@ function wing(b,i,c,low){
    for(const side of [-1,1])b.add('box','stripe',c[3],side*w*.76,h+.048,oz,.188,.011,.282-j*.069,-.226,side*-.27)
  }
 }
-function modelParts(i,low,shellOnly=false){
- const b=new Parts(),c=CARS[i].colors
+function modelParts(i,low,shellOnly=false,c=CARS[i].colors,elite=false){
+ const b=new Parts()
  if(low)b.materialOverride='lite'
  const unit=()=>low?b:new Parts()
  const under=unit(),guards=unit(),cabin=unit(),spoiler=unit()
@@ -321,7 +319,10 @@ function modelParts(i,low,shellOnly=false){
  foil(b,main,0,[.091,.18,.42,.51,.14,.41,.61,.43],stripe,.012)
  for(const side of [-1,1]){
     foil(b,main,[.72,.58,.36,.52,.69,.42,.60,.38].map(x=>side*x),[.097,.16,.19,.054,.12,.13,.095,.073],c[2],.022)
+    // Preserve the painted fairings as separate solids for a collision.
+    if(shellOnly)b.materialOverride=side<0?'port':'starboard'
     aero(b,i,c,side,low)
+    if(shellOnly)b.materialOverride='lite'
  }
  if(!low){
    for(const side of [-1,1]){
@@ -338,7 +339,8 @@ function modelParts(i,low,shellOnly=false){
    b.add('hex','matte',graphite,0,.641,1.584,.125,.033,.125)
  }
  canopy(cabin,i,c,low)
- if(!shellOnly)wing(spoiler,i,c,low)
+ if(shellOnly)b.materialOverride='wing'
+ wing(spoiler,i,c,low)
  if(low&&!shellOnly){
    const r=radius[i]
    for(const side of [-1,1])for(const z of axles[i]){
@@ -353,22 +355,43 @@ function modelParts(i,low,shellOnly=false){
       b.add('hex','lite',alloy,side*(track[i]+.279),r,z,r*.283,.032,r*.283,0,0,PI2)
    }
  }
- if(low)return {body:b.build()}
+ if(elite&&!shellOnly){
+     for(const side of [-1,1]){
+       b.add('box','lite',0x1c142c,side*1.062,1.18,1.41,.082,.617,.786,-.29,0,-.22*side)
+       b.add('box','lite',0xff3ac3,side*1.144,1.49,1.555,.094,.079,.821,-.29,0,-.22*side)
+       b.add('box','lite',0x941cb5,side*.91,.698,.55,.132,.251,1.46,.063,-.11*side)
+       b.add('box','lite',0xfff0d5,side*.68,.601,1.737,.76,.12,.23,-.1,0,-.29*side)
+       b.add('box','lite',0xff3569,side*.68,.582,1.762,.69,.083,.243,-.1,0,-.29*side)
+       b.add('post','lite',0x232333,side*.53,.449,1.891,.331,.287,.331,PI2)
+       b.add('post','lite',0xff63f0,side*.53,.449,1.926,.243,.291,.243,PI2)
+     }
+   }
+   if(low)return {body:b.build()}
  const drive=new Parts(),motor=new Parts()
  transmission(drive,motor,i)
  return {body:b.build(),drive:drive.build(),motor:motor.build(),chassis:under.build(),guards:guards.build(),canopy:cabin.build(),wing:spoiler.build(),tyre:wheel(i)}
 }
 const caches=new Map()
+const falconPaint=[0x201336,0xa31cfd,0xffd5ea,0xff379b,0xd651ff]
+export function falconGeometry(){
+   if(!caches.has(300))caches.set(300,modelParts(4,true,false,falconPaint,true).body.lite)
+   return caches.get(300)
+}
 export function carGeometry(i,lod=false){
  const key=i+(lod?100:0)
  if(!caches.has(key))caches.set(key,modelParts(i,lod))
  return caches.get(key)
 }
-export function shellGeometry(i){
- const key=200+i
+export function shellGeometry(i,elite=false){
+ const key=elite?301:200+i
  if(!caches.has(key)){
-   const mesh=modelParts(i,true,true).body.lite
-   mesh.translate(0,-.57,0);caches.set(key,mesh)
+   const mesh=modelParts(i,true,true,elite?falconPaint:CARS[i].colors).body
+   // Each detached section spins about its own mounting point.
+   mesh.lite.translate(0,-SHELL_H,0)
+   mesh.port.translate(PANEL_X,-SHELL_H,0)
+   mesh.starboard.translate(-PANEL_X,-SHELL_H,0)
+   mesh.wing.translate(0,-WING_H,-WING_Z)
+   caches.set(key,{hull:mesh.lite,port:mesh.port,starboard:mesh.starboard,wing:mesh.wing})
  }
  return caches.get(key)
 }

@@ -53,6 +53,13 @@ const shale=`
  vec3 road=outgoingLight*(.91+rough*.317+grit.r*.092)*edgeAO;
  road+=curbs*beam*(.023+night*.136)*(.76+dust.b*.66);
  road+=vec3(.046,.052,.068)*viewAngle*(1.-storm*.7)*dust.g;
+ if(harborLevel>.01){
+    vec2 sunlight=vec2(sin(yawSky-.51),-cos(yawSky-.51));
+    float golden=pow(max(0.,dot(normalize(-viewDir.xz),sunlight)),20.);
+    float tail=pow(viewAngle,1.42)*(.72+rough+grit.b*.36);
+    road+=vec3(.283,.109,.051)*tail*harborLevel*golden*(1.-night)*(1.-storm)*(1.-iceLevel);
+    road+=harborLevel*night*beam*(.25+grit.g)*vec3(.092,.039,.062);
+ }
  if(iceLevel>.002){
     float banks=smoothstep(.47,.997,laneDist+.671*(dust.r-.47)+.21*(grit.b-.5));
     float grooves=pow(abs(sin(17.05*u.x+dust.r*.315)),5.);

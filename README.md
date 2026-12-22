@@ -1,21 +1,61 @@
 # 赛车大冒险
 
-**[马上开玩](https://lj919679049.github.io/racing-adventure/)**　·　[备用入口](https://racing-adventure-mini4wd.agileguppy9.chatgpt.site)　·　[74 秒实机演示](https://github.com/lj919679049/racing-adventure/releases/download/v2.0.0/racing-adventure-v2.0.0.mp4)　·　[单文件离线版](https://github.com/lj919679049/racing-adventure/releases/download/v2.0.0/racing-adventure-v2.0.0.html)　·　[完整项目](https://github.com/lj919679049/racing-adventure/releases/download/v2.0.0/racing-adventure-v2.0.0.zip)
+**本地试玩版 v3.0.0**　·　[单文件离线版](赛车大冒险.html)　·　[五条赛道](preview/courses.jpg)　·　[八车大招](preview/lineup.jpg)　·　[击毁与复活](preview/battle.jpg)
 
-滑动挑一盒迷你四驱车，打开盒盖，装好底盘、传动轴、马达和四轮，再扣上车壳、风挡和尾翼。驾驶你组装的车，从蔚蓝海湾跑到霓虹夜城，与 23 名电脑对手争夺冠军。只有玩家能主动释放技能。
+双击「赛车大冒险.html」，用支持 WebGL 2 的浏览器打开即可。选一盒四驱车，打开车盒，装好底盘、传动轴、马达、车轮和车壳。每局有你、22 名普通车手和一位会主动攻击的劲敌「夜隼」。
 
-[打开意大利神剑号](https://lj919679049.github.io/racing-adventure/?car=diospada)　·　[打开德国铁狼号](https://lj919679049.github.io/racing-adventure/?car=bergkaiser)　·　[八车时停特写](preview/cut-ins.jpg)　·　[八车大招实况](preview/lineup.jpg)
+![冲锋龙卷风、死亡之舞、夜隼的锁定车道和铁狼号重组](preview/battle.jpg)
 
-![铁狼号从车盒到完整赛车](preview/workshop.jpg)
+## 先试这场对决
 
-## 第一次玩
+1. 滑到「[神剑号](preview/diospada-box.jpg)」或「旋风冲锋」，点「打开车盒」。点选内托或 A 至 G 标签可检查七组零件。点「一键组装」，再拖动整车查看细节。下次可以直接选择「使用已组装赛车」。
+2. 点「全境大奖赛」，选「[日落港城](preview/marina.jpg)」，开始竞赛。倒数结束后按住 **W**，冲进车群按 **F**。触屏可上推摇杆，再按最右侧大招键。
+3. 大招击毁身边的赛车时，镜头短暂停顿，接着以 **0.16 倍速**跟拍解体中的赛车，再平滑恢复。车头旋转、轮轴位置和车身翻滚角度会传给脱落的部件。左右翼子板、车壳、尾翼、底盘和四只车轮各自翻飞。车轮和较重的碎片还能撞偏后车。
+4. 留意紫黑色赛车「夜隼」。**紫色瞄准带变红后，换道或按空格跳跃**。也可按 **Q** 开盾，或在蓄力时按 **E** 直接[反制](preview/counter.jpg)。触屏上的护盾和冲击波图标会亮起。
+5. 抓住夜隼冲刺追上来的时机再次出击。普通对手也会利用加速带、避开机械障碍、追赶车群。冲线后可在[成绩页](preview/results.jpg)查看最高连破、击破夜隼、复活次数和反制表现。
 
-1. 在[车架](preview/garage.jpg)上左右滑动，或按左右方向键。点封面或「打开车盒」。点选[内托里的部件](preview/tray.jpg)或下方 A 至 G 标签，查看七组零件各自的作用。
-2. 点「一键组装」，可以看到[组件展开](preview/exploded.jpg)、逐件卡入和整车自检。[组装完成](preview/assembled.jpg)后拖动查看车身，双击恢复角度。以后选到这盒车，点「使用已组装赛车」即可直接参赛。
-3. 点[全境大奖赛](preview/courses.jpg)选择路线，再点「开始竞赛」。全境路线长 6.12 公里，分 12 段。想快速试车可选 2.04 公里的海湾、峡谷或夜城单区赛。
-4. 倒数结束后自动前进。按住 W 提速，按 F 释放专属技。右侧出现缺口时向左转，遇到整条断桥就对准橙色跳台。金色能量每颗减少普通技能冷却 0.23 秒、专属技冷却 0.17 秒。蓝色箭头可加速。刹车转弯可积攒漂移能量，过半后松开刹车可提速。
+[车盒与组装过程](preview/workshop.jpg)　·　[发车](preview/start.jpg)　·　[港城实况](preview/race.jpg)　·　[八辆车的时停特写](preview/cut-ins.jpg)
 
-默认开启**随机轮换**。全境大奖赛每场都会遇到晴、雨、雪，三地天气顺序随机。单区赛每次随机抽取一种天气。雨天能看到水洼、车灯倒影和轮胎水雾，雪天路边有积雪，车轮会留痕。雨雪会降低抓地力，建议提前转向。进隧道后降水和湿滑程度会减弱。可以在设置里指定下一场的天气。
+## 夜隼与复活
+
+夜隼能追击、碾过路障、在前方反击或从背后发射「裂空脉冲」。从开始瞄准到发射约 1.42 秒，最后约 0.93 秒固定车道。脉冲沿车道飞行，也能掀翻途中的其他对手。打断蓄力、躲开和护盾格挡分别计数。
+
+- **耐久共 3 格。** 裂空脉冲命中扣 2 格，没有防护时撞上机械障碍扣 1 格。连续受击有短暂保护。
+- **耐久归零会自动复活。** 底盘保持滑行，[零件依次归位](preview/rebuild.jpg)。1.35 秒后[满耐久回到比赛](preview/revive.jpg)，获得约 2.94 秒保护和 2.22 秒加速。无需重开，比赛计时与排名继续变化。
+- 普通对手被击毁后维修约 2.04 秒，夜隼约 1.56 秒。修好后从后方重新加入，短暂受到保护。
+- [击毁慢放](preview/slow-motion.jpg)总长约 1.19 秒。每次专属技最多触发一次，连续击毁可以累计连破。临近终点时保留驾驶视角。可在「设置」中关闭慢放，开启「减弱动效」也会跳过慢放。
+
+![竖屏实况，从左至右是锁定、反制、重组、复活](preview/mobile-duel.jpg)
+
+## 五种新目标
+
+每条赛道额外布置 162 至 168 个目标，按物件逐个计数。即使已跑到第一，也可以利用沿途目标加速、缩短冷却或连锁攻击。
+
+| 目标 | 用法 |
+| --- | --- |
+| 蓝色加速玻璃 | 贴近撞碎，得到一段加速。 |
+| 红色燃料桶 | 成组分布。爆炸有传播时间，近处能直接击毁赛车，外围会被冲击波掀开。 |
+| 轮胎堆 | 撞散后轮胎弹跳、滚动，能撞偏附近的对手。 |
+| 金色补给箱 | 修复 1 格耐久，并将各技能剩余冷却缩短最多 0.72 秒。 |
+| 悬浮靶机 | 横向巡航。可以安全从下方通过，或[跳起撞击](preview/drone.jpg)、用技能击落。命中会提速并将专属技剩余冷却缩短最多 2 秒。 |
+
+![加速玻璃、燃料桶、轮胎、补给箱、悬浮靶机与跳跃命中](preview/props.jpg)
+
+## 赛道与天气
+
+五条路线均为 **8.00 公里**，共 16 段，每段 500 米。每条有 15 处完整或局部断桥、4 段隧道。对准橙色跳台会自动起跳，面对单侧缺口可以提前转向，或用磁力护航悬浮通过。
+
+| 路线 | 路线特点 |
+| --- | --- |
+| 全境大奖赛 | 从蔚蓝海湾经赤岩峡谷、日落港城抵达霓虹夜城，每地 2 公里。 |
+| 蔚蓝海湾 | 海湾、外岛、海崖、港口。沿岸连弯与坡道交替。 |
+| 赤岩峡谷 | 赤岩、风谷、熔丘、台地。留意下坡后的急弯和断桥。 |
+| 霓虹夜城 | 夜城、北环、星港、中城。霓虹路缘和弯道箭头指引转向。 |
+| 日落港城 | 穿过棕榈大道、跨海斜拉桥、游艇码头与滨海酒店街。随里程从夕阳过渡到华灯初上。 |
+
+![日落港城的棕榈大道、跨海公路、阵雨与蓝调时刻](preview/marina.jpg)
+
+各单区赛的四个区域有不同的弯道、坡度和障碍布置。默认使用「随机轮换」。全境大奖赛每场都有晴、雨、雪。日落港城从晴朗海岸出发，途中经过阵雨，冲线前转晴。可在设置里指定下一局全程晴、雨或雪。雨雪会影响抓地力，进隧道后降水和湿滑减弱。
 
 ![晴天、雨夜与雪地](preview/weather.jpg)
 
@@ -34,7 +74,7 @@
 | 蜘蛛王 | [真空蜘蛛网](preview/spider.jpg) | 26 秒 | 蛛网缠住车群并拖向网心，绷紧的丝线切开路障。 |
 | 巨无霸 | [重锤震地](preview/gigant.jpg) | 28 秒 | 连续三次砸地。震波沿路面推进，近处赛车和路障被压碎，边缘的对手会被抛起。 |
 
-赛车被击毁时，车壳、底盘、尾翼和四个轮胎会分离，碎片会弹跳、滚动并撞偏其他对手。受损车停赛维修 2.36 秒，在受保护的状态下从后方重返赛道。被击碎的路障在本场保持清除。铁狼号的僚车只在大招期间助攻，不占比赛名次。
+被击碎的路障在本场保持清除。铁狼号的僚车只在大招期间助攻，不占比赛名次。
 
 ## 操作
 
@@ -57,36 +97,46 @@
 - 氮气加速可以撞碎路障，冷却 7.5 秒。脉冲震开周围车辆，冷却 9 秒。磁力护航可悬浮、收集能量并抵挡撞击，冷却 12 秒。
 - 触屏可以同时转向和放技能。支持[横屏](preview/touch-landscape.jpg)与[竖屏](preview/mobile-racing.jpg)。动画敏感或设备发热时，可在设置里启用减弱动效、切到流畅画质或关闭声音。
 - 进度条显示领跑对手的位置，左上角显示能量数和前后车距。[成绩页](preview/results.jpg)列出本场名次、最高时速、技能命中、击毁和碎片追击等统计。
-- 每位玩家独立和电脑比赛。车型收藏、设置与纪录保存在当前浏览器，沿用旧版存档。换站点、换浏览器、清除站点数据或移动本地文件后，存档可能无法互通。
+- 金色能量每颗最多减少普通技能冷却 0.23 秒、专属技冷却 0.17 秒。蓝色箭头可加速。刹车转弯可积攒漂移能量，过半后放开刹车即可提速。
+- 本作是单人对电脑竞赛，收藏和设置保存在当前浏览器。首次进入新版且能读到旧版存档时，会保留收藏和设置，8 公里赛道单独记录成绩，旧存档保持原样。换站点、换浏览器、清除站点数据或移动本地文件后，存档可能无法互通。
 
-## 离线运行与测试
+## 本地运行与验证
 
-电脑下载后双击 **赛车大冒险.html** 即可离线使用，需要支持 WebGL 2 和 JavaScript 的浏览器。开发时在项目根目录执行下列命令。
+单文件版已内置代码、图片和字体，可直接离线运行。修改项目后执行 `node tools/build.mjs` 更新单文件。浏览器测试需要 Node.js 环境，先执行 `npm install` 和 `npx playwright install chromium webkit`。可用 `CHROME` 指定 Chrome 可执行文件，`SCREENSHOTS` 指定截图目录。
 
 | 命令 | 用途 |
 | --- | --- |
-| `node tools/serve.mjs` | 启动[本地开发版](http://127.0.0.1:8955/)，按 Ctrl+C 关闭。 |
-| `node tools/build.mjs` | 打包离线单文件，内置代码、场景、字体和许可。 |
-| `node tools/test.mjs` | 检查固定时间步、时停、天气、技能、物理破坏、断桥及 8 辆车 × 4 路线完赛。 |
-| `node tools/clearance.cjs` | 开发服务器启动后，检查晴天和雪天路侧物体在三种镜头下是否遮挡赛车。 |
-| `node tools/check.cjs` | 验证离线加载、滑动、开盒、组装、模拟触摸、暂停和刷新存档。 |
-| `FULL=1 DETAIL=1 node tools/check.cjs` | 跑完整大奖赛并逐辆查看八个大招。 |
-| `BROWSER=webkit FULL=1 DETAIL=1 node tools/check.cjs` | 用 WebKit 验证相同流程。 |
-| `node tools/check.cjs https://lj919679049.github.io/racing-adventure/` | 在新的浏览器上下文里检查线上版。 |
-| `node tools/featured.cjs https://lj919679049.github.io/racing-adventure/` | 用真实帧时钟从两辆新车的分享链接进入游戏，检查指定的天气和大招。 |
-| `python3 tools/pack.py` | 重新构建、测试和打包，校验压缩包中的文件和校验和。 |
+| `node tools/serve.mjs` | 启动[本机开发版](http://127.0.0.1:8955/)，按 Ctrl+C 关闭。可用[神剑号与日落港城](http://127.0.0.1:8955/?course=marina&car=diospada)直接预选车盒和路线。 |
+| `node tools/build.mjs` | 更新单文件离线版。 |
+| `node tools/test.mjs` | 检查固定时间步、时停、八种大招的慢放、对决、重组、碎片、天气、断桥及 8 辆车 × 5 条路线完赛。 |
+| `MODE=full ROUNDS=3 node tools/pace.mjs` | 在 120 场固定种子比赛中统计车群间距、技能释放时的对手数量和劲敌表现。可用 `OUT` 导出 JSON。 |
+| `node tools/check.cjs` | 验证离线加载、滑动、开盒、组装、技能、模拟触摸和刷新存档。 |
+| `FULL=1 DETAIL=1 node tools/check.cjs` | 跑完整大奖赛、逐车查看大招、验证旧收藏迁移、触屏反制、复活与慢放开关。 |
+| `BROWSER=webkit FULL=1 DETAIL=1 node tools/check.cjs` | 用 WebKit 验证同一流程。 |
+| `DUEL=1 node tools/check.cjs` | 单独检查离线版存档迁移、夜隼攻击与触屏操作。 |
+| `node tools/featured.cjs` | 开发服务器开启后，用真实帧时钟验证神剑号和铁狼号、港城入口和指定天气。 |
+| `node tools/clearance.cjs` | 开发服务器开启后，检查三种驾驶镜头下道路两侧物体有无遮挡。 |
+| `node tools/gallery.cjs` | 开发服务器开启后，用实机帧和赛道抽查画面重新制作图库。 |
+| `python3 tools/pack.py` | 重新构建、测试和打包到上级目录，校验 CRC 与逐文件 SHA-256。 |
 
-浏览器测试先执行 `npm install` 和 `npx playwright install chromium webkit`。可用 `CHROME` 指定本机 Chrome 可执行文件，`SCREENSHOTS` 指定检查截图目录。测试使用固定帧时钟加速回放，通过键盘、鼠标和模拟触摸操作游戏。多指同时转向和放技能用 Chromium 验证，未在实体手机上测试。
+`pace.mjs` 的 `full` 模式按住油门并频繁使用四种技能。v3.0.0 的 120 局样本中，去掉每局第一次专属技后，570 次释放有 559 次在车后 8 米至车前 70 米内存在至少一辆仍在比赛、未坠落且未被击毁的对手。这个统计只表示对手在附近，实际命中还取决于技能范围、高度、横向车距与保护状态。夜隼有 79 场进入前三，51 场排名高于玩家。手动驾驶时结果会随路线和操作变化。
 
-开发服务器开启后，`node tools/scene-check.cjs` 可抽查 29 处赛道，`VIEW=cut node tools/scene-check.cjs` 可查看全部特写。`node tools/portraits.cjs` 从三维车模生成八个 WebP 封面用图。演示是多场比赛的实机剪辑，固定了天气和操作时机。用 `OUT=/tmp/racing-reel CLIP=1 node tools/film.cjs` 可在安装 FFmpeg 后重新录制游戏画面和合成音频。
+浏览器检查使用固定帧时钟，模拟键盘、鼠标和触屏输入。多指同时转向和放技能用 Chromium 验证。触屏布局经过浏览器模拟测试，尚未用实体手机测试。
+
+### 实机演示
+
+安装 FFmpeg 后执行 `OUT=/tmp/racing-reel CLIP=1 node tools/film.cjs`，会生成 `gameplay.mp4`。这段演示从多场实际模拟比赛中剪辑，按固定种子、天气和操作时间录制，采用游戏内的声音与特效。按章节可跳到夜隼来袭、反制、跳跃击落靶机和八种专属技。部分场次关闭了击毁慢放，便于看到连续攻击。视频单独保存，项目包内附截图与 SHA256SUMS.txt。
+
+开发服务器开启时，`COURSE=4 node tools/scene-check.cjs 140 2885 5938 7901` 可查看港城沿途风景。`VIEW=cut node tools/scene-check.cjs` 可检查八种大招切入。`node tools/portraits.cjs` 从三维车模生成车盒封面用图。
 
 ### 源码导览
 
-- `src/models.js`、`src/packaging.js`、`src/workshop.js` 负责建模、车盒印刷与装配。赛中特写由 `src/cinema.js` 调用同一套车模绘制。
-- `src/race.js` 以 120 Hz 固定步长模拟比赛。`src/maneuvers.js` 让突刺位置、编队与碰撞判定共用几何参数。`src/damage.js` 和 `src/breakup.js` 负责破坏和碎片运动。
-- `src/effects.js`、`src/airflow.js`、`src/combustion.js` 负责风场、火焰、电弧、蛛网和冲击波。`src/conditions.js` 控制天气和抓地力，`src/surface.js` 负责积水反射与冰雪，`src/precipitation.js` 负责降水和车辙。
-- `src/main.js` 管理输入、设置、收藏和纪录。`src/hud.js` 绘制仪表和提示，`src/audio.js` 合成引擎、音乐、天气和技能声音。
-- 压缩包附截图和 SHA256SUMS.txt。影片单独下载。
+- `src/models.js`、`src/packaging.js`、`src/workshop.js` 负责建模、车盒与装配。特写由 `src/cinema.js` 调用同一套车模绘制。
+- `src/race.js` 以 120 Hz 模拟比赛。`src/duel.js` 负责追赶、锁定、脉冲、防御和复活。`src/duel-fx.js`、`src/repair.js` 负责预警和解体重组画面。
+- `src/impact.js` 控制命中时的时间流速与跟拍镜头。`src/mounts.js`、`src/damage.js`、`src/breakup.js` 共用部件位置并处理碎片运动。`src/props.js` 生成五类新目标。
+- `src/track.js` 生成路线，`src/marina.js` 构建港城地标。`src/horizon.js`、`src/conditions.js`、`src/surface.js`、`src/precipitation.js` 分别处理天光、天气、路面、降水与车辙。
+- `src/maneuvers.js` 计算突刺和编队。`src/effects.js`、`src/airflow.js`、`src/combustion.js` 绘制风场、火焰、电弧、蛛网和冲击波。`src/audio.js` 合成引擎、天气与技能声音。
+- `src/main.js` 管理输入、设置、收藏和纪录，`src/hud.js` 绘制仪表、对手标记与行动提示。
 
 ### 设计与许可
 

@@ -19,10 +19,11 @@ const {skies}=await import('../src/horizon.js')
 const art=await skies('../')
 const w=innerWidth,h=innerHeight
 renderer.setSize(w,h)
-const world=new World(renderer,env,art),g=new GrandPrix()
+const query=new URLSearchParams(location.search)
+const world=new World(renderer,env,art),g=new GrandPrix({course:Number(query.get('course'))||0,weather:Number(query.get('weather'))||0})
 world.setup(g)
 globalThis.show=(s=-14.3,x=0,type=0,id=0,far=0)=>{
-  g.model=type;g.p.type=type;g.spec=CARS[type]
+  g.model=type;g.p.type=type;g.spec=CARS[type];g.focus=null
   if(s>=0){
     g.p.s=s;g.p.x=x;g.p.v=63;g.time=s/63
     g.cars.slice(1).forEach((c,i)=>{c.s=s+(i+1)*6.65;c.x=8.5*Math.cos(i*7)})

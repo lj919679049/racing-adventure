@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {impactCamera} from './impact.js'
 import {Garage,environment} from './garage.js'
 import {Horizon} from './horizon.js'
 import {Ribbon} from './ribbon.js'
@@ -8,7 +9,9 @@ import {Effects} from './effects.js'
 import {Pool,align} from './pool.js'
 import {Precipitation} from './precipitation.js'
 import {Breakup} from './breakup.js'
-import {finishes,carGeometry,racingCar,deploySwords} from './models.js'
+import {repairPose} from './repair.js'
+import {GROUND_Y,ROLL_Y} from './mounts.js'
+import {finishes,carGeometry,racingCar,deploySwords,falconGeometry} from './models.js'
 import {radial,PI2} from './mesh.js'
 import {follow,ease,clamp,lerp,CARS,TAU} from './data.js'
 
@@ -18,7 +21,28 @@ class Pack{
    const p=this.pool=new Pool(scene)
    this.mat=finishes(false)
    const mat=new T.MeshPhongMaterial({vertexColors:true,specular:0x787e98,shininess:36,side:T.DoubleSide})
-   for(let i=0;i<CARS.length;i++)p.add('racer'+i,carGeometry(i,true).body.lite,mat,24)
+   // Only a car between the camera and the driver can become translucent.
+   // Draw these few separately so the pack keeps the opaque depth pass.
+   this.veilColor=new T.Color()
+   this.ray=new T.Vector3()
+   this.offset=new T.Vector3()
+   const add=(key,geo,finish,count)=>{
+      p.add(key,geo,finish,count)
+      const veil=finish.clone()
+      veil.transparent=true
+      veil.forceSinglePass=true
+      veil.side=T.FrontSide
+      veil.onBeforeCompile=shader=>{
+         shader.vertexShader='varying float coverage;\n'+shader.vertexShader.replace('#include <project_vertex>',
+           '#include <project_vertex>\ncoverage=instanceColor.r;')
+            .replace('#include <color_vertex>','#include <color_vertex>\n vColor.rgb=color.rgb;')
+         shader.fragmentShader='varying float coverage;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',
+           'diffuseColor.a=coverage;\n#include <opaque_fragment>')
+      }
+      p.add('veil'+key,geo,veil,9,true)
+   }
+   for(let i=0;i<CARS.length;i++)add('racer'+i,carGeometry(i,true).body.lite,mat,24)
+   add('falcon',falconGeometry(),new T.MeshPhongMaterial({vertexColors:true,specular:0xc9a3ec,shininess:58,side:T.DoubleSide}),1)
    const ghost=new T.MeshPhongMaterial({color:0xffde8e,vertexColors:true,specular:0xffefa9,shininess:79,emissive:0x794405,transparent:true,opacity:.91,side:T.DoubleSide})
    ghost.forceSinglePass=true
    p.add('wingman',carGeometry(7,true).body.lite,ghost,2)
@@ -40,6 +64,9 @@ class Pack{
    const tr=g.road,t=g.time,p=this.pool
    p.reset()
    this.pick(g.model)
+   const ray=this.ray.copy(tr.point(g.p.s,g.p.x,g.p.h+.71)).sub(camera.position)
+   const rayLength=ray.lengthSq()
+   repairPose(this.player,g)
    const active=g.powers[3].active
    if(active&&g.model===7&&g.formation){
       const team=g.formation
@@ -57,9 +84,19 @@ class Pack{
       if(d< -18||d>202||c.finish&&c.id)continue
       const frame=tr.frame(c.s)
       p.at(frame,c.x)
-      if(c.id&&d<0&&g.time>.72){
+      let coverage=1
+      if(c.id&&(d<0||g.focus)&&g.time>.72){
          const eye=camera.position,at=p.base.position
-         if(Math.hypot(eye.x-at.x,eye.y-at.y-c.h-.74,eye.z-at.z)<3.26)continue
+         const offset=this.offset.subVectors(at,eye)
+         offset.y+=c.h+.61
+         const depth=offset.dot(ray)/rayLength
+         const proximity=offset.length(),margin=c.loft?5.18:4.82
+         coverage=ease((proximity-margin)/1.78)
+         if(depth<.949){
+            const r=offset.addScaledVector(ray,-depth).length()
+            coverage*=Math.max(ease((depth-.82)/.129),ease((r-1.71)/1.15))
+         }
+         if(coverage<.06)continue
       }
       if(!tr.hole(c.s,c.x)&&!c.fall){
          const w=clamp(1-c.h*.076,.43,1)
@@ -68,16 +105,18 @@ class Pack{
       }
       const roll=!c.id&&active&&g.model===0?TAU*5*ease((t-g.special.at)/g.spec.life):0
       const root=this.node
-      root.position.set(0,c.h+.56,0)
+      root.position.set(0,c.h+GROUND_Y,0)
       const blades=!c.id&&active&&g.model===6&&g.swords
       const turn=blades?blades.angle:0
       root.rotation.set(c.pitch,c.yaw+c.spin+turn,c.roll+roll,'YXZ')
       root.updateMatrix();root.matrix.premultiply(p.base.matrix)
-      this.extra.position.set(0,-.53,0)
+      this.extra.position.set(0,-ROLL_Y,0)
       this.extra.updateMatrix()
       const matrix=this.extra.matrix.premultiply(root.matrix)
       if(c.id){
-        p.set('racer'+c.type,matrix)
+        const key=c.elite?'falcon':'racer'+c.type
+        if(coverage<.995)p.set('veil'+key,matrix,this.veilColor.setRGB(coverage,coverage,coverage))
+        else p.set(key,matrix)
       }else{
         const car=this.player
         deploySwords(car,blades?blades.reach:0,blades?blades.spread:0,t)
@@ -86,8 +125,12 @@ class Pack{
         for(const mesh of car.userData.wheels)mesh.rotation.x=-c.rotation
       }
       p.base.matrix.copy(matrix)
-      const vivid=CARS[c.type].colors[4]
-      if(d<55&&c.v>7){
+      const vivid=c.elite?0xfa3aff:CARS[c.type].colors[4]
+      if(d<55&&c.v>7&&coverage>.711){
+         if(c.elite){
+            p.put('light',0xbd27ff,0,.18,0,4.57,6.29,1,-PI2)
+            for(const k of [-1,1])p.put('light',0xff3abc,k*.538,.456,2.059,1.46,1.21,1)
+         }
          if(c.id&&c.shield)p.put('light',0x7aeaff,0,.71,.5,4.62,2.193,1)
          const strong=!c.id&&(active||c.pad||g.powers[0].active)
          for(const side of [-1,1]){
@@ -117,10 +160,10 @@ export class World{
      if(m.isInstancedMesh&&!m.material.transparent)m.layers.enable(1)
    })
    for(const [key,obj] of Object.entries(this.pack.pool.table)){
-      if(key.startsWith('racer'))obj.castShadow=obj.receiveShadow=true
+      if(key==='falcon'||key.startsWith('racer'))obj.castShadow=obj.receiveShadow=true
    }
    for(const [key,obj] of Object.entries(this.scenery.pool.table)){
-      if(key==='pillar'||key.startsWith('palm')||key.startsWith('gateway')||key.startsWith('fir'))obj.castShadow=true
+      if(key==='pillar'||/^(overpass|citylamp|seaSpan|directions|hotel|condo).*:solid/.test(key)||key.startsWith('palm')||key.startsWith('gateway')||key.startsWith('fir'))obj.castShadow=true
    }
    for(const [key,obj] of Object.entries(this.hazards.pool.table)){
       if(key==='block'||key.startsWith('case')||key.startsWith('blade'))obj.castShadow=true
@@ -141,7 +184,7 @@ export class World{
    this.fx?.reset();this.weather.reset()
  }
  event(e){
-   if(e.kind==='special'||e.kind==='slam')this.shake=.45
+   if(['special','rebuild','revive','struck','slam'].includes(e.kind))this.shake=.45
    if(!e.id&&['crash','pulse','boost','land','pad','drift','bump','rail'].includes(e.kind))this.shake=e.kind==='crash'?.35:.135
    if(e.kind==='wreck'||e.kind==='merge'){this.impact=.419;this.kick=e.side||1;this.shake=.245}
    this.fx?.event(e)
@@ -169,9 +212,9 @@ export class World{
     const red=g.model===6?ease(elapsed/.19)*ease(active/.517)*(subtle?.6:1):0,gold=g.model===7?raised:0
     const swordIntro=red*ease((1.23-elapsed)/.82)
     const bump=(subtle?0:ease(this.impact/.416))
-    const back=range+pace*.34+stage*4.1+finish*1.71+(portrait?2:0)
+    const back=range+pace*.34+stage*4.1+finish*1.71+(portrait?4.22:0)
       +red*(.74-swordIntro*.61)+gold*(portrait?3.9:1.36)+bump*.277
-    const h0=height+stage*3.38+finish*1.77
+    const h0=height+(portrait&&!far?1.37:0)+stage*3.38+finish*1.77
       +red*(far?.21:2.72+.836*Math.sin(elapsed*2.16))+swordIntro*1.18+gold*1.197
     this.camX=follow(this.camX,p.x,alter?11.9:9.8,dt)
     this.camHeight=follow(this.camHeight,clamp(p.h,-.92,6.1),p.h>this.camHeight?7:9.6,dt)
@@ -180,7 +223,7 @@ export class World{
     const x=clamp(cx+(stage*-1.85)+(finish*3.28)+rumble*Math.sin(t*98)+swordIntro*(portrait?1.6:3.29)+bump*this.kick*.673,-f.w+1.76,f.w-1.76)
     // Let the car rise into the frame rather than following a jump through
     // the lamp arms, tunnel braces or a checkpoint's crossbar.
-    const y=h0+Math.min(this.camHeight*.68,Math.max(.26,7.95-height))+rumble*Math.cos(t*82)
+    const y=h0+Math.min(this.camHeight*.68,Math.max(.24,7.92-height-(portrait&&!far?1.37:0)))+rumble*Math.cos(t*82)
     const eye=tr.point(p.s-back,x,y)
     cam.position.copy(eye)
     const ahead=(low?8.6:far?13.8:11.5)-red*7.45-gold*4.52
@@ -188,12 +231,19 @@ export class World{
     const since=!!(p.fall||p.restore>.97)
     if(since)look.y-=.93
     this.aim.copy(look)
+    const shot=g.focus?.weight||0
+    if(shot)impactCamera(g,cam,this.aim,portrait)
+    if(p.rebuild&&!subtle){
+       const k=ease(p.rebuild/.31)*ease((1.35-p.rebuild)/.26)
+       cam.position.lerp(tr.point(p.s-(portrait?10.2:7.7),p.x-1.86,4.29),k)
+       this.aim.lerp(tr.point(p.s+2.43,p.x,1.86),k)
+    }
     cam.up.set(0,1,0)
     cam.lookAt(this.aim)
     this.roll=follow(this.roll,(f.bank*.61+.037*p.sliding)*speed,6.1,dt)
-    cam.rotateZ(this.roll+rumble*.013*Math.sin(t*119)-swordIntro*.078+bump*this.kick*.014)
+    cam.rotateZ((1-shot)*this.roll+(g.focus?.side||1)*shot*.086+rumble*.013*Math.sin(t*119)-swordIntro*.078+bump*this.kick*.014)
     const fov=(low?62:far?54:57.5)+(portrait?7:0)+(pace*6.9+this.zoom*6.44)*speed-stage*3.4-finish*4.48-bump*4.36-red*4.12
-    cam.aspect=w/h;cam.fov=fov;cam.updateProjectionMatrix()
+    cam.aspect=w/h;cam.fov=lerp(fov,portrait?59:48.4,shot);cam.updateProjectionMatrix()
     cam.updateMatrixWorld()
  }
  draw(g,w,h,dt,{start=0,finish=0,eco=false}={}){

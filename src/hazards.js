@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {Parts,texture,PI2,radial} from './mesh.js'
+import {bindProps,drawProp} from './props.js'
 import {Pool} from './pool.js'
 import {TAU,pad,SECTOR,clamp} from './data.js'
 
@@ -114,6 +115,7 @@ export class Hazards{
    p.add('led','box',bright,310,true)
    p.add('pipe','post',raw,80,true)
    p.add('wheel','rim',bright,70,true)
+   bindProps(p,sky,mats)
    p.bind('case',block(),mats,40)
    p.bind('energy',cell(),mats,64)
    p.bind('blade',blade(),mats,12)
@@ -165,6 +167,10 @@ export class Hazards{
      if(d>245)break
      if(g.used.has(o.id)||g.broken.has(o.id))continue
      const f=tr.frame(o.s)
+     if(o.light){
+        if(d> -3.36)drawProp(p,o,f,t,g.damage.fuses.has(o.id),tr)
+        continue
+     }
      if(o.type==='gap'){
         if(o.left===-20&&o.right===20)continue
         const left=Math.max(-f.w,o.left),right=Math.min(f.w,o.right)
@@ -176,6 +182,7 @@ export class Hazards{
         continue
      }
      if(o.type==='energy'){
+        if(g.focus&&d<.2+5*g.focus.weight)continue
         p.at(f,o.x,o.h+.16*Math.cos(o.s*.12+t*4))
         p.energy(p.transform(0,0,0,1,1,1,0,Math.sin(t*3.4+o.s*.09)*.86,.11))
         p.put('halo',0xffad14,0,0,.39,3.57,3.57,1)

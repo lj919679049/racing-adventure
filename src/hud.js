@@ -1,4 +1,5 @@
 import {CARS,SKILLS,ROUTES,WORLDS,SECTOR,TAU,clamp,pad,timer,ease,rng} from './data.js'
+import {LOCK,REBUILD,HP,RIVAL,SIGNATURE} from './duel.js'
 import {SKY_IDS,CLIMATES} from './conditions.js'
 import {icon} from './icons.js'
 export const el=id=>document.getElementById(id)
@@ -13,12 +14,15 @@ export class Dashboard{
    const f=rng(8127)
    this.lines=Array.from({length:106},(_,i)=>[f()*TAU,f(),f()*.41+.41,.62+f()*.59,f()])
    this.confetti=Array.from({length:340},()=>[f(),f(),f(),f(),f()])
+   this.segments=Array.from(el('armor').querySelectorAll('i'))
    this.reset()
  }
  reset(){
    this.message='';this.until=0;this.priority=0;this.tint='';this.flash=0
    this.weather=-1;this.takedowns=0;this.lastImpact=-5;this.objectHits=0
    el('impactCount').hidden=true
+   el('shot').hidden=el('alert').hidden=true
+   el('race').classList.remove('in-shot','under-fire','rebuilding')
    el('count').hidden=true
    el('notice').hidden=true
    el('forecast').hidden=true
@@ -40,18 +44,24 @@ export class Dashboard{
    this.message=text;this.until=g.time+seconds;this.priority=priority
  }
  event(g,e){
-    if(e.kind==='wreck'||e.kind==='splinters'&&e.style>=0){
-       if(g.time-this.lastImpact>1.071)this.takedowns=this.objectHits=0
+    if(e.kind==='wreck'||(e.kind==='splinters'||e.kind==='prop')&&e.byPlayer){
+       if(g.time-this.lastImpact>=1.45)this.takedowns=this.objectHits=0
        this.lastImpact=g.time
        if(e.kind==='wreck')this.takedowns++
        else this.objectHits++
     }
-    if(e.id)return
+    if(e.id||e.byPlayer===false)return
     const t=g.time
     if(e.kind==='special'){this.flash=t+.34;this.tint=g.spec.colors[4]}
-    if(e.kind==='crash'){this.flash=t+.3;this.tint='#ff2b1b'}
+    if(['crash','struck','rebuild'].includes(e.kind)){this.flash=t+.3;this.tint='#ff2b1b'}
+    if(e.kind==='prop'&&e.object==='drone'){
+       const bonus=e.saved>=2?'大招冷却 −2 秒':e.saved?'大招就绪':'加速'
+       this.say(g,'击落靶机　'+bonus,1.13,2)
+    }
+    if(e.kind==='prop'&&e.object==='cache')this.say(g,e.heal?'车身修复 +1　冷却缩短':'补给到手　冷却缩短',.88,1)
+    if(e.kind==='revive'){this.flash=t+.41;this.tint='#47f7ff';this.say(g,'复活　护盾加速',1.69,4)}
     if(e.kind==='split'){
-       const title=WORLDS[g.road.world(e.s)].chapters[e.index%4]
+       const title=g.road.title(e.index)
        this.say(g,pad(e.index+1)+'   '+title,1.62,2)
     }else if(e.kind==='pulse')this.say(g,'脉冲冲击'+(e.count?'  × '+e.count:''),1,1)
     else if(e.kind==='drift')this.say(g,'漂移加速',.83)
@@ -60,8 +70,47 @@ export class Dashboard{
     else if(e.kind==='rescue')this.say(g,'已回到赛道',.82,4)
     else if(e.kind==='boost')this.say(g,'氮气加速',.69)
  }
+ battle(g,state){
+    const d=g.duel,r=g.rival,p=g.p
+    const raced=state==='run',threat=!!(d.shot||d.lock),healing=!!p.rebuild
+    const alert=el('alert'),armor=el('armor'),race=el('race')
+    const show=!!g.focus
+    race.classList.toggle('in-shot',show)
+    race.classList.toggle('under-fire',threat)
+    race.classList.toggle('rebuilding',healing)
+    race.style.setProperty('--cinema',String(g.focus?.weight||0))
+    el('shot').hidden=!show
+    if(show){
+       const frame=g.focus
+       txt('slowRate',frame.rate===0?'0.00 ×':frame.rate.toFixed(2)+' ×')
+       txt('finishMove',CARS[frame.hit.style].skill+'　/　'+(frame.hit.elite?'击破夜隼':CARS[frame.hit.model].name))
+    }
+    el('battle').hidden=g.ended||show
+    const delta=r.s-p.s
+    txt('versus',r.finish?'已冲线':r.wreck?'重组中':Math.abs(delta)<1.65?'并驾':(delta>0?'前方 ':'后方 ')+Math.round(Math.abs(delta))+' m')
+    armor.dataset.hp=String(p.hp)
+    armor.setAttribute('aria-label','车身耐久 '+p.hp+' / '+HP)
+    for(const [i,part] of this.segments.entries())part.classList.toggle('spent',i>=p.hp)
+    armor.classList.toggle('shielded',p.shield>0&&!healing)
+    alert.hidden=!raced||show||!(healing||threat||d.result>0)
+    if(alert.hidden)return
+    const shield=d.guarded
+    const tag=healing?'repair':threat?(shield?'defend':'danger'):d.last.includes('命中')?'hit':'safe'
+    if(alert.dataset.kind!==tag)alert.dataset.kind=tag
+    if(healing){
+       txt('alertName','车身重组');txt('alertAction',(Math.ceil(p.rebuild*10-1e-8)/10).toFixed(1)+' 秒后复活')
+    }else if(threat){
+       txt('alertName',RIVAL+'  ·  '+SIGNATURE)
+       const safe=Math.abs(d.x-p.x)>3.482
+       txt('alertAction',shield?'护盾保护':d.lock>.93?'正在瞄准':safe?'保持路线':'换道或跳跃')
+    }else{
+       txt('alertName',d.last);txt('alertAction','')
+    }
+    alert.style.setProperty('--fill',String(healing?1-p.rebuild/REBUILD:threat?1-d.lock/LOCK:0))
+ }
  update(g,state,countdown,finishTime){
    const p=g.p,tr=g.road,t=g.time
+   this.battle(g,state)
    const r=clamp(p.s/tr.length),sector=tr.section(p.s),world=WORLDS[tr.world(p.s)]
    txt('rank',p.rank)
    txt('clock',timer(p.finish||t))
@@ -89,23 +138,23 @@ export class Dashboard{
       this.weather=g.weather.type
       el('skyTag').innerHTML=icon(SKY_IDS[this.weather])+' '+CLIMATES[this.weather+1]
    }
-   const showDamage=t-this.lastImpact<1.15&&state==='run'
+   const showDamage=t-this.lastImpact<1.45&&state==='run'
    el('impactCount').hidden=!showDamage
    if(showDamage){
       const badge=el('impactCount')
-      badge.style.opacity=String(clamp((1.15-(t-this.lastImpact))*4.29))
-      const length=this.takedowns+this.objectHits
+      badge.style.opacity=String(clamp((1.45-(t-this.lastImpact))*4.29))
+      const length=g.chain
       badge.dataset.kind=this.takedowns?'car':'wall'
       const count='× '+length
       if(badge.dataset.counter!==count+badge.dataset.kind){
         badge.dataset.counter=count+badge.dataset.kind
-        badge.innerHTML='<strong>'+count+'</strong> '+(this.takedowns?this.objectHits?'连环破坏':'击毁赛车':'击碎路障')
+        badge.innerHTML='<strong>'+count+'</strong> '+(this.takedowns?this.objectHits?'连环破坏':'击毁赛车':'击碎障碍')
         if(!g.reduced)badge.animate?.([{transform:'scale(1.14) skew(-7deg)'},{transform:'scale(1) skew(-7deg)'}],{duration:220})
       }
    }
    txt('distance',pad(sector+1)+' / '+pad(tr.gates.length))
    txt('remaining',(Math.max(0,p.s)/1000).toFixed(2)+' / '+(tr.length/1000).toFixed(2)+' KM')
-   txt('lapText',world.chapters[sector%4])
+   txt('lapText',tr.title(sector))
    el('progress').style.transform='scaleX('+r+')'
    el('mark').style.left=r*100+'%'
    for(const [i,k] of g.powers.entries()){
@@ -113,7 +162,8 @@ export class Dashboard{
       node.style.setProperty('--pct',Math.round((active?k.active/k.duration:1-k.left/k.cd)*100)+'%')
       node.classList.toggle('cooling',k.left>0)
       node.classList.toggle('active',active)
-      node.setAttribute('aria-disabled',String(!!(k.left>0||state!=='run')))
+      node.classList.toggle('counterable',i>0&&i<3&&!k.left&&!!g.duel.lock&&!g.duel.guarded&&!p.rebuild)
+      node.setAttribute('aria-disabled',String(!!(k.left>0||state!=='run'||p.rebuild)))
       const v=active?k.active:k.left
       const val=!v?'':v>5?String(Math.ceil(v)):v.toFixed(1)
       if(cool.textContent!==val)cool.textContent=val
@@ -133,14 +183,14 @@ export class Dashboard{
       el('count').style.scale=g.reduced?'1':String(1.04-.17*ease(f))
       el('count').style.fontSize=state==='finish'?'min(18vw,17vh)':''
    }
-   const show=t<this.until&&state==='run'&&t>.62
+   const show=t<this.until&&state==='run'&&t>.62&&el('alert').hidden&&!g.focus
    el('notice').hidden=!show
    if(show){
       txt('notice',this.message)
       el('notice').style.opacity=String(clamp((this.until-t)*3))
    }
    let forecast=''
-   if(state==='run'&&!p.fall&&!p.shield){
+   if(state==='run'&&!p.fall&&!p.shield&&!p.rebuild&&!g.focus){
      const seam=tr.seams.find(o=>o.a-p.s>1&&o.a-p.s<Math.max(60,p.v*1.62))
      if(seam){
        if(seam.left===-20&&seam.right===20)forecast='断桥  ·  自动飞跃'
@@ -150,6 +200,22 @@ export class Dashboard{
    el('forecast').hidden=!forecast
    if(forecast)txt('forecast',forecast)
    this.wind(g,finishTime)
+ }
+ rival(pos,g){
+    if(g.focus||g.ended||pos.z>1||pos.z< -1||Math.abs(pos.x)>.986||pos.y<-.76||pos.y>.571)return
+    const c=this.ctx,w=this.canvas.width,h=this.canvas.height
+    const u=Math.max(11,Math.min(h*.021,w*.0327))
+    const x=clamp((pos.x*.5+.5)*w,2.39*u,w-2.39*u),y=(.5-pos.y*.5)*h
+    c.save();c.translate(x,y);c.scale(u,u)
+    c.fillStyle='#140d2beb';c.strokeStyle=g.duel.lock?'#ff1345':'#f849e4';c.lineWidth=.103
+    c.beginPath();c.moveTo(-1.91,-2.16);c.lineTo(2.14,-2.16);c.lineTo(1.87,-.59);c.lineTo(.44,-.59)
+    c.lineTo(0,-.074);c.lineTo(-.44,-.59);c.lineTo(-2.11,-.59);c.closePath();c.fill();c.stroke()
+    c.fillStyle='#ff4bcb'
+    for(let i=0;i<2;i++)c.fillRect(-1.63+i*.31,-1.78,.169,.78)
+    c.fillStyle='#fff'
+    c.setTransform(1,0,0,1,0,0);c.font='900 '+(u*.94)+'px Race,sans-serif'
+    c.textAlign='center';c.textBaseline='middle';c.fillText(RIVAL,x+u*.279,y-u*1.362)
+    c.restore()
  }
  identify(pos,t){
     const c=this.ctx,w=this.canvas.width,h=this.canvas.height
@@ -171,7 +237,7 @@ export class Dashboard{
    const c=this.ctx,w=this.canvas.width,h=this.canvas.height
    c.clearRect(0,0,w,h)
    const p=g.p,t=g.time,active=!!g.powers[3].active
-   const u=clamp((p.v-50)/52),speed=g.reduced?0:u
+   const u=clamp((p.v-50)/52),speed=g.reduced?0:u*(1-(g.focus?.weight||0)*.87)
    if(speed>.12){
      c.save()
      const z=Math.max(w,h)*.0017

@@ -20,7 +20,7 @@ TYPES = {
 
 
 def inputs():
-    files = {'README.md', 'package.json', 'index.html', 'game.css',
+    files = {'.gitignore', '.gitattributes', '.nojekyll', 'README.md', 'package.json', 'index.html', 'game.css',
              TITLE+'.html', 'lib/LICENSE', 'lib/OFL-racing.txt','lib/OFL-barlow.txt'}
     for name, exts in TYPES.items():
         for p in (ROOT/name).iterdir():
@@ -28,7 +28,7 @@ def inputs():
                 files.add(p.relative_to(ROOT).as_posix())
     for name in sorted(files):
         p = ROOT / name
-        if not p.is_file() or p.is_symlink() or p.stat().st_size < 1:
+        if not p.is_file() or p.is_symlink() or (name != '.nojekyll' and p.stat().st_size < 1):
             raise ValueError(f'Invalid release file {name}')
     readme = (ROOT/'README.md').read_text(encoding='utf-8')
     for link in re.findall(r'\]\(([^)]+)\)',readme):

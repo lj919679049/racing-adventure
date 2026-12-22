@@ -499,3 +499,98 @@ nav button svg,#close svg{width:51%;height:auto}
 #impactCount strong{font:italic 800 1.971em/1 var(--display);color:#ffce42;margin-right:.129em;vertical-align:-.085em}
 @media(max-aspect-ratio:96/100){#impactCount{top:30%;font-size:min(3.39vw,1.78vh)}}
 @media(max-height:480px) and (orientation:landscape){#impactCount{top:23%;font-size:3.3vh}}
+
+/* Durability, rival telemetry and the live wreck camera */
+#battle,#alert,#moment,#finishMove{position:absolute;display:flex;align-items:center;white-space:nowrap;font:750 clamp(12px,calc(var(--u)*1.06),22px)/1.14 var(--heavy);text-shadow:0 .1em .26em #05040cc9}
+#battle{gap:.62em;right:var(--pad);top:calc(var(--y) + max(38px,var(--u)*4.13));padding:.43em .85em;background:linear-gradient(104deg,#041629eb,#140b28da);border-right:.25em solid #fa50df;border-radius:.28em}
+#armor{display:flex;align-items:center;gap:.17em;transform:skew(-8deg);color:#97ffba}
+#armor i{width:1.09em;height:.628em;display:block;box-shadow:0 0 .39em #69ffa554;background:currentColor}
+#armor svg{width:1.14em;height:1.23em;margin-right:.14em;transform:skew(8deg)}
+#armor[data-hp="2"]{color:#ffd561}
+#armor[data-hp="1"],#armor[data-hp="0"]{color:#ff4f41}
+#armor.shielded{color:#68fbff}
+#armor .spent{background:#515969;box-shadow:none}
+#competitor{display:flex;gap:.56em;align-items:center;border-left:1px solid #a4a1c658;padding-left:.7em}
+#competitor strong{font-size:1.04em;font-style:italic;color:#ff9ae8}
+#versus{font:700 .95em/1.1 var(--body);font-variant-numeric:tabular-nums}
+#alert{top:16.5%;left:50%;transform:translateX(-50%) skew(-8deg);gap:.87em;padding:.58em 1.45em .64em;font-size:clamp(15px,calc(1.38*var(--u)),29px);background:linear-gradient(109deg,#2c0a24f2 0%,#540829ec 80%,#300b24e6);border-left:.34em solid var(--theme);--theme:#ff437a;letter-spacing:.043em;box-shadow:0 .36em 1em #10081759}
+#alert b{font-weight:900}
+#alert span:empty{display:none}
+#alert span{font-size:.876em;color:#ffea98}
+#alert i{height:.167em;position:absolute;bottom:0;right:0;left:0;background:var(--theme);transform:scaleX(var(--fill));transform-origin:left;box-shadow:0 0 .31em var(--theme)}
+#alert[data-kind=repair],#alert[data-kind=defend],#alert[data-kind=safe]{--theme:#4df5ff;background:linear-gradient(109deg,#021325f1,#032f42e8)}
+#alert[data-kind=repair] span,#alert[data-kind=defend] span,#alert[data-kind=safe] b{color:#8ffff9}
+#alert:not([hidden])~#forecast{top:26.4%}
+.under-fire .counterable .ability-ring{filter:drop-shadow(0 0 .44em #81fbff);outline:.17em solid #b0fdff;outline-offset:.195em}
+.rebuilding #controls{opacity:.44}
+#shot{position:absolute;inset:0;pointer-events:none;opacity:var(--cinema);z-index:2;background:linear-gradient(180deg,#030609 0 7%,transparent 7.12% 92.87%,#030609 93%);box-shadow:inset 0 0 8vw #05031388}
+#moment,#finishMove{left:var(--pad);font-size:clamp(12px,2.44vh,37px);height:7%;letter-spacing:.116em}
+#moment{top:0;gap:1.02em}
+#moment em{border-left:.39em solid var(--accent);padding-left:.66em;line-height:1.11}
+#slowRate{font:italic 800 1.12em/1 var(--display);color:#fcdf64;letter-spacing:.09em}
+#finishMove{bottom:0;font-size:clamp(12px,2.1vh,34px);letter-spacing:.11em;color:#dce4fa}
+#race.in-shot #impactCount{z-index:3;top:.89%;font-size:clamp(10px,1.98vh,32px)}
+#race.in-shot #live-menu{z-index:4;top:8.5%;opacity:.29}
+#race.in-shot #live-menu:hover{opacity:1}
+#race.in-shot #clock{visibility:hidden}
+#race.in-shot :is(#place,#lap,#tally,#battle,#meter,#controls,#drive,.key-help,.power-time,.race-dim){opacity:calc(1 - var(--cinema))}
+#game.touch #race.in-shot :is(#controls,#drive){opacity:calc(1 - var(--cinema)*.71);z-index:3}
+#game.touch #race.in-shot #finishMove{left:50%;transform:translateX(-50%)}
+@media(max-height:480px) and (orientation:landscape){
+ #battle{font-size:min(1.59vw,2.79vh);top:calc(var(--y) + 10.26vh)}
+ #alert{font-size:min(2.14vw,3.62vh);top:19.61%}
+ #alert:not([hidden])~#forecast{top:30%}
+ #moment,#finishMove{font-size:min(2.77vh,1.48vw)}
+ #race.in-shot #impactCount{font-size:min(1.21vw,2.19vh);top:.33%}
+}
+@media(max-aspect-ratio:96/100){
+ #battle{font-size:min(2.969vw,1.775vh);top:calc(var(--y) + min(14.52vw,9.31vh));gap:.58em;padding:.44em .65em}
+ #alert{font-size:min(3.54vw,2.14vh);top:24%;padding:.61em 1em}
+ #alert:not([hidden])~#forecast{top:30.47%}
+ #moment,#finishMove{font-size:min(3.32vw,1.95vh)}
+ #race.in-shot #impactCount{font-size:min(2.91vw,1.62vh);top:1.31%}
+}
+@media(max-aspect-ratio:96/100) and (min-aspect-ratio:65/100){
+ #alert{top:26%}
+ #alert:not([hidden])~#forecast{top:33.27%}
+}
+
+.outcome{display:flex;align-items:center;justify-content:space-between;color:#efe8ff;background:linear-gradient(105deg,#462445,#372e530d);font:690 clamp(12px,1.75vh,15px)/1.35 var(--body);border-left:3px solid #ff6aca;padding:.58em .91em}
+.outcome b{font-family:var(--heavy);font-weight:900;color:#ffa4db}
+#panel[data-dialog="results"] .summary img{max-height:clamp(68px,13vh,130px)}
+#panel[data-dialog="results"] .summary{padding-block:clamp(4px,1.1vh,14px)}
+#panel[data-dialog="results"] .summary b{font-size:clamp(37px,7.3vh,83px)}
+#panel[data-dialog="results"] .results>div{padding-block:clamp(4px,.86vh,11px)}
+#panel[data-dialog="results"] .results{gap:clamp(4px,1vh,9px)}
+#panel[data-dialog="results"] .results>div:nth-child(3n+1) b{color:#e7fbad}
+#panel[data-dialog="results"] .results b{font-size:clamp(19px,3.16vh,33px)}
+#panel[data-dialog="results"] #content{gap:clamp(6px,1.42vh,13px)}
+#panel[data-dialog="settings"] .setting-list{gap:clamp(3px,1vh,10px)}
+#panel[data-dialog="settings"] .setting{min-height:0;padding:0 0 clamp(3px,.85vh,9px)}
+@media(max-height:725px){
+ #panel[data-dialog="settings"] .setting b{font-size:15px}
+ #panel[data-dialog="settings"] .setting small{font-size:13px;margin-top:0}
+ #panel:is([data-dialog="results"],[data-dialog="settings"]) .primary,#panel[data-dialog="results"] .secondary{height:46px;font-size:17px}
+ #panel:is([data-dialog="results"],[data-dialog="settings"])>header{margin-bottom:10px}
+ #panel:is([data-dialog="results"],[data-dialog="settings"]){padding-block:14px}
+}
+@media(max-width:430px){
+ .outcome{padding:.58em .53em}
+ #panel .route-text small{font-size:12px}
+ #panel .routes button{padding:12px 12px}
+ #panel .results small{font-size:12px}
+ #panel .results b{font-size:min(5vw,2.86vh)}
+ #panel[data-dialog="results"] #content{gap:clamp(6px,1.04vh,10px)}
+}
+@media(max-height:510px) and (orientation:landscape){
+ #panel[data-dialog="results"] .pair{position:sticky;bottom:0;background:#0a1122;box-shadow:0 18px #0a1122;z-index:5}
+ #panel[data-dialog="results"] .summary{max-height:72px}
+ #panel[data-dialog="results"] .summary b{font-size:34px}
+ #panel[data-dialog="results"] .summary img{max-height:69px}
+ #panel[data-dialog="results"] .results{grid-template-columns:repeat(4,1fr)}
+}
+#game.touch #race.in-shot .ability label{visibility:hidden}
+@media(orientation:landscape){
+ #game.touch #race.in-shot :is(#stick,#jump){bottom:max(7.32vh,var(--bottom))}
+ #game.touch #race.in-shot #rescue{bottom:calc(max(7.32vh,var(--bottom)) + min(14vh,10.5vw) + 1.02vh)}
+}

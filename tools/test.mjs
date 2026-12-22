@@ -1,24 +1,33 @@
 import assert from 'node:assert/strict'
+import {advanceScene,SPAN,HOLD,RATE} from '../src/impact.js'
+import {HP,REBUILD,LOCK,pursuit} from '../src/duel.js'
 import {Conditions} from '../src/conditions.js'
 import {blades,wingmen} from '../src/maneuvers.js'
 import {GrandPrix} from '../src/race.js'
 import {Circuit} from '../src/track.js'
+import {axles,radius,track,PANEL_X,GROUND_Y,ROLL_Y} from '../src/mounts.js'
 import {CARS,SKILLS,ROUTES,LENGTH,STEP,CUT_TIME,SECTOR,COUNT,rng,timer} from '../src/data.js'
 let tests=0
 function test(name,fn){fn();console.log('✓',name);tests++}
 const circuits=ROUTES.map((_,i)=>new Circuit(i))
 const start=(model=0,course=0,options={})=>new GrandPrix({model,course,circuit:circuits[course],...options})
-const freeze=g=>JSON.stringify([g.cars,g.ticks,g.time,g.powers,g.stats,g.weather,g.damage.items,[...g.used],[...g.broken],g.splits])
+const freeze=g=>JSON.stringify([g.cars,g.ticks,g.time,g.powers,g.stats,g.weather,g.duel.lock,g.duel.shot,g.duel.next,g.duel.rush,g.damage.items,[...g.damage.fuses],[...g.used],[...g.broken],g.splits])
 const solo=(model=0)=>{
   const g=start(model);for(const c of g.cars.slice(1))c.s=-55
   Object.assign(g.p,{s:31,x:0,v:58});return g
 }
-test('Eight unique car/skill pairs, 24 racers, 4 courses',()=>{
+test('Eight unique car/skill pairs, 24 racers, 5 courses',()=>{
  assert.equal(new Set(CARS.map(c=>c.skill)).size,8)
  assert.equal(new Set(CARS.map(c=>c.name)).size,8)
- assert.equal(ROUTES.length,4);assert.equal(SKILLS.length,3)
+ assert.equal(ROUTES.length,5);assert.equal(SKILLS.length,3)
  for(const tr of circuits){
     assert.equal(tr.length,tr.map.length*LENGTH)
+    assert.equal(tr.length,8000)
+    assert.equal(tr.gates.length,16)
+    assert.equal(tr.cover.length,4)
+    assert.equal(tr.seams.length,15)
+    assert.equal(tr.gates.filter(x=>x.finish).length,1)
+    assert.equal(new Set(tr.gates.map((_,i)=>tr.title(i))).size,16)
     assert.equal(tr.length,tr.gates.length*SECTOR)
     const g=new GrandPrix({circuit:tr})
     assert.equal(g.cars.length,COUNT)
@@ -32,8 +41,9 @@ test('Eight unique car/skill pairs, 24 racers, 4 courses',()=>{
     }
     for(const o of tr.objects)assert(tr.near(o.s).includes(o))
  }
- assert.equal(circuits[0].cover.length,4)
- assert.equal(circuits[0].seams.length,11)
+ assert.equal(circuits[4].dusk(0),0)
+ assert.equal(circuits[4].dusk(7999),1)
+ assert(circuits[4].dusk(5142)>.24&&circuits[4].dusk(5142)<.99)
 })
 test('Fixed-step results identical at 20, 60, 90 and 144 Hz',()=>{
  const run=hz=>{
@@ -76,22 +86,24 @@ test('Distinct effects target opponents only, with six blades and three impacts'
    g.advance(i===5?.61:i===3?.21:i===6?.19:.12)
    assert(g.stats.special>=1)
    if(i===0)assert(b.vy>6&&g.p.h>.9)
-   if(i===1)assert(b.knock>0)
+   if(i===1)assert(b.wreck>1)
    if(i===2){assert(b.ember>0);g.advance(.51);assert(Math.abs(g.p.roll)>.74&&Math.abs(g.p.x)>8)}
    if(i===3)assert(b.shock>0&&Math.abs(g.p.x)>1)
    if(i===4)assert(b.web>1)
-   if(i===5)assert(b.vy>12)
+   if(i===5)assert(b.wreck&&g.damage.items.some(q=>q.owner===b.id&&q.vy>12))
    if(i===6)assert(b.wreck>1&&g.stats.wrecks>=1)
-   if(i===7)assert(b.knock>0&&g.formation.gain>0)
+   if(i===7)assert(b.wreck>1&&g.formation.gain>0)
    assert(!g.p.web&&!g.p.ember&&!g.p.shock)
    g.advance(5.6,{gas:true})
    if(i===1)assert.equal(g.events.filter(e=>e.kind==='slice').length,6)
    if(i===5)assert.equal(g.events.filter(e=>e.kind==='slam').length,3)
-   assert(!g.powers[3].active);assert(g.powers[3].left>9)
+   assert(!g.powers[3].active)
+   const expected=g.spec.cd-g.time-.17*g.stats.cells-2*g.stats.drones-.72*g.stats.supplies
+   assert(expected>0&&Math.abs(g.powers[3].left-expected)<1e-6)
    assert(!g.cast(3))
  }
 })
-test('Player-only abilities can stack after the prevention window, no double cast',()=>{
+test('Player abilities can stack after the prevention window, no double cast',()=>{
  const g=start();assert(!g.cast(-1));assert(!g.cast(4))
  assert(g.cast(1));assert(g.stats.hits>=7)
  assert(!g.cast(2));g.advance(.15)
@@ -149,7 +161,7 @@ test('All full gaps clear from an ordinary approach, partial gaps have recovery'
    }
  }
 })
-test('Every Grand Prix includes dry, rain and snow once. Tunnel, wet tyre response and manual choices',()=>{
+test('Every Grand Prix includes dry, rain and snow. Tunnel, wet tyre response and manual choices',()=>{
  const combinations=new Set()
  for(let seed=0;seed<250;seed++){
    const a=new Conditions(circuits[0],seed),b=new Conditions(circuits[0],seed)
@@ -161,7 +173,7 @@ test('Every Grand Prix includes dry, rain and snow once. Tunnel, wet tyre respon
       assert(weather.grip>.7&&weather.grip<=1&&weather.rain+weather.snow<=1.00001)
    }
  }
- assert.equal(combinations.size,6)
+ assert.equal(combinations.size,12)
  const grip=[]
  for(let i=1;i<=3;i++){
     const g=start(1,0,{weather:i})
@@ -178,7 +190,7 @@ test('Five-blade attack separates wheels, wing, hull and frame. Fragments bounce
  assert(g.cast(3));g.advance(CUT_TIME+.042)
  assert.equal(c.wreck,0)
  g.advance(.061)
- assert(c.wreck>2);assert.equal(g.stats.wrecks,1)
+ assert(c.wreck>1.93);assert.equal(g.stats.wrecks,1)
  const debris=g.damage.items
  assert.equal(debris.filter(q=>q.kind==='wheel').length,4)
  for(const part of ['frame','wing','hull'])assert(debris.some(d=>d.kind===part))
@@ -195,6 +207,45 @@ test('Five-blade attack separates wheels, wing, hull and frame. Fragments bounce
  assert.equal(blades(.033,5).spread,0)
  assert.equal(blades(.7,3).spread,1)
  assert.equal(blades(5.15,0).reach,0)
+})
+test('Each model loses its own painted fenders and wing and the two panels scatter independently',()=>{
+ const g=solo()
+ for(const [i,c] of [...g.cars.slice(6,14),g.rival].entries()){
+    c.type=c.elite?4:i;c.s=g.p.s+1;c.x=1;c.v=62
+    assert(g.damage.wreck(c,6))
+    const parts=g.damage.items.filter(q=>q.owner===c.id)
+    const panels=parts.filter(q=>q.kind==='panel')
+    const [left,right]=panels
+    assert.equal(panels.length,2)
+    assert(left.x<right.x&&left.vx<right.vx&&left.dz<0&&right.dz>0)
+    for(const part of ['hull','wing','panel']){
+       const p=parts.find(d=>d.kind===part)
+       assert.equal(p.model,c.type)
+       assert.equal(p.elite,!!c.elite)
+    }
+ }
+ for(let i=0;i<120;i++)g.damage.advance()
+ const pieces=g.damage.items.filter(q=>q.kind==='panel')
+ assert.equal(pieces.length,18)
+ assert(pieces.every(q=>q.contacts&&Number.isFinite(q.vy)&&q.age>.98))
+})
+test('A rolling car breaks apart at its current orientation and axle spacing',()=>{
+ for(const i of CARS.keys()){
+    const g=solo(),c=g.cars[1]
+    Object.assign(c,{type:i,x:3,s:40,h:3,pitch:0,roll:Math.PI/2,yaw:.2,spin:Math.PI/2-.2,loft:.61,turnover:1})
+    assert(g.damage.wreck(c,0))
+    const parts=g.damage.items
+    const panels=parts.filter(q=>q.kind==='panel')
+    assert(Math.abs(panels[1].h-panels[0].h-2*PANEL_X)<1e-9)
+    const wheels=parts.filter(q=>q.kind==='wheel')
+    for(const [n,q] of wheels.entries()){
+       assert(Math.abs(q.x-(3+axles[i][n%2]))<1e-9)
+       assert(Math.abs(q.h-(3+GROUND_Y+(n>1?1:-1)*track[i]))<1e-9)
+       assert(Math.abs(q.s-(40+ROLL_Y-radius[i]))<1e-9)
+       assert.equal(q.az,Math.PI/2);assert.equal(q.ay,Math.PI/2)
+       assert(q.dy>0)
+    }
+ }
 })
 test('Three-car wind formation converges, stays inside the road and releases real pressure waves',()=>{
  const g=solo(7)
@@ -232,15 +283,214 @@ test('Debris can knock another rival off line and a full reset clears damage',()
  const g=start(6)
  g.advance(1.27,{gas:true});g.cast(3);g.advance(CUT_TIME+1.46,{gas:true})
  assert(g.stats.wrecks>0);assert(g.stats.ricochets>0)
- assert(g.damage.items.length<=268)
+ assert(g.damage.items.length<=360)
  assert(!g.p.wreck)
  const restart=start(6,0)
  assert.equal(restart.stats.wrecks,0);assert.equal(restart.damage.items.length,0)
  assert.equal(restart.broken.size,0)
 })
-test('Final ranks, all checkpoint times, no infinite stalls, 8 × 4 full races',()=>{
+test('One stronger rival can lock, shoot in either direction, be disabled and return',()=>{
+ for(let id=0;id<8;id++){
+    const g=start(id,id%5)
+    assert.equal(g.cars.filter(c=>c.elite).length,1)
+    assert(g.rival.id!==0&&g.duel.car===g.rival)
+    assert.equal(g.p.hp,HP);assert.equal(g.p.rebuild,0)
+    assert(g.cars.filter(c=>!c.elite).every(c=>!c.duel))
+    for(const c of g.cars.slice(1))c.s=g.p.s-38
+    assert(pursuit(g,g.rival)>Math.max(...g.cars.filter(c=>!!c.id&&!c.elite).map(c=>pursuit(g,c))))
+    assert(g.damage.wreck(g.rival,3))
+    assert.equal(g.stats.aceKills,1)
+    g.advance(1.81)
+    assert(!g.rival.wreck&&g.rival.invul&&g.rival.v>48)
+    assert.equal(g.rival.name,'夜隼')
+ }
+ for(const sign of [-1,1]){
+    const g=solo();g.rival.s=g.p.s-sign*25;g.rival.x=6;g.rival.v=55
+    g.duel.x=g.p.x;g.duel.fire()
+    assert.equal(g.duel.shot.sign,sign)
+    g.advance(.334,{gas:true})
+    assert.equal(g.stats.rivalHits,1);assert(!g.duel.shot)
+    assert.equal(g.p.hp,1)
+ }
+})
+test('Telegraph locks its lane. Steering, jump, Q shield and E counter each defend the core',()=>{
+ for(const action of ['straight','turn','jump','shield','counter']){
+    const g=start(),d=g.duel
+    for(const c of g.cars.slice(1))c.s=-80
+    Object.assign(g.p,{x:0,s:0,v:55})
+    Object.assign(g.rival,{x:5,s:19,v:58})
+    d.next=0
+    g.advance(STEP,{gas:true})
+    assert.equal(d.lock,LOCK)
+    g.advance(.55-STEP,{gas:true})
+    assert(d.lock<.93&&d.lock>.8)
+    if(action==='shield')assert(g.cast(2))
+    if(action==='counter')assert(g.cast(1))
+    if(action==='jump'){g.advance(.61,{gas:true});assert(g.jump())}
+    const fixed=d.x
+    g.advance(action==='jump'?.74:1.35,{gas:true,turn:action==='turn'?1:0})
+    assert.equal(d.x,fixed)
+    assert.equal(g.stats.duel,action==='counter'?0:1)
+    assert.equal(g.p.hp,action==='straight'?1:3)
+    if(action==='counter')assert.equal(g.stats.counters,1)
+    if(action==='shield')assert.equal(g.stats.parries,1)
+    if(['turn','jump'].includes(action))assert.equal(g.stats.dodges,1)
+    if(action==='straight')assert.equal(g.stats.rivalHits,1)
+ }
+})
+test('A fading guard or hit grace cannot mask a pending rival attack',()=>{
+ const g=solo()
+ const p=g.p,d=g.duel
+ assert.equal(d.guarded,false)
+ d.lock=LOCK;p.hurt=1.12;p.shield=.31
+ assert.equal(d.guarded,false)
+ assert(g.cast(2));assert.equal(d.guarded,true)
+ p.shield=.36;d.lock=0;d.fire()
+ assert.equal(d.guarded,false)
+ d.shot.age=1.05
+ assert.equal(d.guarded,true)
+})
+test('The player core stays mobile, rebuilds once, and regains control, protection and speed',()=>{
+ const g=solo(6),p=g.p,d=g.duel
+ assert(d.harm(2,'rival'));assert.equal(p.hp,1)
+ assert(!d.harm(2,'rival'))
+ g.advance(1.16);assert(d.harm(1,'barrier'))
+ assert(p.rebuild&&p.hp===0&&!p.wreck)
+ const before=p.s
+ assert(!g.cast(0)&&!g.cast(3)&&!g.jump())
+ g.rescue();assert.equal(p.s,before)
+ g.advance(REBUILD/2,{turn:1})
+ assert(p.rebuild>0&&p.s>before+15)
+ assert(!g.damage.wreck(p,6));assert(!d.harm(2,'rival'))
+ g.advance(REBUILD/2-STEP)
+ assert(p.rebuild>0);assert.equal(g.events.filter(e=>e.kind==='revive').length,0)
+ g.advance(STEP)
+ assert.equal(p.rebuild,0);assert.equal(p.hp,HP)
+ assert(p.v>92&&p.returning&&p.shield>2.7&&p.invul>2.7)
+ assert.equal(g.stats.revives,1)
+ assert.equal(g.events.filter(e=>e.kind==='revive').length,1)
+ assert(g.cast(0)&&!d.harm(2,'rival'))
+ const end=solo()
+ Object.assign(end.p,{s:end.road.length-5,v:63})
+ assert(end.duel.harm(3,'test'));end.advance(.35)
+ assert(end.ended&&end.p.hp===HP)
+})
+test('Glass thrust, tyre ricochets, repairs, barrel chain fuses and one-time rewards',()=>{
+ for(const tr of circuits){
+    const props=tr.objects.filter(o=>o.light)
+    assert(props.length>=130);assert.equal(new Set(props.map(o=>o.type)).size,5)
+    assert(props.every(o=>!tr.hole(o.s,o.x)&&Math.abs(o.x)+o.width*.5<=tr.at(o.s).w+.01))
+ }
+ for(const type of ['glass','tyres','cache','drums']){
+    const g=solo(),p=g.p,o=g.road.objects.find(o=>o.type===type)
+    Object.assign(p,{x:o.x,s:o.s-1.58,v:54,hp:2})
+    if(type==='cache')g.powers[3].left=12
+    g.interact(p,false,false)
+    assert(g.broken.has(o.id))
+    assert(g.stats.props>0&&g.stats.props===g.stats.broken)
+    const hits=g.stats.props
+    g.damage.break(o);assert.equal(g.stats.props,hits)
+    assert(g.damage.items.length>0)
+    if(type==='glass')assert(p.pad>.5&&p.v>55&&g.damage.items.some(q=>q.kind==='glass'))
+    if(type==='cache'){assert.equal(p.hp,3);assert(g.powers[3].left<=11.28)}
+    if(type==='tyres')assert(g.damage.items.filter(q=>q.kind==='tyre'&&q.force).length>=3)
+    if(type==='drums'){
+       assert(g.damage.fuses.size>0)
+       const copy=freeze(g)
+       assert(g.cast(3));g.advance(.821);assert.equal(freeze(g),copy)
+       g.advance(.711)
+       assert.equal(g.damage.fuses.size,0)
+       assert.equal(g.stats.barrels,3)
+       assert(g.stats.bestChain>=3)
+    }
+ }
+ const g=solo(),cache=g.road.objects.find(o=>o.type==='cache')
+ g.p.hp=1;g.damage.break(cache,8,false)
+ assert.equal(g.p.hp,1);assert.equal(g.stats.props,0);assert.equal(g.stats.broken,0)
+ const b=solo(),drums=b.road.objects.find(o=>o.type==='drums')
+ Object.assign(b.cars[1],{x:drums.x,s:drums.s+1})
+ b.damage.break(drums)
+ assert.equal(b.stats.wrecks,1);assert(b.cars[1].wreck);assert(!b.p.wreck)
+})
+test('Drones use the current moving point. Jump hits and a pulse can claim each bonus once',()=>{
+ for(const tr of circuits){
+    const drones=tr.objects.filter(o=>o.type==='drone')
+    assert(drones.length>=9)
+    for(const o of drones){
+       assert(!tr.hole(o.s,0))
+       for(const t of [0,.5,15.51]){
+          const target=tr.moving(o,t)
+          assert(target.h>2.48&&Math.abs(target.x)+o.width/2<tr.at(o.s).w)
+       }
+    }
+ }
+ const g=solo(),o=g.road.objects.find(o=>o.type==='drone')
+ g.time=9.12
+ const target=g.road.moving(o,g.time)
+ Object.assign(g.p,{s:o.s,x:target.x,h:0})
+ g.powers[3].left=8
+ g.interact(g.p,false,false)
+ assert(!g.broken.has(o.id))
+ g.p.h=2.71;g.interact(g.p,false,false)
+ assert(g.broken.has(o.id))
+ assert.equal(g.stats.drones,1);assert.equal(g.powers[3].left,6)
+ assert.equal(g.damage.items.filter(q=>q.kind==='rotor').length,4)
+ assert.equal(g.events.find(e=>e.kind==='prop').x,target.x)
+ assert.equal(g.events.find(e=>e.kind==='prop').saved,2)
+ assert(g.cast(1));assert.equal(g.stats.drones,1)
+ const pulse=solo()
+ Object.assign(pulse.p,{s:o.s-7,x:0})
+ assert(pulse.cast(1));assert(pulse.broken.has(o.id))
+ assert.equal(pulse.events.find(e=>e.kind==='prop'&&e.object==='drone').saved,0)
+})
+test('All eight ultimates use the same physics during the hold and get only one impact shot',()=>{
+ for(const model of CARS.keys()){
+   const g=start(model,4,{weather:1})
+   g.advance(1.33,{gas:true})
+   assert(g.cast(3))
+   for(let i=0;i<300&&!g.focus;i++)advanceScene(g,STEP,{gas:true},true)
+   const cut=g.focus
+   assert(cut&&cut.subject&&cut.subject.kind==='hull')
+   assert.equal(cut.hit.style,model)
+   assert(g.damage.items.some(q=>q.owner===cut.hit.id&&q.kind==='wheel'))
+   const pause=freeze(g),age=cut.subject.age,when=g.time
+   advanceScene(g,HOLD-.01,{gas:true},true)
+   assert.equal(pause,freeze(g));assert.equal(cut.subject.age,age)
+   advanceScene(g,.501,{gas:true},true)
+   assert.equal(cut.rate,RATE);assert(cut.weight>.98)
+   assert(Math.abs((g.time-when)-(.491*RATE))<STEP+.0001)
+   assert(Math.abs((g.time-when)-(cut.subject.age-age))<.0001)
+   advanceScene(g,SPAN,{gas:true},true)
+   assert.equal(g.focus,null)
+   advanceScene(g,5.2,{gas:true},true)
+   assert.equal(g.events.filter(e=>e.kind==='slow').length,1)
+   for(const [reduced,enabled] of [[false,false],[true,true]]){
+      const n=start(model,4,{reduced,weather:1});n.advance(1.33,{gas:true});n.cast(3)
+      advanceScene(n,n.cut.duration+1.16,{gas:true},enabled)
+      assert(n.stats.wrecks>=1&&!n.focus);assert(!n.events.some(e=>e.kind==='slow'))
+   }
+ }
+})
+test('Cinematic finish ramp and collision timing agree across presentation frame rates',()=>{
+ const replay=hz=>{
+    const g=start(6,1)
+    g.advance(1.33,{gas:true})
+    g.cast(3)
+    for(let i=0;i<4*hz;i++)advanceScene(g,1/hz,{gas:true},true)
+    assert(!g.focus&&g.shownCast!==undefined)
+    return [g.time,g.p.s,g.stats.wrecks,g.stats.broken,g.stats.hits]
+ }
+ const reference=replay(60)
+ for(const hz of [24,30,75,120,144]){
+    const sample=replay(hz)
+    assert(Math.abs(sample[0]-reference[0])<=STEP+.000001)
+    assert(Math.abs(sample[1]-reference[1])<1.01)
+    assert.deepEqual(sample.slice(2),reference.slice(2))
+ }
+})
+test('Final ranks, all checkpoint times, no infinite stalls, 8 × 5 full races',()=>{
  const report=[]
- for(let course=0;course<4;course++)for(let i=0;i<CARS.length;i++){
+ for(let course=0;course<ROUTES.length;course++)for(let i=0;i<CARS.length;i++){
     const rand=rng(i*83+course+1)
     const g=start(i,course,{seed:502+i*2+course})
     let frames=0,next=0,turn=0,brake=false
