@@ -113,15 +113,18 @@ export class Workshop{
      if(id!==this.id||this.lid)return
      this.lid=lid;this.root.add(lid)
    }
+   this.lidReady=Promise.resolve()
    if(this.prints.has(id))attach(this.prints.get(id))
    else{
      const img=new Image()
+     let finish
+     this.lidReady=new Promise(r=>finish=r)
      img.fetchPriority='high'
      img.onload=()=>{
        const lid=this.prints.get(id)||printedLid(id,img)
-       this.prints.set(id,lid);attach(lid)
+       this.prints.set(id,lid);attach(lid);finish()
      }
-     img.onerror=()=>attach(printedLid(id,null))
+     img.onerror=()=>{attach(printedLid(id,null));finish()}
      img.src=asset('car-'+id+'.webp')
    }
  }

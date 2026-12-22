@@ -9,13 +9,13 @@ from tempfile import TemporaryDirectory
 from zipfile import ZipFile, ZIP_DEFLATED
 
 ROOT = Path(__file__).resolve().parents[1]
-TITLE = '赛车大冒险'
+TITLE = '四驱大冒险'
 VERSION = json.loads((ROOT/'package.json').read_text(encoding='utf-8'))['version']
 OUTPUT = ROOT.parent / f'{TITLE}-完整项目-v{VERSION}.zip'
 FOLDER = 'racing-adventure/'
 TYPES = {
     'src': {'.js'}, 'lib': {'.js', '.txt'}, 'tools': {'.mjs', '.cjs', '.py', '.html'},
-    'assets': {'.webp', '.woff2', '.mp3'}, 'docs': {'.md', '.html'}, 'preview': {'.jpg'},
+    'assets': {'.png', '.webp', '.woff2', '.mp3'}, 'docs': {'.md', '.html'}, 'preview': {'.jpg'},
 }
 
 
@@ -42,6 +42,7 @@ def inputs():
 def pack():
     subprocess.run(['node','tools/build.mjs'], cwd=ROOT, check=True)
     subprocess.run(['node','tools/test.mjs'], cwd=ROOT, check=True)
+    subprocess.run(['node','tools/tour.mjs'], cwd=ROOT, check=True)
     names = inputs()
     hashes = {n: hashlib.sha256((ROOT/n).read_bytes()).hexdigest() for n in names}
     manifest = ''.join(f'{digest}  {name}\n' for name,digest in hashes.items())

@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
   <meta name="theme-color" content="#080e1c">
   <meta name="description" content="开盒组装八款迷你四驱车，在 5 条 8 公里赛道上与劲敌较量。入弯漂移，蓄满金焰，释放专属技击毁对手。">
-  <title>赛车大冒险 · MINI 4WD</title>
+  <title>四驱大冒险 · Gene 测试版</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' fill='%2308101d' rx='10'/%3E%3Cpath d='M4 33 17 12h23L26 34h-9l9-14h-4L13 33z' fill='%23dcff22'/%3E%3C/svg%3E">
-  <script id="file-launch">if(location.protocol==='file:')location.replace(new URL('赛车大冒险.html',location.href))</script>
+  <script id="file-launch">if(location.protocol==='file:')location.replace(new URL('四驱大冒险.html',location.href))</script>
   <link rel="stylesheet" href="game.css">
   <script type="importmap">{"imports":{"three":"./lib/three.module.js"}}</script>
 </head>
@@ -18,8 +18,8 @@
   <canvas id="wind" aria-hidden="true" hidden></canvas>
   <section id="home" data-mode="box" aria-label="四驱车工坊" hidden>
     <header class="brand">
-      <h1>赛车<span>大冒险</span></h1>
-      <div class="brandline"><b>MINI 4WD</b><i></i> RACING ADVENTURE</div>
+      <h1>四驱<span>大冒险</span></h1>
+      <div class="brandline"><b>GENE</b><i></i> RACING ADVENTURE</div>
     </header>
     <nav id="nav" aria-label="游戏菜单">
       <button data-action="record" aria-label="赛道纪录" title="赛道纪录" data-ico="cup"></button>
@@ -77,7 +77,7 @@
         <button class="primary" data-action="entry" id="start"><span data-ico="flag"></span>参赛<span data-ico="next"></span></button>
       </div>
     </section>
-    <div id="collection"><b>赛车图鉴</b><span id="collected"></span><i></i><small id="shelfSeries">MINI 4WD SERIES</small><button id="cupResume" data-action="cup" hidden>继续锦标赛</button></div>
+    <div id="collection"><b>赛车图鉴</b><span id="collected"></span><i></i><small id="shelfSeries">GENE RACING SERIES</small><button id="cupResume" data-action="cup" hidden>继续锦标赛</button></div>
     <div id="roster" role="group" aria-label="选择赛车"></div>
     <div id="benchFoot" hidden><span>01　选车</span><i></i><span>02　开盒</span><i></i><span>03　组装</span><i></i><span>04　改装</span><i></i><span>05　参赛</span></div>
   </section>
@@ -166,10 +166,16 @@
   </div>
   <aside id="toast" role="status" hidden></aside>
   <div id="boot" role="status">
-    <div id="firstLoad"><b>MINI <strong>4WD</strong></b><span>正在进入车库</span><i></i></div>
+    <article id="firstLoad">
+      <div class="launch-lockup">
+        <span class="gene-avatar" role="img" aria-label="Gene 的头像"></span>
+        <section><small>RACING ADVENTURE</small><h2>四驱<strong>大冒险</strong></h2><p>由 Gene 设计　/　测试版</p></section>
+      </div>
+      <aside class="loading-strip"><span id="garageNote">正在进入车库</span><i><b></b></i></aside>
+    </article>
     <article id="raceLoad" hidden>
       <img id="entryScene" alt=""><img id="entryCar" alt="">
-      <header><em id="entryEvent"></em><small id="entryDistance"></small></header>
+      <header><em id="entryEvent"></em><small id="entryDistance"></small><span class="gene-pass"><span class="gene-avatar" role="img" aria-label="Gene 的头像"></span>由 Gene 设计 · 测试版</span></header>
       <section>
         <small id="entryCode"></small>
         <h2 id="entryCourse"></h2>
@@ -179,11 +185,11 @@
         <small id="entryMove"></small>
         <h3 id="entryLink"></h3>
         <p id="entryHelp"></p>
-        <aside><span id="loadNote"></span><i></i></aside>
+        <aside class="loading-strip"><span id="loadNote"></span><i><b></b></i></aside>
       </footer>
     </article>
   </div>
-  <noscript>请开启 JavaScript 后载入赛车大冒险。</noscript>
+  <noscript>请开启 JavaScript 后载入四驱大冒险。</noscript>
 </main>
 <!--personal-score-->
 <script type="module" src="src/main.js"></script>

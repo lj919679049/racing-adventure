@@ -2,5 +2,5 @@
 *.jpg binary
 *.woff2 binary
 lib/*.js linguist-vendored
-赛车大冒险.html linguist-generated
+四驱大冒险.html linguist-generated
 *.mp3 binary

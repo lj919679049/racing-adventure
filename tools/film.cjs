@@ -84,7 +84,7 @@ async function film(){
       return btoa(buf)
     }
   },{sampling,totalSamples,prep,rate})
-  await page.goto(pathToFileURL(path.resolve(__dirname,showcase?'../赛车大冒险-双曲版.html':'../赛车大冒险.html')).href)
+  await page.goto(pathToFileURL(path.resolve(__dirname,showcase?'../四驱大冒险-双曲版.html':'../四驱大冒险.html')).href)
   await page.waitForFunction(()=>document.querySelector('#boot').hidden,null,{polling:80})
   await page.evaluate(()=>document.fonts.ready)
   if(clip){
@@ -348,7 +348,7 @@ async function film(){
       '-f','s16le','-ar','44100','-ac','2','-i',folder+'/mix.pcm',
       '-f','ffmetadata','-i',folder+'/chapters.txt','-map','0:v:0','-map','1:a:0','-map_chapters','2',
       '-c:v','copy','-c:a','aac','-b:a','192k','-movflags','+faststart',
-      '-metadata',showcase?'title=赛车大冒险 · 两首主题曲与碰撞实机试听':'title=赛车大冒险 · 弯道漂移与连杀实机演示',folder+'/gameplay.mp4'],{stdio:'inherit'})
+      '-metadata',showcase?'title=四驱大冒险 · 两首主题曲与碰撞实机试听':'title=四驱大冒险 · 弯道漂移与连杀实机演示',folder+'/gameplay.mp4'],{stdio:'inherit'})
     const [mux]=await once(audio,'close')
     if(mux!==0)throw Error('audio mix exit '+mux)
   }

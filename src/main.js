@@ -17,6 +17,8 @@ import {VoiceEditor} from './voice-editor.js'
 import {EngineAudio} from './audio.js'
 import {library} from './soundtrack.js'
 import {mixPanel,savedLevels,volumes} from './mix-panel.js'
+import {Podium} from './podium.js'
+import {StartLights} from './loading.js'
 import {PitDesk} from './pit-ui.js'
 import {Workshop,COMPONENTS,STAGES} from './workshop.js'
 import {CLIMATES} from './conditions.js'
@@ -66,7 +68,7 @@ const modelPic=i=>asset('car-'+i+'.webp')
 function fail(e){
    console.error(e)
    const boot=el('boot');boot.hidden=false
-   boot.innerHTML='<div><b>MINI <strong>4WD</strong></b><span>无法载入 3D 画面，请检查网络和 WebGL 2 支持。</span><button class="retry">重新载入</button></div>'
+   boot.innerHTML='<div><b>四驱<strong>大冒险</strong></b><span>无法载入 3D 画面，请检查网络和 WebGL 2 支持。</span><button class="retry">重新载入</button></div>'
    boot.querySelector('button').onclick=()=>location.reload()
 }
 export class Adventure{
@@ -77,6 +79,8 @@ export class Adventure{
     this.dubbing=new VoiceEditor(this.audio)
     this.keys=new Set();this.axis={x:0,y:0}
     this.state='boot';this.modal='';this.clock=0;this.last=0
+    this.lights=new StartLights()
+    this.lights.start('firstLoad',this.settings.model,this.settings.reduced?0:1080)
     this.coarse=matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>0
     this.quality=1;this.frames=0;this.secs=0;this.low=0
     this.tiles()
@@ -93,9 +97,23 @@ export class Adventure{
     this.listen()
     this.pick(this.settings.model,true);this.selectTrack(this.settings.course)
     this.goto('home');this.setBench('box')
+    this.openGarage().catch(fail)
     this.illustrations()
     this.animate=ms=>this.frame(ms)
     requestAnimationFrame(this.animate)
+ }
+ async openGarage(){
+    this.root.dataset.screen='boot';this.busy=true;el('boot').hidden=false
+    el('home').inert=true
+    this.lights.mark(48,'正在组装车库')
+    await this.shop.lidReady
+    this.lights.mark(71,'正在准备车盒')
+    await document.fonts.ready
+    this.draw(0)
+    await this.lights.finish('赛车就位')
+    this.root.dataset.screen='home';this.busy=false
+    el('home').inert=false;this.focusCar()
+    this.last=0;this.needs=true
  }
  illustrations(){
     this.pending=skies().then(maps=>{this.maps=maps;return true},err=>{this.problem=err;return false})
@@ -297,12 +315,12 @@ export class Adventure{
    const art=route.bg+(weather===3&&route.bg!=='marina'?'-winter':'')
    const d=el('raceLoad')
    el('firstLoad').hidden=true;d.hidden=false
-   el('boot').hidden=false
+   this.lights.start('raceLoad',model,this.settings.reduced?0:trial?343:this.started?450:882)
    el('entryScene').src=asset(art+'.webp')
    el('entryCar').src=!trial&&this.settings.career.garage[model].paint?asset('edition-'+model+'.webp'):modelPic(model)
    d.style.setProperty('--tone',link.tone)
-   txt('entryEvent',trial?'换车试驾':heat?heat.tag:mode==='ghost'?'挑战个人幽灵':'大奖赛')
-   txt('entryCode',heat?'CHAMPIONSHIP   /   0'+(CUP.indexOf(heat)+1)+'   OF   03':trial?'TIME TRIAL   /   '+this.plan.reason:mode==='ghost'?'PERSONAL BEST':'GRAND PRIX   /   '+(data.id||'WORLD TOUR'))
+   txt('entryEvent',trial?'换车试驾':heat?heat.tag:mode==='ghost'?'挑战个人幽灵':'常规赛')
+   txt('entryCode',heat?'CHAMPIONSHIP   /   0'+(CUP.indexOf(heat)+1)+'   OF   03':trial?'TIME TRIAL   /   '+this.plan.reason:mode==='ghost'?'PERSONAL BEST':'SINGLE RACE   /   '+(data.id||'WORLD TOUR'))
    txt('entryCourse',data.title)
    txt('entryDistance',trial?'20 SEC   /   '+(this.plan.at/1000).toFixed(2)+' KM':courseLength(course)+'   /   '+CLIMATES[weather])
    txt('entryName',car.name+'   /   '+car.english)
@@ -332,6 +350,7 @@ export class Adventure{
      this.briefing(model,course,mode,heat,weather)
      await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))
      if(!await this.pending){this.illustrations();if(!await this.pending)throw this.problem}
+     this.lights.mark(39)
      const {camera,reduced}=this.settings
      this.audio.voices?.stop()
      if(this.settings.sound&&this.settings.voice)this.audio.voices?.prepare(model)
@@ -352,16 +371,19 @@ export class Adventure{
      }
      this.garage.pick(g.model,g.paint);this.garage.outfit(g.loadout)
      this.root.style.setProperty('--accent',g.spec.colors[4])
+     this.lights.mark(59,trial?'正在还原车阵':'正在准备车阵')
      this.world.setup(this.g)
      if(!this.world.prepared){
-        txt('loadNote','正在准备光影和特效')
+        this.lights.mark(71,'正在准备光影和特效')
         await this.warmRenderer()
      }
-     txt('loadNote','赛车就位')
+     this.lights.mark(81)
      this.hud.load(model,this.tr)
      this.audio.beat=0;this.audio.next=0;this.audio.lastKO=-1;this.audio.highestKO=0
      this.finishTime=0;this.lastWreck=-3;this.grid=trial?1.9:2.85;this.replayStart=0
-     this.draw(0);this.audio.cue('count')
+     this.draw(0)
+     await this.lights.finish('赛车就位')
+     this.started=true;this.audio.cue('count')
      this.last=0;this.secs=this.frames=0
      this.busy=false
      el('boot').hidden=true
@@ -647,6 +669,7 @@ export class Adventure{
    if(kind==='edition')this.paintFrom=prior
    this.pit.cancel()
    this.modal=kind;this.clear();this.audio.stopEngine()
+   this.root.classList.toggle('on-podium',this.state==='results'&&!g?.trial)
    el('home').classList.toggle('entering',this.state==='home'&&['entry','tracks','cup','table'].includes(kind))
    el('home').inert=true;el('race').inert=true;el('modal').hidden=false;el('toast').hidden=true
    const extra=kind==='results'||kind==='trialResult'
@@ -706,7 +729,12 @@ export class Adventure{
          return '<tr><td>'+route.title+'</td><td>'+(a?CARS[a.car].name:'—')+'</td><td>'+(a?timer(a.time):'—')+'</td><td>'+(a?a.rank:'—')+'</td></tr>'
       }).join('')+'</tbody></table><p>每条赛道的最快完赛成绩保存在此浏览器。</p>'+ghostButtons()+action('close','返回车库','primary')
    }
-   if(kind==='results')data.innerHTML=raceView(this)
+   if(kind==='results'){
+      data.innerHTML=raceView(this)
+      this.podium??=new Podium(this)
+      this.podium.enter(this)
+      this.podium.draw(this,0)
+   }
    if(prior!==kind)el('panel').scrollTop=0
    const focus=old&&kind==='settings'?data.querySelector('[data-setting="'+old+'"]'):el('panel')
    focus?.focus({preventScroll:true})
@@ -714,6 +742,7 @@ export class Adventure{
  hidePanel(){
    if(this.modal==='voices')this.dubbing.close()
    if(this.settings.sound&&this.settings.voice)this.audio.voices?.resume()
+   this.root.classList.remove('on-podium')
    this.modal='';this.pollMix=null;el('modal').hidden=true
    el('home').classList.remove('entering')
    if(this.pit.live)this.pit.refresh()
@@ -838,7 +867,8 @@ export class Adventure{
    if(this.busy||document.hidden)return
    this.pollMix?.(this.audio.mix?.deck)
    if(this.modal){
-      if(this.needs)this.draw(0)
+      if(this.modal==='results')this.podium.draw(this,ms)
+      else if(this.needs)this.draw(0)
       this.last=0;return
    }
    const dt=this.last?Math.max(0,(ms-this.last)/1000):0

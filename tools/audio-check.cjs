@@ -8,7 +8,7 @@ const {chromium,webkit}=require('playwright')
 const withMusic=process.argv.includes('--music')
 const rate=Number(process.env.RATE||44100)
 const safari=process.env.BROWSER==='webkit'
-const file=path.resolve(__dirname,withMusic?'../赛车大冒险-双曲版.html':'../赛车大冒险.html')
+const file=path.resolve(__dirname,withMusic?'../四驱大冒险-双曲版.html':'../四驱大冒险.html')
 const mac='/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
 async function verify(){
  const browser=safari?await webkit.launch():await chromium.launch({

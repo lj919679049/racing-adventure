@@ -1,4 +1,4 @@
-# 赛车大冒险
+# 四驱大冒险
 
 **本地开发版 v4.1.0**　·　[PC 技能栏](preview/keyboard-skills.jpg)　·　[配乐与音量](preview/music.jpg)　·　[音效制作与来源](docs/sound.md)　·　[八车复玩设计建议](docs/next-race.html)
 
@@ -10,7 +10,7 @@
 
 [五条赛道](preview/courses.jpg)　·　[漂移喷射](preview/drift.jpg)　·　[连杀特写](preview/multikill.jpg)　·　[八车大招](preview/lineup.jpg)
 
-双击「赛车大冒险.html」，用支持 WebGL 2 的浏览器打开。每局 24 辆车同场竞速，你要在 8 公里内冲过车群，还得提防会主动攻击的劲敌「夜隼」。
+双击「四驱大冒险.html」，用支持 WebGL 2 的浏览器打开。每局 24 辆车同场竞速，你要在 8 公里内冲过车群，还得提防会主动攻击的劲敌「夜隼」。
 
 ![铁狼号和神剑号在霓虹夜城蓄能、甩尾、喷射出弯](preview/drift.jpg)
 

@@ -1379,3 +1379,148 @@ nav button svg,#close svg{width:51%;height:auto}
  .departure{min-height:3.01em}
  .departure .primary{font-size:1.32em}
 }
+/* The loading lane advances when the car, circuit and renderer are ready. */
+#boot{--acid:#ffcf37;--tone:#ffce36}
+#firstLoad{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;background:
+  radial-gradient(ellipse at 38% 43%,#2e2a46bc,transparent 58%),linear-gradient(112deg,#091326,#081324ec 63%,#151825f0),url("assets/workbench.webp") center center/cover;isolation:isolate;font-size:min(1.32vw,2.12vh)}
+#firstLoad:before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(-55deg,transparent 0 2em,#a1bfff12 2.08em 2.22em,transparent 2.28em 2.95em,#c0ddff14 2.95em 3.43em,transparent 3.47em 11em);mask:linear-gradient(111deg,#000,transparent 47%,#0009);z-index:-1}
+#boot .launch-lockup{display:flex;align-items:center;gap:2.64em;text-align:left;position:relative;isolation:isolate}
+#boot .gene-avatar{font-size:inherit;display:block;flex-shrink:0;width:10.84em;aspect-ratio:1;border-radius:50%;border:.25em solid #ffdd77;box-shadow:0 0 0 .27em #101929,0 0 0 .38em #ffc62977,.32em .94em 1.86em #000a;background:#f6f3f4 url("assets/gene.png") center/cover}
+#boot .launch-lockup:before{content:"";position:absolute;height:1.112em;width:87%;z-index:-1;top:48%;left:-12%;transform:skew(-31deg);background:linear-gradient(90deg,transparent,#e9423b 21%,#e6452e 35%,transparent 63%)}
+#boot .launch-lockup section{display:grid;gap:.74em}
+#boot .launch-lockup small{font:italic 800 1.29em/1 var(--display);letter-spacing:.36em;color:#c5e7fb}
+#boot .launch-lockup h2{font:900 5.97em/1.1 var(--heavy);letter-spacing:-.057em;transform:skew(-12deg) rotate(-2deg);margin:0 0 .131em -.062em;text-shadow:0 .036em #91a4c0,.04em .076em #061329,.058em .099em #304262}
+#boot .launch-lockup h2 strong{font:inherit;text-shadow:0 .036em #fa812b,.04em .076em #231116,.058em .099em #853e29}
+#boot .launch-lockup p{font-size:1.24em;letter-spacing:.062em;font-weight:770;color:#edf1f7}
+#boot .loading-strip{--height:clamp(23px,3.52vh,63px);display:flex;align-items:flex-end;justify-content:center;flex-direction:column;gap:.9em;position:relative;padding-top:var(--height)}
+#boot #firstLoad aside{margin-top:4.7em;width:100%}
+#boot .loading-strip>span{font-size:clamp(12px,1.19vw,24px);order:2;color:#adc4d9}
+#boot .loading-strip i{display:block;position:relative;height:clamp(4px,.47vh,9px);width:100%;background:linear-gradient(90deg,#101c31,#43536d);animation:none;border-radius:.21em}
+#boot .loading-strip i:after{content:"";width:calc(.77*var(--height));height:calc(.58*var(--height));background:conic-gradient(#fff 25%,#1a202c 0 50%,#fff 0 75%,#1a202c 0) 0 0/33.33333% 50%;position:absolute;right:0;bottom:calc(100% + .36*var(--height));border-left:2px solid #ccd3e1;box-shadow:0 .22em .53em #0003}
+#boot .loading-strip i:before{content:"";position:absolute;right:calc(.77*var(--height));bottom:100%;height:var(--height);border-left:2px solid #ccd3e1}
+#boot .loading-strip i b{left:0;background:var(--tone);border-radius:inherit;position:absolute;bottom:0;height:100%;width:var(--run,3%);box-shadow:0 0 .37em color-mix(in srgb,var(--tone) 58%,transparent);transition:width .28s ease-out;max-width:100%}
+#boot .loading-strip b:after{content:"";position:absolute;bottom:10%;right:-.2em;background:var(--car,url("assets/runner-0.webp")) 50% 80%/contain no-repeat;width:calc(2.78*var(--height));height:calc(1.58*var(--height));filter:drop-shadow(0 2px 4px #08121f);transform:translateY(12%)}
+#boot .loading-strip b:before{content:"";position:absolute;right:calc(var(--height)*1.94);bottom:230%;height:2px;width:calc(2.33*var(--height));background:linear-gradient(to right,transparent,var(--tone));box-shadow:0 -5px 4px var(--tone);opacity:.83}
+#boot .roll .loading-strip i b{transition-duration:.48s;transition-timing-function:cubic-bezier(.33,.49,.38,1)}
+#boot #firstLoad.roll:not(.finished) .loading-strip i b{transition-duration:.87s}
+#boot .roll.finished .loading-strip i b{transition-duration:.14s}
+#raceLoad aside.loading-strip{position:absolute;--height:clamp(18px,3.22vh,64px);width:31%;gap:1.18vh}
+#raceLoad .gene-pass{font:680 max(12px,var(--unit)*1.17)/1.21 var(--body);margin-left:auto;display:flex;align-items:center;gap:.86em;white-space:nowrap;color:#f5f8ff}
+#raceLoad .gene-pass .gene-avatar{width:3.15em;border-width:.13em;box-shadow:0 0 0 .13em #0a1526}
+#raceLoad #loadNote{font-size:max(12px,var(--unit)*1.15);color:#e3f3ff}
+#raceLoad footer>p{max-width:63%}
+@media(max-aspect-ratio:96/100){
+ #firstLoad{font-size:min(2.41vw,1.32vh)}
+ #boot .launch-lockup{flex-direction:column;gap:3.83em;text-align:center}
+ #boot .launch-lockup:before{top:22%;left:0;width:100%;background:linear-gradient(90deg,transparent,#ce243b 27%,#f03a2d 73%,transparent)}
+ #boot .launch-lockup .gene-avatar{width:16.8em}
+ #boot .launch-lockup p{font-size:1.6em;margin-top:.63em}
+ #boot .launch-lockup small{font-size:1.4em}
+ #boot #firstLoad aside{width:117%;margin-top:7em}
+}
+@media(max-aspect-ratio:9/10){
+ #raceLoad header{align-items:center;flex-wrap:wrap;row-gap:1.31vh}
+ #raceLoad .gene-pass{order:-1;width:100%}
+ #raceLoad .gene-pass .gene-avatar{width:2.82em}
+ #raceLoad section{top:16.87%}
+ #raceLoad #entryCar{top:52.9%}
+ #raceLoad aside.loading-strip{width:100%;gap:1vh;--height:min(3.13vh,6.21vw)}
+ #raceLoad footer{padding-bottom:10.4vh}
+ #raceLoad footer>p{max-width:100%}
+}
+@media(max-height:501px) and (min-aspect-ratio:91/100){
+ #raceLoad .gene-pass{font-size:10px}
+ #raceLoad #entryMove,#raceLoad #entryDistance,#raceLoad #entryCode,#raceLoad #loadNote{font-size:11px}
+ #raceLoad #entryHelp{font-size:12px}
+ #raceLoad section{top:27.7%}
+}
+@media(prefers-reduced-motion:reduce){#boot .loading-strip i b{transition:none!important}}
+/* Podium and rematch stay together after each official finish. */
+#game.on-podium :is(#view,#wind,#race){visibility:hidden}
+#game.on-podium{background:linear-gradient(106deg,#02152385,#072a51b8),url("assets/workbench.webp") center/cover}
+#game.on-podium #modal{--acid:#ffce39;background:linear-gradient(120deg,#060f1f73,#050e1c9e)}
+#game #panel[data-dialog=results]{width:min(95vw,151vh,1400px);max-height:94vh;padding:1.47em;font-size:min(1.26vw,2.051vh,22px);background:linear-gradient(135deg,#162943,#081526ed 61%,#102437);box-shadow:0 2.4em 4em #0006,inset 0 1px #f4faff2b}
+#game #panel[data-dialog=results] #title{font-size:1.86em}
+#game #panel[data-dialog=results] #content{font-size:inherit;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:1.35em;align-items:start}
+.awards-left,.awards-right{display:grid;gap:.823em;grid-template-columns:minmax(0,1fr);align-items:start}
+.ceremony{position:relative;margin:0 -1px;padding:0;border:1px solid #949ba655;border-radius:.59em;overflow:hidden;background:linear-gradient(152deg,#04111e,#0a1523 86%);box-shadow:0 1.51em 2.8em #010c161c}
+#rostrum{width:100%;height:auto;aspect-ratio:2.045}
+.ceremony ol{list-style:none;display:grid;grid-template-columns:repeat(3,1fr);padding:.173em .41em .683em;position:relative}
+.ceremony li{display:grid;gap:.02em;text-align:center;line-height:1.31}
+.ceremony li b{font-weight:880;color:var(--medal);font-size:1.14em}
+.ceremony li i{font-style:normal;color:#ffd854;font-size:.9em}
+.ceremony li small{color:#a6bcd4;font-weight:580;font-size:.86em}
+#game #panel[data-dialog=results] .summary.my-result{display:flex;justify-content:flex-start;gap:.52em;background:linear-gradient(111deg,#2b415d77,#0e1e33ab);border:1px solid #728fb82b;border-radius:.53em;height:5.45em;max-height:none;padding:0 1.1em}
+#game #panel[data-dialog=results] .my-result b{font-size:3.58em}
+#game #panel[data-dialog=results] .my-result>small{font-size:1.28em;opacity:.75;margin-right:.6em}
+#game #panel[data-dialog=results] .my-result img{height:115%;width:30%;margin-right:.52em}
+#game #panel[data-dialog=results] .my-result>div small{font:650 .91em/1.36 var(--body);color:#a5bdd5}
+#game #panel[data-dialog=results] .my-result strong{font-size:1.28em;margin-top:.27em}
+#game #panel[data-dialog=results] .item{font-size:.91em;padding:0 .36em}
+#game #panel[data-dialog=results] .awards-right{gap:.79em}
+#game #panel[data-dialog=results] .results{grid-template-columns:repeat(3,minmax(0,1fr));gap:.54em}
+#game #panel[data-dialog=results] .results b{font-size:1.54em;white-space:nowrap}
+#game #panel[data-dialog=results] .results small{font-size:.84em;white-space:nowrap}
+#game #panel[data-dialog=results] .results>div{padding:.564em .15em;gap:.08em}
+#game #panel[data-dialog=results] .pair button{height:3.16em;min-height:0;font-size:1.14em}
+#game #panel[data-dialog=results] .primary{background:linear-gradient(109deg,#ffdf51,#ffbd2d);box-shadow:0 .184em #c47725}
+#game #panel[data-dialog=results] .rematch{margin:0;gap:.531em;width:100%;grid-template-columns:1fr auto auto;font-size:.948em;padding:.69em .561em .69em .85em}
+#game #panel[data-dialog=results] .rematch>div{grid-column:auto;display:block}
+#game #panel[data-dialog=results] .rematch img{width:4.75em;height:3.21em}
+#game #panel[data-dialog=results] .rematch button{font-size:.969em;padding:.24em .74em}
+#game #panel[data-dialog=results] .rematch b{font-size:.906em;font-weight:600}
+#game #panel[data-dialog=results] .rematch small{font-size:1.07em}
+#game #panel[data-dialog=results] .prize-line{font-size:.96em}
+#game #panel[data-dialog=results] .prize-line.prize-earned{color:#ffe4a8;background:#402921a6;border:1px solid #ffcf446b}
+#game #panel[data-dialog=results] .prize-earned span{color:#ffd446}
+#game #panel[data-dialog=results] summary{font-size:.96em}
+@media(max-aspect-ratio:1/1){
+ #game #panel[data-dialog=results]{width:min(95vw,61vh,632px);max-height:95vh;font-size:min(3.38vw,1.858vh);padding:1em}
+ #game #panel[data-dialog=results] #content{grid-template-columns:minmax(0,1fr);gap:1em}
+ #game #panel[data-dialog=results] #title{font-size:1.695em}
+ #game #panel[data-dialog=results] .awards-left,#game #panel[data-dialog=results] .awards-right{gap:.65em}
+ #game #panel[data-dialog=results] .summary.my-result{height:3.85em;padding:0 .76em}
+ #game #panel[data-dialog=results] .my-result b{font-size:2.69em}
+ #game #panel[data-dialog=results] .my-result>small{font-size:1.13em;margin-right:0}
+ #game #panel[data-dialog=results] .my-result strong{font-size:1.12em;margin-top:.05em}
+ #game #panel[data-dialog=results] .my-result img{width:24%}
+ #game #panel[data-dialog=results] .my-result>div small{font-size:.84em}
+ #game #panel[data-dialog=results] .results b{font-size:1.38em}
+ #game #panel[data-dialog=results] .results>div{padding:.4em 0}
+ #game #panel[data-dialog=results] .rematch{grid-template-columns:1fr auto;font-size:1em;gap:.52em;padding:.52em}
+ #game #panel[data-dialog=results] .rematch>div{display:flex;align-items:center;justify-content:space-between;grid-column:1/-1;white-space:nowrap}
+ #game #panel[data-dialog=results] .rematch img{width:4.14em;height:2.46em}
+ #game #panel[data-dialog=results] .rematch .race-it{min-height:3em}
+ #game #panel[data-dialog=results] .pair{gap:.59em}
+ #game #panel[data-dialog=results] .pair button{height:2.88em;font-size:1.08em}
+}
+@media(min-aspect-ratio:101/100) and (max-height:510px){
+ #game #panel[data-dialog=results]{width:min(95vw,176vh);font-size:min(1.55vw,2.58vh);padding:1.06em}
+ #game #panel[data-dialog=results] .summary.my-result{height:4.23em}
+ #game #panel[data-dialog=results] .rematch{font-size:1.07em}
+ #game #panel[data-dialog=results] .awards-right{gap:.672em}
+}
+@media(max-aspect-ratio:1/1) and (min-aspect-ratio:52/100){
+ #game #panel[data-dialog=results]{width:min(95vw,58vh,652px);font-size:min(3.04vw,1.605vh)}
+ #game #panel[data-dialog=results] .rematch{grid-template-columns:1fr auto auto}
+ #game #panel[data-dialog=results] .rematch>div{display:block;grid-column:auto}
+ #game #panel[data-dialog=results] .awards-left,#game #panel[data-dialog=results] .awards-right{gap:.54em}
+ #game #panel[data-dialog=results] #content{gap:.82em}
+ #game #panel[data-dialog=results] .results>div{padding:.356em 0}
+}
+@media(max-aspect-ratio:1/1) and (max-height:680px){
+ #game #panel[data-dialog=results]{font-size:min(3.32vw,1.863vh);padding:.68em}
+ #game #panel[data-dialog=results]>header{margin-bottom:1.1vh}
+ #game #panel[data-dialog=results] #content{gap:.46em}
+ #game #panel[data-dialog=results] .awards-left,#game #panel[data-dialog=results] .awards-right{gap:.4em}
+ #game #panel[data-dialog=results] .results>div{padding:.28em 0}
+ #game #panel[data-dialog=results] .rematch img{width:3.76em}
+ #game #panel[data-dialog=results] .pair button{font-size:1.15em;height:3.05em}
+}
+@media(max-aspect-ratio:1/1) and (max-height:621px){
+ #game #panel[data-dialog=results]{width:min(95vw,54vh);max-height:97vh}
+ #game #panel[data-dialog=results] .awards-right{gap:.3em}
+ #game #panel[data-dialog=results] .summary.my-result{height:3.6em}
+ #game #panel[data-dialog=results] summary{padding:.13em 0}
+ #game #panel[data-dialog=results] .rematch{padding:.35em;gap:.36em}
+}

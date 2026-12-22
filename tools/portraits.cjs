@@ -13,6 +13,9 @@ async function capture(){
   for(let i=0;i<8;i++){
     if(process.env.ONLY&&i!==Number(process.env.ONLY))continue
     const shot=async(...a)=>Buffer.from((await p.evaluate(args=>window.photo(...args),a)).split(',')[1],'base64')
+    const running=await shot(i,Math.PI/2+.057,.132,1000,482,1.62)
+    await sharp(running).resize(268).webp({quality:90}).toFile(path.join(base,'assets','runner-'+i+'.webp'))
+    if(process.env.RUNNERS)continue
     const data=await shot(i,i===6?-.838:-.918,i===6?.53:.439,2130,1278,i===6?1.256:1.294)
     await sharp(data).resize(1320).webp({quality:95,effort:4}).toFile(path.join(base,'assets','car-'+i+'.webp'))
     await sharp(data).resize(750).flatten({background:'#323947'}).jpeg({quality:94}).toFile(path.join(dir,'car-'+i+'.jpg'))

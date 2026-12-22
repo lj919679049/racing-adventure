@@ -82,7 +82,7 @@ function cover(i,img){
    poly(g,color,0,1087,1760,901,1760,917,0,1097)
    crest(g,56,51,1.24)
    letters(g,'1/32',298,110,59,ink,150,950,true)
-   letters(g,'MINI 4WD',294,149,31,ink,166,900,true)
+   letters(g,'GENE LAB',294,149,31,ink,166,900,true)
    letters(g,'RACING SERIES',285,180,24,ink,169,700)
    const name=spec.english
    const titleWidth=img?1218:1070
@@ -131,7 +131,7 @@ function spine(i,img,end){
     letters(g,carNumber(i),29,179,157,paper,161,900,true)
     if(img)g.drawImage(img,213,12,383,228)
     letters(g,name,605,119,89,ink,774,950,true)
-    letters(g,'1:32   MINI 4WD    /    '+CARS[i].move,595,180,37,c,738,850,true)
+    letters(g,'1:32   GENE LAB    /    '+CARS[i].move,595,180,37,c,738,850,true)
     letters(g,'APEX WORKS   '+[202,203,207,308,306,401,502,504][i]+'     •     ABS  +  METAL     •     SNAP FIT',593,221,24,ink,765,550)
     barcode(g,1445,69,257,126,i)
     rect(g,gradient(g,['#05061106','#05061110','#20180e23'],0,0,0,264),0,0,w,h)

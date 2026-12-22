@@ -1,4 +1,5 @@
 import {CARS,ROUTES,CAR_ORDER,ROUTE_ORDER,asset,pad,timer} from './data.js'
+import {podiumView} from './podium.js'
 import {trackArt} from './events.js'
 import {CLIMATES} from './conditions.js'
 import {icon} from './icons.js'
@@ -108,16 +109,18 @@ export function raceView(app){
      ['金焰喷射',a.goldDrifts],['摧毁障碍',a.broken],['碎片追击',a.ricochets],['最高连破',a.bestChain],['复活次数',a.revives],
      ['完美追击',a.perfect],['追击击毁',a.chaseWrecks]]
  const final=crown?.final,place=final?crown.me.rank:g.p.rank
- const emblem=place<=3?'<div class="podium-stamp" aria-hidden="true">'+icon('cup')+'</div>':''
  const course=ROUTES[r].title+(final?' · 本站第 '+g.p.rank+' 名':'　8.00 KM')
- return '<div class="summary'+(place<=3?' podium-banner':'')+'" data-place="'+place+'"><div><b>'+place+'</b><small> / 24</small><strong>'+g.spec.name+'　'+rankLine(kit)+'</strong></div>'+emblem+carPic(g.model,g.paint)+'</div>'+
-    '<div class="item"><b>'+course+'</b><b class="plus">'+(app.record?'新纪录':'最快 '+timer(s.records[r].time))+'</b></div>'+
+ return '<section class="awards-left">'+podiumView(app)+
+    '<div class="my-result summary" data-place="'+place+'"><b>'+place+'</b><small> / 24</small>'+carPic(g.model,g.paint)+
+    '<div><small>'+(final?'我的总排名':'我的成绩')+'</small><strong>'+g.spec.name+'　'+rankLine(kit)+'</strong></div></div>'+
+    '<div class="item"><b>'+course+'</b><b class="plus">'+(app.record?'新纪录':'最快 '+timer(s.records[r].time))+'</b></div></section>'+
+    '<section class="awards-right">'+
     (crown?button('table','<span>'+title+'　+'+crown.points+' 分</span><b>总分 '+crown.me.points+'　总排 '+crown.me.rank+'  ›</b>','cup-score'):'')+
     '<div class="prize-line'+(award?.prizes.length?' prize-earned':'')+'"><span>'+((award?.prizes.length)?'挑战达成':'专属挑战')+'</span><b>'+unlock+'</b></div>'+
     trialInvite(app)+
     '<div class="results">'+stats.slice(0,6).map(v=>small(...v)).join('')+'</div>'+
     '<details class="full-stats"><summary>完整战绩　'+(g.p.rank<g.rival.rank?'领先夜隼':'落后夜隼')+'</summary><div class="results">'+stats.slice(6).map(v=>small(...v)).join('')+'</div><div class="outcome"><span>反制 '+a.counters+'　闪避 '+a.dodges+'　格挡 '+a.parries+'</span></div></details>'+
-    pair(button('home','返回车库'),next)
+    pair(button('home','返回车库'),next)+'</section>'
 }
 export function ghostButtons(){
  const rows=ROUTE_ORDER.map(j=>{

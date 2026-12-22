@@ -5,7 +5,7 @@ const path=require('node:path')
 const assert=require('node:assert/strict')
 const {pathToFileURL}=require('node:url')
 const {chromium,webkit}=require('playwright')
-const file=path.resolve(__dirname,'../赛车大冒险.html')
+const file=path.resolve(__dirname,'../四驱大冒险.html')
 const url=process.argv[2]||pathToFileURL(file).href
 const offline=url.startsWith('file:')
 const safari=process.env.BROWSER==='webkit'
