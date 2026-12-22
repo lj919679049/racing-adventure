@@ -47,7 +47,14 @@ class Pack{
    add('falcon',falconGeometry(),new T.MeshPhongMaterial({vertexColors:true,specular:0xc9a3ec,shininess:58,side:T.DoubleSide}),1)
    const ghost=new T.MeshPhongMaterial({color:0xffde8e,vertexColors:true,specular:0xffefa9,shininess:79,emissive:0x794405,transparent:true,opacity:.91,side:T.DoubleSide})
    ghost.forceSinglePass=true
-   p.add('wingman',carGeometry(7,true).body.lite,ghost,2)
+   const lead=carGeometry(7,true).body.lite
+   const mirror=lead.clone().scale(-1,1,1)
+   for(let i=0;i<mirror.index.count;i+=3){
+      const idx=mirror.index.array,a=idx[i]
+      idx[i]=idx[i+1];idx[i+1]=a
+   }
+   p.add('wingman',lead,ghost,2)
+   p.add('wingmate',mirror,ghost,2)
    const map=radial([[0,1],[.29,.97],[.61,.76],[.85,.27],[1,0]])
    p.add('shadow','plane',new T.MeshBasicMaterial({map,transparent:true,depthWrite:false,color:0x040815,opacity:.83}),64)
    p.add('light','plane',new T.MeshBasicMaterial({map:radial([[0,1],[.17,.45],[.66,.096],[1,0]]),blending:T.AdditiveBlending,transparent:true,depthWrite:false}),142,true)
@@ -75,7 +82,7 @@ class Pack{
       for(const wing of [team.left,team.right]){
           p.at(tr.frame(wing.s),wing.x,wing.h)
           const k=.97*ease(team.gain*3)
-          p.put('wingman',undefined,0,0,0,k,k,k,.02,-wing.side*.083)
+          p.put(wing.side<0?'wingman':'wingmate',undefined,0,0,0,k,k,k,.02,-wing.side*.083)
           p.put('light',0xffb127,0,.163,0,4.86*k,6.22*k,1,-PI2)
           for(const side of [-1,1])p.put('light',0xffe555,side*.72,.46,1.954,1.693*k,2.354*k,1)
       }
