@@ -1,5 +1,15 @@
 # 四驱大冒险
 
+## v6.0.0 · 好友大奖赛
+
+**[多人游戏 · 开房或加入](https://lj919679049.github.io/racing-adventure/v6/?mode=online)**　·　[单人车库](https://lj919679049.github.io/racing-adventure/v6/)　·　[备用联机入口](https://gene-4wd-racing.agileguppy9.chatgpt.site/play/?mode=online)　·　[源码与操作指南](https://github.com/lj919679049/racing-adventure/tree/release/v6)　·　[下载](https://github.com/lj919679049/racing-adventure/releases/tag/v6.0.0)
+
+点「开游戏房间」并把链接发给好友。含房主 2 至 10 人。房主选择赛道和天气，确认后有 **30 秒** 组装、改装。全员就绪提前发车。开局随机抽发车位，击毁或掉落 **1 秒** 后复活。结算看前三名、击杀王和详细战绩，再来一局保留原房间。
+
+![十人发车](https://raw.githubusercontent.com/lj919679049/racing-adventure/v6.0.0/preview/grid10.jpg)
+
+房主请保持页面在前台。直连双方可能看到对方网络地址，可在大厅关闭直连。详见[房间与连接说明](https://github.com/lj919679049/racing-adventure/blob/release/v6/net/README.md)。
+
 ## v5.1.0 · 五大劲敌
 
 **[打开单人版](https://lj919679049.github.io/racing-adventure/v5/)**　·　[旋风冲锋对战原始战神](https://lj919679049.github.io/racing-adventure/v5/?car=cyclone&course=marina)　·　[源码与操作说明](https://github.com/lj919679049/racing-adventure/tree/v5.1.0)　·　[离线版与完整项目](https://github.com/lj919679049/racing-adventure/releases/tag/v5.1.0)
