@@ -93,17 +93,19 @@ export class Workshop{
    this.pose=new T.Quaternion()
    this.mode='box';this.t=0;this.entry=1
  }
- choose(id,dir=1){
-   if(this.id===id)return
+ choose(id,dir=1,paint=0){
+   if(this.id===id&&paint===this.paint)return
+   this.paint=paint
+   const key=id+(paint?100:0)
    if(this.lid)this.root.remove(this.lid)
    if(this.car)this.parts.remove(this.car)
    this.id=id;this.lid=null;this.entry=0;this.dir=dir;this.drag=0
    this.selected=-1
-   if(!this.cache.has(id)){
-      const car=racingCar(id,this.garage.materials)
-      this.cache.set(id,{car,pivots:rack(car)})
+   if(!this.cache.has(key)){
+      const car=racingCar(id,this.garage.materials,true,paint)
+      this.cache.set(key,{car,pivots:rack(car)})
    }
-   Object.assign(this,this.cache.get(id))
+   Object.assign(this,this.cache.get(key))
    this.parts.add(this.car)
    this.glow.material.color.set(CARS[id].colors[4])
    const attach=lid=>{

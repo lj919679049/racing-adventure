@@ -44,7 +44,7 @@
           <div class="special">
             <div id="emblem"></div>
             <div class="move-info"><div class="skill-name"><h3 id="move"></h3><b>专属技</b><span id="cooldown"></span><kbd class="garage-key">按 <strong>F</strong> 释放</kbd></div>
-              <p id="detail"></p>
+              <p id="detail"></p><small id="linkSpec"></small>
             </div>
           </div>
         </div>
@@ -70,8 +70,12 @@
         </button>
         <button class="primary" data-action="go" id="start" hidden><span data-ico="flag"></span>开始竞赛</button>
       </div>
+      <div id="tourDock" hidden>
+        <button data-action="tuning" id="tuneCar"><span data-ico="tools"></span><b>改装与挑战</b><small id="kitGrade"></small></button>
+        <button data-action="cup" id="cupCar"><span data-ico="cup"></span><b id="cupName">三站锦标赛</b></button>
+      </div>
     </div>
-    <div id="collection"><b>赛车图鉴</b><span id="collected"></span><i></i><small>MINI 4WD SERIES</small></div>
+    <div id="collection"><b>赛车图鉴</b><span id="collected"></span><i></i><small id="shelfSeries">MINI 4WD SERIES</small><button id="cupResume" data-action="cup" hidden>继续锦标赛</button></div>
     <div id="roster" role="group" aria-label="选择赛车"></div>
     <div id="benchFoot" hidden><span>01　选车</span><i></i><span>02　开盒</span><i></i><span>03　组装</span><i></i><span>04　参赛</span></div>
   </section>
@@ -81,7 +85,7 @@
     <div id="tally"><span data-ico="cell"></span><b id="cells">00</b><span id="gap" hidden></span></div>
     <div id="lap">
       <div class="split"><b id="stage"></b><span id="skyTag"></span><small id="distance"></small></div>
-      <div class="stripe"><div id="progress"></div><div id="pursuit"></div><i id="mark"></i></div>
+      <div class="stripe"><div id="progress"></div><div id="pursuit"></div><i id="ghostMark" hidden></i><i id="mark"></i></div>
       <div id="lapNote"><span id="remaining"></span><span id="lapText"></span></div>
     </div>
     <nav id="live-menu" aria-label="赛中操作">
@@ -135,6 +139,7 @@
     <button type="button" id="skillCue" data-action="cast" data-id="3" hidden>
        <span id="cueVerb">按</span><kbd id="cueKey">F</kbd><b id="cueText"></b><i></i>
     </button>
+    <button type="button" id="linkPrompt" data-action="cast" data-id="3" hidden><kbd id="linkKey">F</kbd><b id="linkName"></b><span id="linkMove"></span><em id="linkClock"></em><i></i></button>
     <div id="drive" hidden>
        <div class="stick" id="stick" aria-label="左右转向，上推加速，下拉刹车"><div id="lever"></div></div>
        <button type="button" id="handbrake" aria-pressed="false" aria-label="转向时按住漂移，松开喷射">

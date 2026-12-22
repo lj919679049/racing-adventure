@@ -1,4 +1,5 @@
 import {CARS,SKILLS,ROUTES,WORLDS,SECTOR,TAU,clamp,pad,timer,ease,rng} from './data.js'
+import {pointAt,TRIAL_SECONDS} from './telemetry.js'
 import {SkillGuide} from './skill-guide.js'
 import {Knockout} from './knockout.js'
 import {Navigator} from './navigator.js'
@@ -26,7 +27,7 @@ export class Dashboard{
  }
  reset(){
    this.nav.reset();this.ko.reset();this.guide.reset()
-   el('skillCue').hidden=true;this.prompt=''
+   el('skillCue').hidden=true;el('linkPrompt').hidden=true;this.prompt='';this.linkState=''
    this.message='';this.until=0;this.priority=0;this.tint='';this.flash=0
    this.weather=-1;this.takedowns=0;this.lastImpact=-5;this.objectHits=0
    el('impactCount').hidden=true
@@ -71,6 +72,8 @@ export class Dashboard{
        this.savedUntil=t+1.18
        this.saved.textContent='冷却 −'+(Math.round(this.saving*10)/10)+' 秒'
     }
+    if(e.kind==='linkLost')this.say(g,'错过追击时机',.75,1)
+    if(e.kind==='linkFire'){this.flash=t+.171;this.tint=g.link.data.tone}
     if(e.kind==='special'){this.flash=t+.34;this.tint=g.spec.colors[4]}
     if(['crash','struck','rebuild'].includes(e.kind)){this.flash=t+.3;this.tint='#ff2b1b'}
     if(e.kind==='prop'&&e.object==='drone'){
@@ -144,7 +147,8 @@ export class Dashboard{
    const banner=this.ko.update(g,dt,state==='run'&&el('alert').hidden&&p.returning<1.65)
    const r=clamp(p.s/tr.length),sector=tr.section(p.s),world=WORLDS[tr.world(p.s)]
    txt('rank',p.rank)
-   txt('clock',timer(p.finish||t))
+   txt('clock',g.trial?timer(TRIAL_SECONDS-(t-g.trial.from)):timer(p.finish||t))
+   el('clock').classList.toggle('timed',!!g.trial)
    txt('cells',pad(g.stats.cells))
    const rival=p.rank===1?g.order[1]:g.order[p.rank-2]
    const gap=Math.round(Math.abs(p.s-rival.s))
@@ -186,16 +190,26 @@ export class Dashboard{
    }
    txt('distance',pad(sector+1)+' / '+pad(tr.gates.length))
    txt('remaining',(Math.max(0,p.s)/1000).toFixed(2)+' / '+(tr.length/1000).toFixed(2)+' KM')
-   txt('lapText',tr.title(sector))
+   const ghost=pointAt(g.ghost,t)
+   el('ghostMark').hidden=!ghost
+   if(ghost){
+      el('ghostMark').style.left=clamp(ghost.s/tr.length)*100+'%'
+      const gap=Math.round(p.s-ghost.s)
+      txt('lapText',(g.trial?'试驾 · 原车':'个人幽灵')+' '+(gap<0?'落后 ':'领先 ')+Math.abs(gap)+' m')
+      el('lapText').dataset.ahead=String(gap>=0)
+   }else{
+      txt('lapText',g.heat?'锦标赛 · 第 '+g.heat+' 站':tr.title(sector))
+      delete el('lapText').dataset.ahead
+   }
    el('progress').style.transform='scaleX('+r+')'
    el('mark').style.left=r*100+'%'
    for(const [i,k] of g.powers.entries()){
-      const {node,cool}=this.keys[i],active=k.active>0
-      node.style.setProperty('--pct',Math.round((active?k.active/k.duration:1-k.left/k.cd)*100)+'%')
-      node.classList.toggle('cooling',k.left>0)
+      const {node,cool}=this.keys[i],active=k.active>0,link=i===3&&g.link.ready
+      node.style.setProperty('--pct',Math.round((link?g.link.ratio:active?k.active/k.duration:1-k.left/k.cd)*100)+'%')
+      node.classList.toggle('cooling',k.left>0&&!link)
       node.classList.toggle('active',active)
       node.classList.toggle('counterable',i>0&&i<3&&!k.left&&!!g.duel.lock&&!g.duel.guarded&&!p.rebuild)
-      node.setAttribute('aria-disabled',String(!!(k.left>0||state!=='run'&&(this.touch||state!=='grid')||p.rebuild||p.fall||g.lock)))
+      node.setAttribute('aria-disabled',String(!!(!link&&k.left>0||state!=='run'&&(this.touch||state!=='grid')||p.rebuild||p.fall||g.lock)))
       const v=active?k.active:k.left
       const val=!v?'':v>5?String(Math.ceil(v)):v.toFixed(1)
       if(cool.textContent!==val)cool.textContent=val
@@ -232,13 +246,42 @@ export class Dashboard{
    el('knockout').classList.toggle('with-warning',!!forecast)
    el('forecast').hidden=!forecast
    if(forecast)txt('forecast',forecast)
+   this.pursue(g,state)
    this.teach(g,state,!!(banner||forecast||show||!el('alert').hidden||!el('slideCue').hidden&&!el('navigator').hidden))
    this.wind(g,finishTime)
  }
+ pursue(g,state){
+   const l=g.link,button=el('linkPrompt'),key=this.keys[3].node
+   const phase=l.ready?'aim':l.running?'fire':''
+   const display=!!phase&&state==='run'&&!g.focus&&!g.ended
+   button.hidden=!display
+   if(this.linkState!==phase){
+      this.linkState=phase
+      const label=l.ready?l.data.name:g.spec.skill
+      key.querySelector('label').textContent=label
+      const tag=key.querySelector('em')
+      tag.textContent=l.ready?'追击':'大招'
+      key.setAttribute('aria-label',label)
+      key.title=label+' · F / 4'
+      key.classList.toggle('chasing',l.ready)
+      key.style.setProperty('--tone',l.ready?l.data.tone:g.spec.colors[4])
+      button.style.setProperty('--tone',l.data.tone)
+      button.dataset.mode=phase
+      txt('linkName',l.data.name)
+      if(phase&&!g.reduced)button.animate?.([{opacity:.81,translate:'0 4px'},{opacity:1,translate:'0 0'}],{duration:138})
+   }
+   if(!display)return
+   txt('linkKey',l.ready?(this.touch?'点按':'F'):'✓')
+   txt('linkMove',l.input+(l.running&&l.kills?' ×'+l.kills:''))
+   txt('linkClock',l.running?'':l.left.toFixed(1)+'s')
+   button.style.setProperty('--fill',l.ratio)
+   // A charged handbrake and the chase cannot share the same HUD space.
+   if(!el('driftGauge').hidden&&l.kind===1)el('driftGauge').hidden=true
+ }
  teach(g,state,busy){
    const hint=this.guide
-   this.saved.hidden=this.touch||g.time>=this.savedUntil||!!g.focus
-   const chime=hint.update(g,state,!this.touch,this.settings,busy)
+   this.saved.hidden=this.touch||g.link.live||g.time>=this.savedUntil||!!g.focus
+   const chime=hint.update(g,state,!this.touch&&!g.link.live,this.settings,busy)
    if(chime)this.onReady()
    const i=hint.focus,queued=hint.queued>=0,signal=el('skillCue')
    const next=i+'|'+hint.text+'|'+queued

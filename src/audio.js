@@ -142,6 +142,22 @@ export class EngineAudio{
    if(!this.ctx||!this.settings.sound)return
    if(this.impacts.buffer&&recorded.has(name))return
    switch(name){
+     case 'linkOpen':case 'linkGate':{
+       const b=name==='linkGate'?76:68
+       for(const [i,key] of [b,b+7,b+12].entries())this.note(hz(key-1),hz(key),.224,.105,i*.047,'triangle')
+       this.noise(276,3171,.284,.178)
+       if(g.model===6&&name==='linkOpen')this.noise(7800,564,.243,.251,.031)
+       break
+     }
+     case 'focusLink':this.note(779,1174,.122,.102,0,'triangle');break
+     case 'linkFire':{
+       const base=[72,68,56,76,64,45,57,60][g.model]
+       this.noise(572,6840,.294,.343);this.noise(1805,142,.448,.352,.147)
+       this.note(154,48,.516,.243,.04)
+       for(const [i,key] of [base,base+7,base+12,base+19].entries())this.note(hz(key),hz(key+1),.361,.087,i*.052,'triangle')
+       break
+     }
+     case 'linkLand':this.noise(440,100,.517,.51);this.note(116,34,.28,.371);break
      case 'ready':
        this.note(626,659,.163,.077,0,'triangle')
        this.note(943,988,.29,.092,.081,'triangle')

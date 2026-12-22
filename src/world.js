@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {bindRims,lightRims} from './drift-fx.js'
 import {impactCamera} from './impact.js'
+import {GhostCar} from './ghost.js'
 import {Garage,environment} from './garage.js'
 import {Horizon} from './horizon.js'
 import {Ribbon} from './ribbon.js'
@@ -60,25 +61,26 @@ class Pack{
    p.add('light','plane',new T.MeshBasicMaterial({map:radial([[0,1],[.17,.45],[.66,.096],[1,0]]),blending:T.AdditiveBlending,transparent:true,depthWrite:false}),142,true)
    this.cars=new Map();this.node=new T.Object3D();this.extra=new T.Object3D()
  }
- pick(id){
-    if(this.current===id)return
+ pick(id,paint=0){
+    const cache=id+(paint?100:0)
+    if(this.current===id&&this.paint===paint)return
     if(this.player)this.scene.remove(this.player)
-    if(!this.cars.has(id))this.cars.set(id,racingCar(id,this.mat))
-    this.player=this.cars.get(id)
+    if(!this.cars.has(cache))this.cars.set(cache,racingCar(id,this.mat,true,paint))
+    this.player=this.cars.get(cache)
     this.player.traverse(m=>m.layers.enable(1))
     this.scene.add(this.player)
-    this.current=id
+    this.current=id;this.paint=paint
  }
  update(g,camera){
    const tr=g.road,t=g.time,p=this.pool
    p.reset()
-   this.pick(g.model)
+   this.pick(g.model,g.paint)
    const ray=this.ray.copy(tr.point(g.p.s,g.p.x,g.p.h+.71)).sub(camera.position)
    const rayLength=ray.lengthSq()
    repairPose(this.player,g)
    const active=g.powers[3].active
-   if(active&&g.model===7&&g.formation){
-      const team=g.formation
+   const team=active?g.formation:g.link.team
+   if(g.model===7&&team){
       for(const wing of [team.left,team.right]){
           p.at(tr.frame(wing.s),wing.x,wing.h)
           const k=.97*ease(team.gain*3)
@@ -115,7 +117,7 @@ class Pack{
       const roll=!c.id&&active&&g.model===0?TAU*5*ease((t-g.special.at)/g.spec.life):0
       const root=this.node
       root.position.set(0,c.h+GROUND_Y,0)
-      const blades=!c.id&&active&&g.model===6&&g.swords
+      const blades=!c.id&&(active||g.link.running)&&g.model===6&&g.swords
       const turn=blades?blades.angle:0
       root.rotation.set(c.pitch,c.yaw+c.spin+turn,c.roll+roll,'YXZ')
       root.updateMatrix();root.matrix.premultiply(p.base.matrix)
@@ -164,6 +166,7 @@ export class World{
    this.hazards=new Hazards(this.scene,this.sky)
    this.pack=new Pack(this.scene)
    this.fx=new Effects(this.scene)
+   this.ghost=new GhostCar(this.scene)
    this.fracture=new Breakup(this.scene)
    this.scene.traverse(m=>{
      if(m.isLight||m===this.sky.sky)m.layers.enable(1)
@@ -189,19 +192,19 @@ export class World{
       this.track.setTrack(g.road)
       this.scenery.setTrack(g.road)
    }
-   this.pack.pick(g.model)
+   this.pack.pick(g.model,g.paint)
    this.shake=0;this.impact=0;this.kick=0;this.sway=0;this.camHeight=0;this.camX=g.p.x;this.roll=0;this.zoom=0
    this.fx?.reset();this.weather.reset()
  }
  event(e){
-   if(['special','rebuild','revive','struck','slam'].includes(e.kind))this.shake=.45
+   if(['special','rebuild','revive','struck','slam','linkFire','linkLand'].includes(e.kind))this.shake=.45
    if(!e.id&&['crash','pulse','boost','land','pad','drift','bump','rail'].includes(e.kind))this.shake=e.kind==='crash'?.35:.135
    if(e.kind==='wreck'||e.kind==='merge'){this.impact=.419;this.kick=e.side||1;this.shake=.245}
    this.fx?.event(e)
  }
  follow(g,w,h,dt,starting,finishTime){
     const p=g.p,tr=g.road,t=g.time,portrait=w/h<.91,cam=this.camera
-    const boost=!!(p.pad||g.powers[0].active||g.powers[3].active)
+    const boost=!!(p.pad||g.powers[0].active||g.powers[3].active||g.link.running)
     const stage=starting>0?ease((starting-.22)/2.56):0
     const finish=ease(finishTime/2.27)
     const f=tr.frame(p.s)
@@ -220,7 +223,8 @@ export class World{
     const active=g.powers[3].active,elapsed=active?t-g.special.at:0
     const raised=ease(elapsed/.406)*ease(active/.517)*(subtle?.48:1)
     const red=g.model===6?ease(elapsed/.19)*ease(active/.517)*(subtle?.6:1):0,gold=g.model===7?raised:0
-    const swordIntro=red*ease((1.23-elapsed)/.82)
+    const dash=g.model===6&&g.link.running?ease(g.link.age/.17)*ease(g.link.left/.4)*(subtle?.14:1):0
+    const swordIntro=red*ease((1.23-elapsed)/.82)+dash*.547
     const bump=(subtle?0:ease(this.impact/.416))
     const slide=g.reduced?0:Math.abs(p.sliding)
     const jet=g.reduced?0:clamp(p.turbo*4)
@@ -241,7 +245,7 @@ export class World{
     const y=h0+Math.min(this.camHeight*.68,Math.max(.24,7.92-height-(portrait&&!far?1.37:0)))+rumble*Math.cos(t*82)
     const eye=tr.point(p.s-back,x,y)
     cam.position.copy(eye)
-    const ahead=(low?8.6:far?13.8:11.5)-red*7.45-gold*4.52
+    const ahead=(low?8.6:far?13.8:11.5)-red*7.45-gold*4.52-dash*3.632
     const look=tr.point(p.s+ahead,p.x*(alter?.39:.68)+p.vx*.032+this.sway*1.81,Math.max(0,p.h)*.23+.52+stage*2.27)
     const since=!!(p.fall||p.restore>.97)
     if(since)look.y-=.93
@@ -283,6 +287,7 @@ export class World{
    this.scenery.update(s,g.time,eco,g.weather)
    this.hazards.update(g)
    this.pack.update(g,this.camera)
+   this.ghost.update(g)
    this.fracture.update(g,this.camera,eco)
    this.fx?.update(g,this.camera,dt,eco)
    this.weather.update(g,this.camera,start,eco)

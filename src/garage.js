@@ -58,13 +58,14 @@ export class Garage{
    this.spin=0;this.lean=0;this.motion=0;this.auto=0
    this.pick(0)
  }
- pick(id){
-   if(this.current===id)return
+ pick(id,paint=0){
+    const cache=id+(paint?100:0)
+   if(this.current===id&&this.paint===paint)return
    if(this.car)this.root.remove(this.car)
-   if(!this.cars.has(id))this.cars.set(id,racingCar(id,this.materials))
-   this.car=this.cars.get(id)
+   if(!this.cars.has(cache))this.cars.set(cache,racingCar(id,this.materials,true,paint))
+   this.car=this.cars.get(cache)
    this.root.add(this.car)
-   this.current=id;this.time=0;this.motion=0;this.spin=0;this.lean=0;this.auto=0
+   this.current=id;this.paint=paint;this.time=0;this.motion=0;this.spin=0;this.lean=0;this.auto=0
    this.pool.material.color.set(CARS[id].colors[4])
  }
  point(w,h,cx,cy,size,elev=.455,az=-.90){

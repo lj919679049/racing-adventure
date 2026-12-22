@@ -8,7 +8,12 @@ export const SECTOR=500
 export const LENGTH=SECTOR*4
 export const COUNT=24
 export const pad=n=>String(n).padStart(2,'0')
-export function rng(seed=7){return ()=>((seed=(Math.imul(1664525,seed)+1013904223)>>>0)/4294967296)}
+export function rng(seed=7){
+ const next=()=>((seed=(Math.imul(1664525,seed)+1013904223)>>>0)/4294967296)
+ next.read=()=>seed>>>0
+ next.restore=n=>{seed=n>>>0}
+ return next
+}
 export function timer(t){
  const v=Math.max(0,Math.floor(t*100+1e-6))
  return pad(Math.floor(v/6000))+':'+pad(Math.floor(v/100)%60)+'.'+pad(v%100)

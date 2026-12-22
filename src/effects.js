@@ -3,6 +3,7 @@ import {DriftFX} from './drift-fx.js'
 import {DRIFT_COLORS} from './driving.js'
 import {bindDuel,duelFx,propFx} from './duel-fx.js'
 import {Pool} from './pool.js'
+import {linkFX} from './link-fx.js'
 import {Airflow} from './airflow.js'
 import {Combustion} from './combustion.js'
 import {spear} from './maneuvers.js'
@@ -94,6 +95,7 @@ export class Effects{
    const f=this.rand
    let count=0,color=warm,duration=.57
    switch(e.kind){
+     case 'linkFire':case 'linkHit':case 'linkGate':case 'linkLand':duration=.46;count=22;color=this.color||ice;break
      case 'wreck':duration=.52;count=35;color=e.style===6?0xff4b24:e.style===0?ice:0xffbb22;break
      case 'prop':duration=e.object==='drums'?.71:.43;count=e.object==='drums'?36:14;color=e.object==='glass'?ice:e.object==='cache'?0xffc221:warm;break
      case 'parry':case 'counter':case 'revive':case 'rebuild':count=32;color=ice;duration=.56;break
@@ -608,6 +610,7 @@ export class Effects{
    for(const k of [this.ink,this.light]){k.eye=camera.position;k.n=0}
    this.wake(g)
    this.drift.update(this,g)
+   linkFX(this,g)
    this.shearing(g)
    duelFx(this,g)
    if(g.powers[3].active){

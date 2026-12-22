@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {coachwork,wingPrint} from './coachwork.js'
+import {rareColors} from './career.js'
 import {spear} from './maneuvers.js'
 import {CARS,BADGES,TAU,carNumber} from './data.js'
 import {radius,track,axles,PANEL_X,WING_H,WING_Z,SHELL_H} from './mounts.js'
@@ -34,8 +35,8 @@ function fairing(b,points,y,thick,col,bevel=.018,material='paint'){
  const g=slab(points.map(([x,z])=>[x,-z]),thick,bevel)
  b.add(g,material,col,0,y,0,1,1,1,-PI2)
 }
-function wheel(i,low=false){
-  const b=new Parts(),c=CARS[i].colors
+function wheel(i,low=false,c=CARS[i].colors){
+  const b=new Parts()
   const r=radius[i],w=i===5?.443:.39
   if(low)b.materialOverride='lite'
   function disc(st,mat,col,x,rad,dep){b.add(st,mat,col,x,0,0,rad*2,dep,rad*2,0,0,PI2)}
@@ -185,7 +186,7 @@ function modelParts(i,low,shellOnly=false,c=CARS[i].colors,elite=false){
    if(low)return {body:b.build()}
  const drive=new Parts(),motor=new Parts()
  transmission(drive,motor,i)
- return {body:b.build(),drive:drive.build(),motor:motor.build(),chassis:under.build(),guards:guards.build(),canopy:cabin.build(),wing:spoiler.build(),tyre:wheel(i)}
+ return {body:b.build(),drive:drive.build(),motor:motor.build(),chassis:under.build(),guards:guards.build(),canopy:cabin.build(),wing:spoiler.build(),tyre:wheel(i,false,c)}
 }
 const caches=new Map()
 const falconPaint=[0x201336,0xa31cfd,0xffd5ea,0xff379b,0xd651ff]
@@ -193,9 +194,9 @@ export function falconGeometry(){
    if(!caches.has(300))caches.set(300,modelParts(4,true,false,falconPaint,true).body.lite)
    return caches.get(300)
 }
-export function carGeometry(i,lod=false){
- const key=i+(lod?100:0)
- if(!caches.has(key))caches.set(key,modelParts(i,lod))
+export function carGeometry(i,lod=false,paint=0){
+ const key=i+(lod?100:0)+(paint?400:0)
+ if(!caches.has(key))caches.set(key,modelParts(i,lod,false,paint?rareColors(i):CARS[i].colors))
  return caches.get(key)
 }
 export function shellGeometry(i,elite=false){
@@ -225,9 +226,9 @@ function badge(i){
  const mat=new T.MeshBasicMaterial({map,transparent:true,alphaTest:.15,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1})
  labels.set(i,mat);return mat
 }
-export function racingCar(i,materials,decals=true){
+export function racingCar(i,materials,decals=true,paint=0){
  const car=new T.Group(),wheels=[]
- const parts=carGeometry(i)
+ const parts=carGeometry(i,false,paint)
  const pieces={}
  for(const name of ['chassis','drive','motor','body','canopy','wing','guards']){
     const piece=meshes(parts[name],materials)
@@ -248,7 +249,7 @@ export function racingCar(i,materials,decals=true){
     tag.rotation.x=-PI2-slopeTag;tag.position.set(0,py+.024,pz)
     tag.rotateZ(Math.PI)
     pieces.wing.add(tag)
-    livery(i,pieces)
+    livery(i,pieces,paint)
  }
  car.userData.wheels=wheels
  return car
@@ -321,18 +322,18 @@ export function deploySwords(car,reach,spread=reach,phase=0){
 }
 
 const pod=i=>({x:[1.307,1.307,1.307,1.324,1.308,1.353,1.321,1.329][i],y:i===5?.578:.413})
-function livery(i,pieces){
+function livery(i,pieces,paint){
  // Small screen-printed numbers, striping and a maker's mark on the side pods.
- const key=200+i
+ const key=200+i+(paint?50:0)
  if(!labels.has(key)){
    const map=texture(512,128,(c,w,h)=>{
-     const col=CARS[i].colors
-     c.fillStyle=i===6?'#a1081e':i===7?'#1b1425':'#121724'
+     const col=paint?rareColors(i):CARS[i].colors
+     c.fillStyle=paint?'#14192b':i===6?'#a1081e':i===7?'#1b1425':'#121724'
      c.beginPath();c.moveTo(0,h);c.lineTo(50,0);c.lineTo(w,0);c.lineTo(w-40,h);c.fill()
      c.fillStyle=col[3];c.fillRect(36,4,472,7);c.fillRect(1,117,475,7)
      c.fillStyle='#fff';c.textBaseline='middle';c.font='italic 1000 76px Arial, sans-serif'
      c.fillText(BADGES[i],45,68,338)
-     c.fillStyle=col[3];c.font='italic 1000 63px Arial, sans-serif';c.fillText(carNumber(i),396,68,73)
+     c.fillStyle=col[3];c.font='italic 1000 63px Arial, sans-serif';c.fillText(paint?'★':carNumber(i),396,68,73)
    })
    labels.set(key,new T.MeshBasicMaterial({map,transparent:true,alphaTest:.3,depthWrite:false,side:T.DoubleSide,toneMapped:false}))
  }
