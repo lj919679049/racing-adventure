@@ -1,0 +1,627 @@
+import * as T from 'three'
+import {makeRenderer,World} from './world.js'
+import {skies} from './horizon.js'
+import {GrandPrix} from './race.js'
+import {advanceScene} from './impact.js'
+import {Circuit} from './track.js'
+import {CARS,CAR_ORDER,ROUTE_ORDER,carNumber,BADGES,ORIGINS,SKILLS,ROUTES,WORLDS,LENGTH,clamp,pad,asset,timer} from './data.js'
+import {icons,icon} from './icons.js'
+import {Director} from './cinema.js'
+import {Dashboard,el,txt} from './hud.js'
+import {VoiceEditor} from './voice-editor.js'
+import {EngineAudio} from './audio.js'
+import {Workshop,COMPONENTS,STAGES} from './workshop.js'
+import {CLIMATES} from './conditions.js'
+
+const key='mini4wd-save-v3'
+const load=()=>{
+ let v
+ try{
+   v=JSON.parse(localStorage.getItem(key))
+   if(!v){
+     const earlier=JSON.parse(localStorage.getItem('mini4wd-save-v1'))
+     if(earlier)v={...earlier,records:{}}
+   }
+ }catch{}
+ const index=(n,a)=>Number.isInteger(n)&&a[n]?n:0
+ const requested=new URLSearchParams(location.search).get('car')?.toUpperCase()
+ const featured=BADGES.indexOf(requested)
+ const slug=new URLSearchParams(location.search).get('course')
+ const track=ROUTES.findIndex(m=>(m.bg||'grand')===slug)
+ const records={}
+ for(let i=0;i<ROUTES.length;i++){
+   const q=v?.records?.[i]
+   if(!q||!CARS[q.car]||![q.time,q.rank,q.max].every(Number.isFinite)||!Number.isInteger(q.car))continue
+   records[i]={car:q.car,time:q.time,rank:q.rank,max:q.max}
+ }
+ return {
+   model:featured<0?index(v?.model,CARS):featured,course:track<0?index(v?.course,ROUTES):track,records,
+   weather:index(v?.weather,CLIMATES),
+   built:CARS.map((_,i)=>v?.built?.[i]===true),
+   sound:v?.sound!==false,voice:v?.voice!==false,music:v?.music!==false,replay:v?.replay!==false,
+   reduced:v?.reduced??matchMedia('(prefers-reduced-motion:reduce)').matches,
+   quality:index(v?.quality,[1,1,1]),camera:index(v?.camera,[1,1,1]),
+   input:index(v?.input,[1,1,1])
+ }
+}
+const names=['跟车','远景','低视角'],qualities=['自适应','高清','流畅'],controls=['自动','触屏','键盘']
+const action=(id,label,kind='secondary')=>'<button class="'+kind+'" data-action="'+id+'">'+label+'</button>'
+const select=id=>el('roster').querySelector('[data-id="'+id+'"]')
+const command=new Map([['ShiftLeft',0],['ShiftRight',0],['Digit1',0],['KeyE',1],['Digit2',1],['KeyQ',2],['Digit3',2],['KeyF',3],['Digit4',3]])
+const direction=['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','KeyA','KeyD','KeyW','KeyS','KeyX','KeyJ']
+const click=e=>e.target.closest('button')
+const fixed=n=>Math.max(0,n).toFixed(2)
+const courseLength=i=>fixed(ROUTES[i].worlds.length*LENGTH/1000)+' KM'
+const modelPic=i=>asset('car-'+i+'.webp')
+function fail(e){
+   console.error(e)
+   const boot=el('boot');boot.hidden=false
+   boot.innerHTML='<div><b>MINI <strong>4WD</strong></b><span>无法载入 3D 画面，请检查网络和 WebGL 2 支持。</span><button class="retry">重新载入</button></div>'
+   boot.querySelector('button').onclick=()=>location.reload()
+}
+export class Adventure{
+ constructor(){
+    this.root=el('game')
+    this.settings=load();this.audio=new EngineAudio(this.settings)
+    this.hud=new Dashboard()
+    this.dubbing=new VoiceEditor(this.audio)
+    this.keys=new Set();this.axis={x:0,y:0}
+    this.state='boot';this.modal='';this.clock=0;this.last=0
+    this.coarse=matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>0
+    this.quality=1;this.frames=0;this.secs=0;this.low=0
+    this.tiles()
+    icons()
+    this.soundUI()
+    this.view=el('view')
+    Object.assign(this,makeRenderer(this.view))
+    this.director=new Director(el('burst'),this.view,this.garage)
+    this.shop=new Workshop(this.garage,this.audio)
+    this.shop.bind(el('spin'),(kind,n)=>this.do(kind,n))
+    this.touchUI()
+    this.resize()
+    this.listen()
+    this.pick(this.settings.model,true);this.selectTrack(this.settings.course)
+    this.goto('home');this.setBench('box')
+    this.illustrations()
+    this.animate=ms=>this.frame(ms)
+    requestAnimationFrame(this.animate)
+ }
+ illustrations(){
+    this.pending=skies().then(maps=>{this.maps=maps;return true},err=>{this.problem=err;return false})
+ }
+ save(){
+   try{localStorage.setItem(key,JSON.stringify(this.settings))}catch{}
+ }
+ toast(message){
+    clearTimeout(this.delay)
+    txt('toast',message);el('toast').hidden=false
+    this.delay=setTimeout(()=>el('toast').hidden=true,1390)
+ }
+ tiles(){
+   el('partNav').innerHTML=COMPONENTS.map(([title],i)=>'<button data-action="inspect" data-id="'+i+'" aria-label="'+title+'" title="'+title+'">'+String.fromCharCode(65+i)+'</button>').join('')
+   el('roster').innerHTML=CAR_ORDER.map(i=>'<button class="option" data-action="pick" aria-label="'+CARS[i].name+'" data-id="'+i+'"><span class="carId">'+carNumber(i)+'</span><img alt="" draggable="false" src="'+modelPic(i)+'"><b>'+CARS[i].name+'</b><span class="selected" data-ico="check"></span></button>').join('')
+ }
+ pick(id,initial=false,dir=0){
+   const m=CARS[id]
+   if(!m)return
+   this.shop.choose(id,dir||Math.sign(CAR_ORDER.indexOf(id)-CAR_ORDER.indexOf(this.settings.model))||1)
+   this.settings.model=id;this.garage.pick(id)
+   this.audio.voices?.prepare(id)
+   txt('country',ORIGINS[id]);el('maker').dataset.region=ORIGINS[id]
+   this.refreshShelf()
+   this.root.style.setProperty('--accent',m.colors[4])
+   txt('name',m.name);txt('carNo',carNumber(id));txt('english',m.english)
+   txt('move',m.skill);txt('cooldown','CD '+m.cd+'s');txt('detail',m.description)
+   el('emblem').innerHTML=icon('s'+id)
+   el('meters').innerHTML=[['极速',(m.speed-54)/9.6],['加速',m.thrust/38.3],['操控',m.grip/43]].map(([label,value])=>'<div class="metric"><small>'+label+'</small><i style="--score:'+Math.round(value*8)*12.5+'%"></i></div>').join('')
+   for(const item of el('roster').children)item.setAttribute('aria-pressed',String(Number(item.dataset.id)===id))
+   if(!initial){
+     if(location.protocol.startsWith('http')){
+        const url=new URL(location.href)
+        if(url.searchParams.has('car')){
+           url.searchParams.set('car',BADGES[id].toLowerCase())
+           try{history.replaceState(history.state,'',url)}catch{}
+        }
+     }
+     this.focusCar()
+     this.save()
+   }
+ }
+ refreshShelf(){
+   const s=this.settings
+   el('useKit').hidden=this.shop.mode!=='box'||!s.built[s.model]
+   txt('collected','已组装 '+s.built.filter(Boolean).length+' / '+CARS.length)
+   for(const item of el('roster').children){
+      const i=Number(item.dataset.id)
+      item.classList.toggle('owned',s.built[i])
+      item.title=CARS[i].name+(s.built[i]?' · 已组装':'')
+   }
+ }
+ inspect(n){
+   if(!COMPONENTS[n])return
+   this.shop.selected=n
+   txt('partName',COMPONENTS[n][0]);txt('partDetail',COMPONENTS[n][1])
+   txt('partId',String.fromCharCode(n+65))
+   for(const btn of el('partNav').children)btn.setAttribute('aria-pressed',String(+btn.dataset.id===n))
+ }
+ setBench(mode){
+   const home=el('home'),s=this.settings
+   this.shop.set(mode);home.dataset.mode=mode
+   const box=mode==='box',opening=mode==='opening',tray=mode==='tray',busy=mode==='building',ready=mode==='ready'
+   el('partsInfo').hidden=!tray;el('assembly').hidden=!busy
+   el('roster').hidden=el('collection').hidden=el('browse').hidden=!box
+   el('openKit').hidden=!box;el('buildKit').hidden=!tray
+   el('specs').hidden=tray||busy
+   el('start').hidden=el('route').hidden=!ready
+   el('returnKit').hidden=el('benchFoot').hidden=box
+   el('skipBuild').hidden=!busy
+   el('hint').hidden=opening||busy
+   const hint=box?'左右滑动选车':ready?'拖动查看车身':tray?'点选零件查看细节':''
+   el('hint').innerHTML=(ready?icon('rotate'):box?'<i></i>':'')+hint+(box?'<i></i>':'')
+   el('spin').setAttribute('aria-label',hint||'组装赛车')
+   if(tray)this.inspect(0)
+   if(ready&&!s.built[s.model]){
+      s.built[s.model]=true;this.save()
+   }
+   this.refreshShelf()
+   const step=box?0:busy?2:ready?3:1
+   ;[...el('benchFoot').querySelectorAll('span')].forEach((n,i)=>{n.className=i<step?'done':i===step?'now':''})
+   const active=document.activeElement
+   if(home.contains(active)&&!active.offsetWidth)this.root.focus({preventScroll:true})
+   this.shop.resize()
+   if(box)this.focusCar()
+ }
+ updateBench(dt){
+   const change=this.shop.tick(dt,this.settings.reduced)
+   if(!change)return
+   if(change.mode){this.setBench(change.mode);return}
+   txt('step',STAGES[change.step]);txt('fraction',Math.floor(change.progress*100)+'%')
+   el('built').style.transform='scaleX('+change.progress+')'
+ }
+ focusCar(){
+   const item=select(this.settings.model)
+   const root=el('roster')
+   if(!item||root.scrollWidth<=root.offsetWidth+1)return
+   root.scrollTo({left:item.offsetLeft-root.offsetWidth/2+item.offsetWidth/2,behavior:this.settings.reduced?'instant':'smooth'})
+ }
+ selectTrack(id){
+   if(!ROUTES[id])return
+   this.settings.course=id;this.save()
+   if(location.protocol.startsWith('http')){
+      const url=new URL(location.href)
+      if(url.searchParams.has('course')){
+         url.searchParams.set('course',ROUTES[id].bg||'grand')
+         try{history.replaceState(history.state,'',url)}catch{}
+      }
+   }
+   txt('routeTitle',ROUTES[id].title)
+   txt('length',courseLength(id))
+ }
+ goto(state){
+   this.state=state;this.root.dataset.screen=state
+   const menu=state==='home'
+   el('backdrop').hidden=!menu
+   el('home').hidden=!menu
+   el('race').hidden=menu
+   el('wind').hidden=menu
+   el('drive').hidden=menu||!this.touch
+   el('toast').hidden=true;el('boot').hidden=true
+   if(menu){this.audio.stopEngine();this.focusCar();this.shop.resize()}
+ }
+ touchUI(){
+   this.touch=this.settings.input===1||this.settings.input===0&&this.coarse
+   this.root.classList.toggle('touch',this.touch)
+   el('drive').hidden=!this.touch||this.state==='home'
+ }
+ resize(){
+   const r=this.root.getBoundingClientRect(),w=Math.max(1,r.width),h=Math.max(1,r.height)
+   const mode=this.settings.quality
+   const cap=mode===1?3920000:mode===2?975000:(this.coarse?1650000:2450000)*this.quality
+   const limit=mode===2?1.12:mode===1?2.33:1.86
+   const ratio=Math.min(limit,Math.max(.61,Math.sqrt(cap/(w*h))),devicePixelRatio||1)
+   this.w=w;this.h=h;this.ratio=ratio
+   this.renderer.setPixelRatio(ratio)
+   this.renderer.setSize(w,h,false)
+   el('wind').width=this.view.width;el('wind').height=this.view.height
+   this.needs=true
+   if(this.state==='home')requestAnimationFrame(()=>{this.focusCar();this.shop.resize()})
+ }
+ soundUI(){
+   const elmt=document.querySelector('#nav [data-action="sound"]')
+   elmt.innerHTML=icon(this.settings.sound?'sound':'muted')
+   elmt.setAttribute('aria-pressed',String(this.settings.sound))
+   if(!document.fullscreenEnabled&&!document.documentElement.webkitRequestFullscreen)document.querySelector('[data-action="full"]').hidden=true
+ }
+ toggle(k){
+   const s=this.settings
+   s[k]=typeof s[k]==='boolean'?!s[k]:(s[k]+1)%(k==='weather'?CLIMATES.length:3)
+   if(k==='sound'){if(s.sound)this.audio.enable();else this.audio.mute();this.soundUI()}
+   if(k==='voice'&&!s.voice)this.audio.voices?.stop()
+   if(k==='reduced'&&this.g)this.g.reduced=s.reduced
+   if(this.g&&(s.reduced||!s.replay))this.g.focus=null
+   if(k==='quality'){this.quality=1;this.resize()}
+   if(k==='input')this.touchUI()
+   if(k==='camera'&&this.world)this.world.mode=s.camera
+   this.save()
+ }
+ async begin(){
+   if(this.busy||!this.settings.built[this.settings.model]||this.shop.mode!=='ready')return
+   this.busy=true;this.hidePanel()
+   this.clear()
+   this.goto('grid');el('boot').hidden=false
+   txt('loadNote','准备赛道  ·  '+ROUTES[this.settings.course].title)
+   try{
+     await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))
+     if(!await this.pending){this.illustrations();if(!await this.pending)throw this.problem}
+     const {course,model,camera,reduced}=this.settings
+     this.audio.voices?.stop()
+     if(this.settings.sound&&this.settings.voice)this.audio.voices?.prepare(model)
+     if(!this.world)this.world=new World(this.renderer,this.env,this.maps)
+     if(this.tr?.id!==course)this.tr=new Circuit(course)
+     this.world.mode=camera
+     this.g=new GrandPrix({circuit:this.tr,course,model,weather:this.settings.weather,seed:Math.floor(Math.random()*0x10000000),reduced})
+     this.world.setup(this.g)
+     this.hud.load(model,this.tr)
+     this.audio.beat=0;this.audio.next=0;this.audio.lastKO=-1;this.audio.highestKO=0
+     this.finishTime=0;this.lastWreck=-3;this.grid=2.85;this.replayStart=0
+     this.draw(0);this.audio.cue('count')
+     this.last=0;this.secs=this.frames=0
+     this.busy=false
+     el('boot').hidden=true
+     this.root.focus({preventScroll:true})
+   }catch(e){this.busy=false;fail(e)}
+ }
+ home(){
+   this.hidePanel();this.clear();this.director.hide();this.audio.voices?.stop()
+   this.g=null;this.root.classList.remove('in-cut')
+   this.finishTime=0;this.grid=0;this.goto('home');this.setBench('ready')
+   this.root.focus({preventScroll:true})
+ }
+ key(e){
+   if(e.ctrlKey||e.metaKey||e.altKey||this.busy)return
+   const k=e.code
+   if(k==='Tab'&&this.modal){
+      const btns=[...el('panel').querySelectorAll('button:not([hidden]),input:not([hidden]),select')],first=btns[0],last=btns.at(-1)
+      if(e.shiftKey&&[first,el('panel')].includes(document.activeElement)){last?.focus();e.preventDefault()}
+      else if(!e.shiftKey&&document.activeElement===last){first?.focus();e.preventDefault()}
+      return
+   }
+   if(k==='KeyM'&&!e.repeat){this.do('sound');e.preventDefault();return}
+   if(this.modal){
+      if(!e.repeat&&(k==='Escape'||k==='KeyP'&&this.modal==='pause')){e.preventDefault();this.back()}
+      return
+   }
+   if(this.state==='home'){
+     if(k==='Escape'&&!e.repeat&&this.shop.mode!=='box'){this.do('returnKit');e.preventDefault()}
+     if(k==='Enter'&&e.target.tagName!=='BUTTON'&&!e.repeat){
+        const action={box:'unbox',tray:'assemble',building:'skipBuild',ready:'go'}[this.shop.mode]
+        if(action)this.do(action)
+        e.preventDefault()
+     }
+     if(['ArrowLeft','ArrowRight','KeyA','KeyD'].includes(k)&&!e.repeat){
+        e.preventDefault()
+        const dir=k==='ArrowLeft'||k==='KeyA'?-1:1
+        if(this.shop.mode==='box')this.do(dir>0?'next':'prev')
+        else if(this.shop.mode==='tray')this.do('inspect',(this.shop.selected+dir+COMPONENTS.length)%COMPONENTS.length)
+        else if(this.shop.mode==='ready')this.shop.spin+=dir*.34
+        this.root.focus({preventScroll:true})
+     }
+     return
+   }
+   if(direction.includes(k)){this.keys.add(k);e.preventDefault();return}
+   if(e.repeat)return
+   if(command.has(k)){this.do('cast',command.get(k))}
+   else if(k==='Space')this.do('jump')
+   else if(k==='KeyR')this.do('rescue')
+   else if(k==='Escape'||k==='KeyP')this.do('pause')
+   else if(k==='KeyC')this.do('camera')
+   else return
+   e.preventDefault()
+ }
+ clear(){
+   this.keys.clear();this.pointer=null;this.axis={x:0,y:0}
+   this.releaseBrake()
+   el('lever').style.transform=''
+ }
+ releaseBrake(){
+   this.braking=null
+   el('handbrake').setAttribute('aria-pressed','false')
+ }
+ input(){
+   const held=(a,b)=>this.keys.has(a)||this.keys.has(b)
+   return {turn:clamp(this.axis.x+Number(held('KeyD','ArrowRight'))-Number(held('KeyA','ArrowLeft')),-1,1),gas:this.axis.y<-.21||held('KeyW','ArrowUp'),drift:this.braking!=null||held('KeyX','KeyJ'),brake:this.axis.y>.46||held('KeyS','ArrowDown')}
+ }
+ stick(e){
+    if(e.pointerId!==this.pointer)return
+    const r=el('stick').getBoundingClientRect()
+    const x=e.clientX-r.left-r.width*.5,y=e.clientY-r.top-r.height*.5
+    const l=Math.max(1,Math.hypot(x,y)/(r.width*.31))
+    const live=n=>Math.sign(n)*clamp((Math.abs(n)-.1)*1.21)
+    this.axis={x:live(x/r.width*3.25),y:live(y/r.width*3.25)}
+    el('lever').style.transform='translate('+(x/l)+'px,'+(y/l)+'px)'
+ }
+ listen(){
+    window.addEventListener('resize',()=>this.resize())
+    new ResizeObserver(()=>this.resize()).observe(this.root)
+    window.addEventListener('keydown',e=>this.key(e))
+    window.addEventListener('keyup',e=>this.keys.delete(e.code))
+    this.root.addEventListener('pointerdown',e=>{
+       if(e.pointerType==='touch'&&!this.coarse){this.coarse=true;this.touchUI()}
+       this.audio.enable()
+       const b=click(e)
+       if(!b||b.disabled||this.busy)return
+       if(['cast','jump','rescue'].includes(b.dataset.action)){
+          e.preventDefault();this.do(b.dataset.action,Number(b.dataset.id))
+       }
+    })
+    this.root.addEventListener('click',e=>{
+       if(this.busy)return
+       if(e.target===el('modal')){this.back();return}
+       const b=click(e)
+       if(!b||b.disabled||!b.dataset.action)return
+       const k=b.dataset.action
+       if(['cast','jump','rescue'].includes(k)&&e.detail)return
+       this.do(k,Number(b.dataset.id),b.dataset.setting)
+    })
+    const button=el('handbrake')
+    button.addEventListener('pointerdown',e=>{
+       if(this.modal||this.busy||this.braking!=null||this.state!=='run')return
+       e.preventDefault()
+       this.braking=e.pointerId;button.setPointerCapture(e.pointerId)
+       button.setAttribute('aria-pressed','true')
+    })
+    for(const k of ['lostpointercapture','pointerup','pointercancel'])button.addEventListener(k,e=>{
+       if(this.braking===e.pointerId)this.releaseBrake()
+    })
+    const stick=el('stick')
+    stick.addEventListener('pointerdown',e=>{
+       e.preventDefault()
+       if(this.pointer!=null)return
+       this.pointer=e.pointerId;stick.setPointerCapture(e.pointerId);this.stick(e)
+    })
+    stick.addEventListener('pointermove',e=>this.stick(e))
+    for(const k of ['lostpointercapture','pointerup','pointercancel'])stick.addEventListener(k,e=>{
+       if(e.pointerId===this.pointer){this.pointer=null;this.axis={x:0,y:0};el('lever').style.transform=''}
+    })
+    window.addEventListener('blur',()=>this.clear())
+    document.addEventListener('visibilitychange',()=>{
+       this.clear();this.last=0
+       if(document.hidden){
+          if(!this.busy&&['grid','run'].includes(this.state)&&!this.modal)this.openPanel('pause')
+          this.audio.mute()
+       }else{
+          this.needs=true;this.audio.enable()
+       }
+    })
+    document.addEventListener('fullscreenchange',()=>{
+      document.querySelector('#nav [data-action="full"]').innerHTML=icon(document.fullscreenElement?'collapse':'expand')
+    })
+    this.root.addEventListener('contextmenu',e=>e.preventDefault())
+    this.view.addEventListener('webglcontextlost',e=>{
+       e.preventDefault()
+       if(!this.modal&&this.g)this.openPanel('pause')
+       this.audio.mute();this.toast('画面恢复中')
+    })
+    this.view.addEventListener('webglcontextrestored',()=>location.reload())
+ }
+ do(kind,n,setting){
+   if(this.busy)return
+   this.audio.enable()
+   if(!['jump','cast','rescue','sound'].includes(kind))this.audio.cue(kind==='pick'?'pick':'menu')
+   switch(kind){
+    case 'go':this.begin();break
+    case 'pick':if(this.shop.mode==='box')this.pick(n);break
+    case 'prev':case 'next':{
+       const d=kind==='prev'?-1:1
+       if(this.shop.mode==='box')this.pick(CAR_ORDER[(CAR_ORDER.indexOf(this.settings.model)+CARS.length+d)%CARS.length],false,d)
+       break
+    }
+    case 'inspect':if(this.shop.mode==='tray')this.inspect(n);break
+    case 'unbox':if(this.shop.mode==='box')this.setBench('opening');break
+    case 'assemble':if(this.shop.mode==='tray')this.setBench('building');break
+    case 'returnKit':this.setBench('box');break
+    case 'skipBuild':if(this.shop.mode==='building'){this.audio.cue('acquired');this.setBench('ready')}break
+    case 'useKit':if(this.settings.built[this.settings.model])this.setBench('ready');break
+    case 'choose':this.selectTrack(n);this.hidePanel();break
+    case 'sound':this.toggle('sound');if(this.modal==='settings')this.openPanel('settings');this.toast(this.settings.sound?'已开启声音':'已静音');break
+    case 'full':
+      if(document.fullscreenElement)document.exitFullscreen()
+      else if(document.documentElement.requestFullscreen)document.documentElement.requestFullscreen().catch(()=>this.toast('当前窗口不支持全屏'))
+      else document.documentElement.webkitRequestFullscreen?.()
+      break
+    case 'settings':case 'voices':case 'tracks':case 'record':case 'help':this.openPanel(kind);break
+    case 'pause':if(this.state==='grid'||this.state==='run')this.openPanel('pause');break
+    case 'close':this.back();break
+    case 'resume':this.hidePanel();break
+    case 'home':this.home();break
+    case 'option':this.toggle(setting);this.openPanel('settings');break
+    case 'camera':this.toggle('camera');this.toast(names[this.settings.camera]+'镜头');break
+    case 'jump':case 'rescue':case 'cast':
+       if(this.state!=='run'||this.modal||!this.g||this.g.ended)break
+       if(kind==='jump')this.g.jump()
+       if(kind==='rescue')this.g.rescue()
+       if(kind==='cast')this.g.cast(n)
+       break
+   }
+ }
+ openPanel(kind){
+   const s=this.settings,g=this.g
+   const prior=this.modal,old=document.activeElement?.dataset?.setting
+   if(!prior){this.cameFrom=document.activeElement;this.audio.voices?.pause()}
+   if(prior==='voices')this.dubbing.close()
+   this.modal=kind;this.clear();this.audio.stopEngine()
+   el('home').inert=true;el('race').inert=true;el('modal').hidden=false;el('toast').hidden=true
+   const extra=kind==='results'
+   el('close').hidden=extra
+   const titles={pause:'比赛暂停',voices:'技能语音',settings:'设置',help:'操作指南',record:'赛道纪录',tracks:'选择赛道',results:g?.p.rank===1?'夺得冠军':'比赛结束'}
+   txt('title',titles[kind])
+   const data=el('content')
+   el('panel').dataset.dialog=kind
+   const car=CARS[s.model]
+   if(kind==='pause'){
+     data.innerHTML='<p>'+ROUTES[s.course].title+'　'+g.spec.name+'　'+timer(g.time)+'</p><div class="menu-list">'+action('resume','继续比赛','primary')+'<div class="pair">'+action('help','操作指南')+action('settings','设置')+'</div>'+action('go','重新开始')+action('home','返回车库')+'</div>'
+   }
+   if(kind==='tracks'){
+     data.innerHTML='<div class="routes">'+ROUTE_ORDER.map(i=>{
+        const route=ROUTES[i]
+        return '<button data-action="choose" data-id="'+i+'" aria-pressed="'+(i===s.course)+'" class="'+(i===s.course?'chosen':'')+'"><span class="route-image">'+[...new Set(route.worlds)].map(n=>'<img alt="" src="'+asset(WORLDS[n].bg+(s.weather===3&&n!==3?'-winter':'')+'.webp')+'">').join('')+'</span><span class="route-text"><b>'+route.title+'</b><small>'+route.intro+'</small></span><span class="route-km">'+courseLength(i)+'</span></button>'
+     }).join('')+'</div><p>天气 · '+CLIMATES[s.weather]+'　可在设置中切换。雨雪天注意提前转向。</p>'
+   }
+   if(kind==='voices')this.dubbing.open(data,s.model)
+   if(kind==='settings'){
+      data.innerHTML='<div class="setting-list">'+[
+       ['sound','声音','引擎、碰撞与技能音效'],['voice','技能语音','仅播放自己导入的选段'],
+       ['music','背景音乐','随赛段切换节奏'],['camera','跟车镜头','赛中可按 C 切换',names],
+       ['weather','天气','下一场生效，港城默认有阵雨',CLIMATES],
+       ['replay','击毁慢放','特写跟拍对手解体，减弱动效时自动关闭'],
+       ['quality','画质','卡顿时可以切到流畅模式',qualities],['input','操作方式','触屏模式显示摇杆、漂移和跳跃键',controls],
+       ['reduced','减弱动效','关闭震屏，缩短大招特写']
+      ].map(([id,label,note,options])=>'<div class="setting"><div><b>'+label+'</b><small>'+note+'</small></div><button data-action="option" data-setting="'+id+'" class="switch '+(s[id]&&!options?'on':'')+'">'+(options?options[s[id]]:s[id]?'开启':'关闭')+'</button></div>'+(id==='voice'?action('voices','导入与试听技能语音','voice-link'):'')).join('')+'</div>'+action('close','完成','primary')
+   }
+   if(kind==='help'){
+     data.innerHTML='<p class="help-keys">左右滑动选车，打开车盒，点选零件查看细节。一键组装后可拖动查看赛车，选好大奖赛再出发。已组装的车型下次可直接使用。<br><strong>自动前进，率先冲线获胜。</strong><br>'+(this.touch?'用左摇杆转向，上推加速，下拉刹车。右手按住漂移，双箭头跳跃，回转键复位。':'A / D 或左右方向键转向，W 加速，S 刹车，X 或 J 漂移。空格跳跃，R 复位，C 换镜头，P 暂停，M 静音。')+'<br><strong>漂移喷射</strong>　留意弯道预告，向弯内转向时按住漂移键，或同时转向和刹车。轮圈依次变为蓝、紫、金色，松开漂移键立即喷射。保持弧线才能蓄到金色，撞墙会丢失蓄能。</p><div class="skill-guide">'+[...SKILLS,car].map((k,i)=>'<div class="skill-row" style="--color:'+(k.tone||car.colors[4])+'">'+icon(k.id||'s'+s.model)+'<div><b>'+(k.skill||k.name)+'</b><kbd>'+(k.key||'F')+' / '+(i+1)+'</kbd>　'+k.cd+' 秒<p>'+(k.desc||k.description)+'</p></div></div>').join('')+'</div><p><strong>劲敌「夜隼」</strong>　紫黑赛车会追击并发射裂空脉冲。紫色瞄准带变红后，换道、跳跃，或开护盾格挡。用脉冲冲击可以打断蓄力。</p><p>耐久共 3 格。裂空脉冲扣 2 格，撞上机械障碍扣 1 格。耐久耗尽后，底盘保持滑行，1.35 秒后满耐久复活，附带护盾与加速。</p><p><strong>击杀与死亡</strong>　只在对手的车被你击毁时计分。4 秒内接力击毁可触发连杀。自己耐久耗尽算一次死亡，连杀中断。掉下断桥和手动复位不计死亡。</p><p><strong>连环破坏</strong>　撞碎蓝玻璃加速，爆破红桶击飞车群，弹飞的轮胎能追击对手。击碎金色补给箱修复 1 格并缩短冷却。跳起或用技能击落悬浮靶机，大招冷却缩短 2 秒。</p><p>金色能量可缩短冷却。蓝色箭头加速，橙色跳台自动起跳。遇到局部断桥，尽早转向或开启磁力护航。</p>'+action('close','知道了','primary')
+   }
+   if(kind==='record'){
+      data.innerHTML='<table class="record-table"><thead><tr><th>赛道</th><th>赛车</th><th>最快时间</th><th>名次</th></tr></thead><tbody>'+ROUTE_ORDER.map(i=>{
+        const route=ROUTES[i]
+         const a=s.records[i]
+         return '<tr><td>'+route.title+'</td><td>'+(a?CARS[a.car].name:'—')+'</td><td>'+(a?timer(a.time):'—')+'</td><td>'+(a?a.rank:'—')+'</td></tr>'
+      }).join('')+'</tbody></table><p>每条赛道的最快完赛成绩保存在此浏览器。</p>'+action('close','返回车库','primary')
+   }
+   if(kind==='results'){
+     const stats=g.stats
+     const duelWin=g.p.rank<g.rival.rank
+     data.innerHTML='<div class="summary"><div><b>'+g.p.rank+'</b><small> / 24</small><strong>'+car.name+'</strong></div><img alt="" src="'+modelPic(s.model)+'"></div>'+
+       '<div class="item"><b>'+ROUTES[s.course].title+'　'+courseLength(s.course)+'</b><b style="color:var(--acid)">'+(this.record?'新纪录':'最快 '+timer(s.records[s.course].time))+'</b></div>'+
+       '<div class="results">'+[['完赛时间',timer(g.p.finish)],['最高时速',Math.round(stats.speed*3.6)+' KM/H'],['收集能量',stats.cells],['专属技次数',stats.casts[3]],['大招命中',stats.special],['漂移加速',stats.drifts],['击杀 / 死亡',stats.wrecks+' / '+stats.deaths],['最高连杀',stats.bestMulti],['单命最高击杀',stats.bestStreak],['金焰喷射',stats.goldDrifts],['摧毁障碍',stats.broken],['碎片追击',stats.ricochets],['最高连破',stats.bestChain],['击破夜隼',stats.aceKills],['复活次数',stats.revives]].map(([k,v])=>'<div><small>'+k+'</small><b>'+v+'</b></div>').join('')+'</div>'+
+       '<div class="outcome"><b>'+(duelWin?'领先夜隼':'落后夜隼')+'</b><span>反制 '+stats.counters+'　闪避 '+stats.dodges+'　格挡 '+stats.parries+'</span></div>'+
+       '<div class="pair">'+action('home','返回车库')+action('go','再来一场','primary')+'</div>'
+   }
+   if(prior!==kind)el('panel').scrollTop=0
+   const focus=old&&kind==='settings'?data.querySelector('[data-setting="'+old+'"]'):el('panel')
+   focus?.focus({preventScroll:true})
+ }
+ hidePanel(){
+   if(this.modal==='voices')this.dubbing.close()
+   if(this.settings.sound&&this.settings.voice)this.audio.voices?.resume()
+   this.modal='';el('modal').hidden=true
+   el('home').inert=false;el('race').inert=false
+   this.last=0;this.needs=true
+   if(this.state==='home'&&this.cameFrom?.isConnected)this.cameFrom.focus({preventScroll:true})
+   else this.root.focus({preventScroll:true})
+ }
+ back(){
+   if(this.modal==='voices'){this.openPanel('settings');return}
+   if(this.modal==='results'){this.home();return}
+   if(this.modal!=='pause'&&this.state!=='home'&&this.g){this.openPanel('pause');return}
+   this.hidePanel()
+ }
+ finish(){
+    const s=this.settings,g=this.g
+    this.goto('finish');this.finishTime=0
+    const before=s.records[s.course]
+    this.record=!before||g.p.finish<before.time
+    if(this.record){
+       s.records[s.course]={time:g.p.finish,rank:g.p.rank,car:s.model,max:g.stats.speed}
+       this.save()
+    }
+    this.clear()
+ }
+ dispatch(){
+    const g=this.g
+    let confirmed
+    for(const e of g.events){
+       if(e.kind==='wreck')confirmed=e
+       this.world.event(e);this.hud.event(g,e)
+       if(e.kind==='wreck'&&g.time-this.lastWreck>.32){
+           this.lastWreck=g.time
+           this.audio.cue('wreck')
+       }
+       if(e.kind==='prop'&&e.byPlayer)this.audio.cue(e.object,g)
+       else if(!e.id&&e.byPlayer!==false||e.kind==='volley')this.audio.cue(e.kind,g)
+    }
+    if(confirmed)this.audio.knockout(confirmed)
+    g.events.length=0
+ }
+ tick(dt){
+    if(this.state==='grid'){
+       const prev=Math.ceil(this.grid/.95)
+       this.grid=Math.max(0,this.grid-dt)
+       if(!this.grid){this.goto('run');this.audio.cue('go')}
+       else if(Math.ceil(this.grid/.95)!==prev)this.audio.cue('count')
+    }else if(this.state==='run'){
+       const g=this.g
+       this.dispatch()
+       if(g.cut&&g.cut.t===0){
+         this.world.draw(g,this.w,this.h,0,{eco:this.eco})
+         this.director.capture()
+       }
+       advanceScene(g,dt,this.input(),this.settings.replay)
+       this.dispatch()
+       if(g.ended)this.finish()
+    }else if(this.state==='finish'){
+       this.finishTime+=dt
+       if(this.finishTime>=1.46){
+          this.goto('results');this.openPanel('results')
+       }
+    }
+    this.audio.update(this.g,this.state==='run'||this.state==='grid',this.state==='grid')
+ }
+ get eco(){return this.settings.quality===2||this.settings.quality===0&&this.quality<.62}
+ draw(dt){
+    this.needs=false
+    if(this.state==='home'){
+       this.renderer.toneMapping=T.ACESFilmicToneMapping
+       this.updateBench(dt);this.shop.draw(this.w,this.h,this.settings.reduced)
+       return
+    }
+    const g=this.g
+    if(!g)return
+    this.root.classList.toggle('in-cut',!!g.cut)
+    if(g.cut){
+       this.director.draw(g,this.w,this.h,this.ratio)
+    }else{
+       this.director.hide()
+       this.world.draw(g,this.w,this.h,dt,{start:this.grid,finish:this.finishTime,eco:this.eco})
+       this.hud.update(g,this.state,this.grid,this.finishTime,dt)
+       const r=g.rival
+       if(!r.wreck&&!r.finish&&!r.fall&&r.s>g.p.s-2.34&&r.s<g.p.s+95){
+          const pos=new T.Vector3().copy(g.road.point(r.s,r.x,r.h+1.91)).project(this.world.camera)
+          this.hud.rival(pos,g)
+       }
+      if(!g.ended&&g.time<2.94&&!g.powers[3].active){
+         const p=g.p
+         const at=new T.Vector3().copy(g.road.point(p.s,p.x,p.h+1.8)).project(this.world.camera)
+         this.hud.identify(at,g.time)
+      }
+    }
+ }
+ adapt(dt){
+   if(this.state!=='run'||this.settings.quality!==0||this.g.cut||dt<.002||dt>.2)return
+   this.frames++;this.secs+=dt
+   if(this.secs<2.36)return
+   const fps=this.frames/this.secs
+   if(fps<38&&this.quality>.45){
+      this.quality=Math.max(.41,this.quality*.81);this.resize()
+   }else if(fps>56&&this.quality<1){
+      this.quality=Math.min(1,this.quality+.058);this.resize()
+   }
+   this.frames=0;this.secs=0
+ }
+ frame(ms){
+   requestAnimationFrame(this.animate)
+   if(this.busy||document.hidden)return
+   if(this.modal){
+      if(this.needs)this.draw(0)
+      this.last=0;return
+   }
+   const dt=this.last?Math.max(0,(ms-this.last)/1000):0
+   if(this.state==='home'&&this.last&&!this.needs&&!this.shop.pointer&&['box','tray','ready'].includes(this.shop.mode)&&dt<.025)return
+   this.last=ms
+   if(this.state!=='home')this.tick(Math.min(.092,dt))
+   this.adapt(dt)
+   this.draw(Math.min(.09,dt))
+ }
+}
+export let app
+try{app=new Adventure()}catch(e){fail(e)}

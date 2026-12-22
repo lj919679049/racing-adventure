@@ -1,6 +1,16 @@
 # 赛车大冒险
 
-**[马上开玩](https://lj919679049.github.io/racing-adventure/)**　·　[备用入口](https://racing-adventure-mini4wd.agileguppy9.chatgpt.site)　·　[74 秒实机演示](https://github.com/lj919679049/racing-adventure/releases/download/v2.0.0/racing-adventure-v2.0.0.mp4)　·　[单文件离线版](https://github.com/lj919679049/racing-adventure/releases/download/v2.0.0/racing-adventure-v2.0.0.html)　·　[完整项目](https://github.com/lj919679049/racing-adventure/releases/download/v2.0.0/racing-adventure-v2.0.0.zip)
+## v4.0.0 · 弯道漂移与连杀
+
+**[在线试玩新版](https://lj919679049.github.io/racing-adventure/v4/)**　·　[神剑号 · 日落港城](https://lj919679049.github.io/racing-adventure/v4/?course=marina&car=diospada)　·　[铁狼号 · 日落港城](https://lj919679049.github.io/racing-adventure/v4/?course=marina&car=bergkaiser)
+
+八辆迷你四驱车，五条 8 公里赛道，24 车同场。进弯时按住方向键和 **X** 或 **J**，轮圈变金后松手喷射。按 **F** 释放专属技，击毁对手触发慢放和连杀徽章。手机上用左手转向，右手按住漂移，出弯松开。
+
+[查看 v4 源码与操作说明](https://github.com/lj919679049/racing-adventure/tree/v4.0.0)　·　[离线游戏、实机演示与完整项目](https://github.com/lj919679049/racing-adventure/releases/tag/v4.0.0)
+
+## v2.0.0 · 八车工坊与全境大奖赛
+
+**[试玩旧版](https://lj919679049.github.io/racing-adventure/)**　·　[备用入口](https://racing-adventure-mini4wd.agileguppy9.chatgpt.site)　·　[74 秒实机演示](https://github.com/lj919679049/racing-adventure/releases/download/v2.0.0/racing-adventure-v2.0.0.mp4)　·　[单文件离线版](https://github.com/lj919679049/racing-adventure/releases/download/v2.0.0/racing-adventure-v2.0.0.html)　·　[完整项目](https://github.com/lj919679049/racing-adventure/releases/download/v2.0.0/racing-adventure-v2.0.0.zip)
 
 滑动挑一盒迷你四驱车，打开盒盖，装好底盘、传动轴、马达和四轮，再扣上车壳、风挡和尾翼。驾驶你组装的车，从蔚蓝海湾跑到霓虹夜城，与 23 名电脑对手争夺冠军。只有玩家能主动释放技能。
 
