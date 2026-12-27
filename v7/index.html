@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>四驱大冒险 v7 · 在线试玩</title>
+  <link rel="canonical" href="https://gene-4wd-racing.agileguppy9.chatgpt.site/v7/">
+  <style>
+    body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #080e1c; font: 600 1.125rem system-ui, sans-serif; }
+    a { padding: 1rem; color: #dcff22; text-underline-offset: .3em; }
+  </style>
+</head>
+<body>
+  <a id="play" href="https://gene-4wd-racing.agileguppy9.chatgpt.site/v7/">进入《四驱大冒险》v7</a>
+  <script>
+    const play = document.getElementById('play');
+    const game = new URL(play.href);
+    game.search = location.search;
+    game.hash = location.hash;
+    play.href = game.href;
+    location.replace(game.href);
+  </script>
+</body>
+</html>

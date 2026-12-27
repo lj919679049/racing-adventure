@@ -1,5 +1,9 @@
 # 四驱大冒险
 
+## v7.0.0
+
+**[在线试玩《四驱大冒险》](https://lj919679049.github.io/racing-adventure/v7/)**
+
 ## v6.0.0 · 好友大奖赛
 
 **[多人游戏 · 开房或加入](https://lj919679049.github.io/racing-adventure/v6/?mode=online)**　·　[单人车库](https://lj919679049.github.io/racing-adventure/v6/)　·　[备用联机入口](https://gene-4wd-racing.agileguppy9.chatgpt.site/play/?mode=online)　·　[源码与操作指南](https://github.com/lj919679049/racing-adventure/tree/release/v6)　·　[下载](https://github.com/lj919679049/racing-adventure/releases/tag/v6.0.0)
